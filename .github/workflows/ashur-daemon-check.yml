@@ -10,6 +10,7 @@ on:
       - "trading-lab/news_intelligence.py"
       - "trading-lab/test_ashur_daemon.py"
       - "trading-lab/test_news_intelligence.py"
+      - "trading-lab/test_news_veto_logging.py"
       - "trading-lab/ashur_supervisor.py"
       - "trading-lab/test_ashur_supervisor.py"
       - "ashur_sillydev_start.py"
