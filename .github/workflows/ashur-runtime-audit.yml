@@ -4,7 +4,7 @@ on:
   workflow_run:
     workflows: ["ASHUR SillyDev deployment monitor"]
     types: [completed]
-    branches: [ashur-live-shadow]
+    branches: [main]
   schedule:
     - cron: "17,47 * * * *"
   workflow_dispatch:
