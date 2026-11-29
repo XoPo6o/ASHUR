@@ -83,3 +83,6 @@ Artifact source: GitHub Actions run `45831883455`, job `139950478554`, workflow 
 ## Runtime audit finding: repeated NEWS_VETO event spam
 The 2026-11-26 read-only SillyDev runtime audit found 59 NEWS_VETO rows in 24h, all from one repeated headline and one strategy. The veto itself was active as intended, but the worker re-logged the same headline on every five-minute poll while the same signal remained eligible. This inflated the event ledger and made event counts misleading; it did not create 59 independent veto decisions.
 The repair branch now deduplicates NEWS_VETO records by strategy + closed candle + headline ID. The news veto still blocks the entry on every relevant cycle; only duplicate event writes are suppressed. A regression test covers repeated and distinct headlines.
+
+## Post-deploy verification
+Added a read-only SillyDev runtime audit triggered only after a successful `ASHUR checks and Silly Development deploy` workflow. It verifies deployed commit parity, server state, PAPER_ONLY mode, unchanged 30-day baseline, worker/protection health, SQLite integrity, check cadence, trade ledger consistency, news-veto outcomes, and reports per-strategy signal-diagnostic coverage. It performs GET/read operations only; it does not restart or mutate the server.
