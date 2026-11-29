@@ -721,6 +721,66 @@ def probe_intrabar_recovery(conn, strategy):
     return False
 
 
+def signal_diagnostics_summary(conn, window_hours=24):
+    """Summarize persisted closed-candle CHECK events for the public paper status."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=window_hours)).isoformat()
+    summary = {
+        strategy["id"]: {
+            "checks": 0,
+            "entry_signals": 0,
+            "cooldown_checks": 0,
+            "blocker_counts": {},
+            "gate_pass_counts": {},
+            "exit_trigger_counts": {},
+            "latest_check_at": None,
+            "latest_entry_detail": {},
+        }
+        for strategy in STRATEGIES
+    }
+    rows = conn.execute(
+        """SELECT strategy_id,created_at,details FROM shadow_events
+           WHERE event='CHECK' AND created_at>=? ORDER BY created_at""",
+        (cutoff,),
+    ).fetchall()
+    for row in rows:
+        sid = row["strategy_id"]
+        if sid not in summary:
+            continue
+        item = summary[sid]
+        fields = {}
+        for part in str(row["details"]).split("; "):
+            if "=" in part:
+                key, value = part.split("=", 1)
+                fields[key] = value
+        item["checks"] += 1
+        item["latest_check_at"] = row["created_at"]
+        if fields.get("entry") == "True":
+            item["entry_signals"] += 1
+        if fields.get("cooldown") == "True":
+            item["cooldown_checks"] += 1
+        for name in fields.get("entry_blockers", "").split(","):
+            if name and name != "none":
+                item["blocker_counts"][name] = item["blocker_counts"].get(name, 0) + 1
+        for name in fields.get("exit_triggers", "").split(","):
+            if name and name != "none":
+                item["exit_trigger_counts"][name] = item["exit_trigger_counts"].get(name, 0) + 1
+        try:
+            gates = json.loads(fields.get("entry_gates", "{}"))
+        except (TypeError, ValueError):
+            gates = {}
+        if isinstance(gates, dict):
+            for name, passed in gates.items():
+                if passed is True:
+                    item["gate_pass_counts"][name] = item["gate_pass_counts"].get(name, 0) + 1
+        try:
+            detail = json.loads(fields.get("entry_detail", "{}"))
+        except (TypeError, ValueError):
+            detail = {}
+        if isinstance(detail, dict):
+            item["latest_entry_detail"] = detail
+    return {"window_hours": int(window_hours), "by_strategy": summary}
+
+
 def export_status(conn, worker_errors=0, successful_strategies=None):
     # Keep status export safe for legacy/test databases created before News Intelligence.
     news.init_db(conn)
@@ -757,6 +817,7 @@ def export_status(conn, worker_errors=0, successful_strategies=None):
               "news_intelligence": {**news.collection_stats(conn, 24),
                                     "news_vetoes_24h": int(news_vetoes_24h),
                                     "veto_outcomes": news.veto_outcome_stats(conn)},
+              "signal_diagnostics": signal_diagnostics_summary(conn, 24),
               "accounts": []}
     for a in accounts:
         pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?", (a["strategy_id"],)).fetchone()
