@@ -79,3 +79,7 @@ Key held-out test observations:
 Interpretation: SOL 1h Keltner is a research candidate for an isolated forward paper account, not an approved replacement. Its sample and rolling-window consistency are insufficient to promote. Faster 15m variants do not solve the trade-frequency problem without incurring severe historical losses.
 
 Artifact source: GitHub Actions run `45831883455`, job `139950478554`, workflow `fast-candidate-research.yml` on branch `ashur-signal-observability`.
+
+## Runtime audit finding: repeated NEWS_VETO event spam
+The 2026-11-26 read-only SillyDev runtime audit found 59 NEWS_VETO rows in 24h, all from one repeated headline and one strategy. The veto itself was active as intended, but the worker re-logged the same headline on every five-minute poll while the same signal remained eligible. This inflated the event ledger and made event counts misleading; it did not create 59 independent veto decisions.
+The repair branch now deduplicates NEWS_VETO records by strategy + closed candle + headline ID. The news veto still blocks the entry on every relevant cycle; only duplicate event writes are suppressed. A regression test covers repeated and distinct headlines.
