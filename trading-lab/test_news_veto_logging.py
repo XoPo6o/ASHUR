@@ -30,5 +30,40 @@ class TestNewsVetoLogging(unittest.TestCase):
         conn.close()
 
 
+    def test_signal_diagnostics_summary_counts_blockers_and_donchian_votes(self):
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        worker.init_db(conn)
+        worker.event(
+            conn, "BNB_4H_KELTNER_ADX", "CHECK",
+            "candle=1; entry=False; exit=False; cooldown=False; "
+            "entry_blockers=close_above_keltner,adx_above_15; "
+            "exit_triggers=none; entry_gates={\"close_above_keltner\": false, \"adx_above_15\": false}; entry_detail={}"
+        )
+        worker.event(
+            conn, "BNB_1H_DONCHIAN_ADX25", "CHECK",
+            "candle=2; entry=True; exit=False; cooldown=False; "
+            "entry_blockers=none; exit_triggers=none; "
+            "entry_gates={\"donchian_votes_at_least_2\": true, \"close_above_ema200\": true, \"adx_above_25\": true}; "
+            "entry_detail={\"close_above_dh20\": true, \"close_above_dh55\": true, \"close_above_dh100\": false}"
+        )
+        conn.commit()
+
+        summary = worker.signal_diagnostics_summary(conn, window_hours=24)
+        keltner = summary["by_strategy"]["BNB_4H_KELTNER_ADX"]
+        donchian = summary["by_strategy"]["BNB_1H_DONCHIAN_ADX25"]
+
+        self.assertEqual(summary["window_hours"], 24)
+        self.assertEqual(keltner["checks"], 1)
+        self.assertEqual(keltner["entry_signals"], 0)
+        self.assertEqual(keltner["blocker_counts"]["close_above_keltner"], 1)
+        self.assertEqual(keltner["blocker_counts"]["adx_above_15"], 1)
+        self.assertEqual(donchian["checks"], 1)
+        self.assertEqual(donchian["entry_signals"], 1)
+        self.assertEqual(donchian["gate_pass_counts"]["donchian_votes_at_least_2"], 1)
+        self.assertFalse(donchian["latest_entry_detail"]["close_above_dh100"])
+        conn.close()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
