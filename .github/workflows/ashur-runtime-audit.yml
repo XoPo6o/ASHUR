@@ -2,7 +2,7 @@ name: ASHUR read-only SillyDev runtime audit
 
 on:
   workflow_run:
-    workflows: ["ASHUR checks and Silly Development deploy"]
+    workflows: ["ASHUR SillyDev deployment monitor"]
     types: [completed]
     branches: [ashur-live-shadow]
   schedule:
