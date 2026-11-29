@@ -711,7 +711,7 @@ class TestAshurRuntime(unittest.TestCase):
             "BNB_4H_KELTNER_ADX": (True, False, []),
             "BNB_4H_ADX_TREND": (True, False, []),
             "BNB_1H_DONCHIAN_ADX25": (False, False, [
-                "close_above_dh55", "close_above_dh100", "donchian_votes_at_least_2", "adx_above_25"
+                "donchian_votes_at_least_2", "adx_above_25"
             ]),
             "SOL_4H_DONCHIAN_VOL": (False, False, ["close_above_dh55"]),
             "BNB_15M_EMA_TREND": (True, False, []),
@@ -724,6 +724,25 @@ class TestAshurRuntime(unittest.TestCase):
                 self.assertEqual(diagnostic["entry"], expected_entry)
                 self.assertEqual(diagnostic["exit"], expected_exit)
                 self.assertEqual(diagnostic["entry_blockers"], blockers)
+
+    def test_donchian_adx25_accepts_two_of_three_breakouts(self):
+        from types import SimpleNamespace
+
+        row = SimpleNamespace(
+            close=105.0, dh20=104.0, dh55=104.5, dh100=106.0,
+            ema200=100.0, adx=30.0, dl20=90.0, ema100=98.0,
+        )
+        diagnostic = worker.signal_diagnostics(row, "BNB_1H_DONCHIAN_ADX25")
+        self.assertEqual(
+            diagnostic["entry_detail"],
+            {
+                "close_above_dh20": True,
+                "close_above_dh55": True,
+                "close_above_dh100": False,
+            },
+        )
+        self.assertTrue(diagnostic["entry"])
+        self.assertEqual(worker.signals(row, "BNB_1H_DONCHIAN_ADX25"), (True, False))
 
     def test_signal_diagnostics_rejects_unknown_strategy(self):
         from types import SimpleNamespace
