@@ -3,7 +3,7 @@ name: ASHUR exact-live-six historical research
 on:
   push:
     branches:
-      - ashur-signal-observability
+      - ashur-live-shadow
     paths:
       - "trading-lab/research_live_six.py"
       - "trading-lab/strategy_lab_v3.py"
