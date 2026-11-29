@@ -66,3 +66,16 @@ Important interpretation:
 - The historical engine models next-bar-open execution, fees and slippage, ATR stops/targets and conservative stop-first OHLC fills. It does not model the live news veto or intrabar protection feed. The live research branch also explicitly tested signal formula parity and OHLCV continuity.
 
 Artifact source: GitHub Actions run `45831892509`, job `139950511612`, workflow `live-six-research.yml` on branch `ashur-signal-observability`.
+
+## Cross-asset faster-candidate screen recovered from the existing research branch
+A second successful research run on 2026-11-26 tested 48 candidate/market/timeframe combinations across BNB, BTC, ETH, SOL on 15m and 1h. It used the same next-open execution, fee/slippage and ATR risk assumptions, chronological 60/20/20 split, cost stress tests, rolling 60-day windows and regime attribution. None of these candidates is enabled in the live worker.
+
+Key held-out test observations:
+- Most 15m candidates were strongly negative across all four assets; examples include BNB 15m EMA20 reclaim -24.322% (PF 0.358), BNB 15m triple momentum -51.990% (PF 0.312), BTC 15m triple momentum -63.664% (PF 0.204), ETH 15m triple momentum -53.243% (PF 0.304), SOL 15m triple momentum -46.140% (PF 0.343).
+- The standout was SOL/USDT 1h Keltner breakout + ADX: +6.943% test return, PF 2.942, 24 test trades, 1.59% max drawdown; 0 raw entry signals in the last 30 days, 58 in the last 90 days, 172 in the last 180 days, and only 2 positive 60-day rolling windows.
+- SOL/USDT 1h Donchian20 + ADX + volume: +2.658%, PF 1.359, 34 test trades, 2.54% max drawdown; 1 signal in the last 30 days.
+- BNB/USDT 1h Keltner: +0.316%, PF 1.039, 38 trades; not compelling after costs.
+- BTC 1h EMA pullback RSI40: +0.517%, PF 1.173, 13 trades; too small a sample and no recent signals.
+Interpretation: SOL 1h Keltner is a research candidate for an isolated forward paper account, not an approved replacement. Its sample and rolling-window consistency are insufficient to promote. Faster 15m variants do not solve the trade-frequency problem without incurring severe historical losses.
+
+Artifact source: GitHub Actions run `45831883455`, job `139950478554`, workflow `fast-candidate-research.yml` on branch `ashur-signal-observability`.
