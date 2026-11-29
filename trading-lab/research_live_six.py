@@ -97,9 +97,23 @@ def verify_signal_parity(x, config):
         expected = worker.signals(row, config["id"])
         actual = (bool(row[entry_col]), bool(row[exit_col]))
         if actual != expected:
+            live_diagnostic = worker.signal_diagnostics(row, config["id"])
+            parity_context = {
+                "close": float(row.close),
+                "research_donchian20": float(row.get("donchian20", float("nan"))),
+                "research_donchian55": float(row.get("donchian55", float("nan"))),
+                "research_donchian100": float(row.get("donchian100", float("nan"))),
+                "live_dh20": float(row.get("dh20", float("nan"))),
+                "live_dh55": float(row.get("dh55", float("nan"))),
+                "live_dh100": float(row.get("dh100", float("nan"))),
+                "ema200": float(row.ema200),
+                "adx": float(row.adx),
+                "research_entry": bool(row[entry_col]),
+                "live_entry_gates": live_diagnostic.get("entry_gates"),
+            }
             raise AssertionError(
                 f"Signal formula mismatch {config['id']} at {row.timestamp}: "
-                f"research={actual}, live={expected}"
+                f"research={actual}, live={expected}, context={parity_context}"
             )
         compared += 1
     return compared
