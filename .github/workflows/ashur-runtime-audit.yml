@@ -204,6 +204,12 @@ jobs:
               """SELECT strategy_id,MAX(created_at) AS latest,COUNT(*) AS total
                  FROM shadow_events WHERE event='CHECK' GROUP BY strategy_id"""
           ).fetchall()
+          signal_diagnostics=conn.execute(
+              """SELECT strategy_id,COUNT(*) AS total,MAX(created_at) AS latest
+                 FROM shadow_events
+                 WHERE event='CHECK' AND details LIKE '%entry_blockers=%'
+                 GROUP BY strategy_id ORDER BY strategy_id"""
+          ).fetchall()
           cutoff=(datetime.now(timezone.utc)-timedelta(hours=24)).isoformat()
           events=conn.execute(
               """SELECT event,COUNT(*) AS total FROM shadow_events
@@ -260,6 +266,7 @@ jobs:
           print("DB_BASELINE_ID="+str(meta.get("paper_baseline_id")))
           print("DB_BASELINE_AT="+str(meta.get("paper_baseline_at")))
           print("DB_CHECK_STRATEGIES="+str(len(checks)))
+          print("DB_SIGNAL_DIAGNOSTICS="+str([dict(row) for row in signal_diagnostics]))
           print("DB_CHECK_GAP_REPORT="+str(check_gap_report))
           for row in checks:
               print(f"CHECK strategy={row['strategy_id']} latest={row['latest']} count={row['total']}")
