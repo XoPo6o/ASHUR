@@ -557,6 +557,20 @@ def event(conn, sid, kind, details):
     conn.execute("INSERT INTO shadow_events(created_at,strategy_id,event,details) VALUES(?,?,?,?)",
                  (now(), sid, kind, details))
 
+def log_news_veto_once(conn, sid, candle_id, headline):
+    """Persist one NEWS_VETO event per strategy, candle, and unique headline."""
+    news_id = str(headline.get("id") or "unknown")
+    title = str(headline.get("title") or "")
+    details = f"candle={candle_id}; news_id={news_id}; title={title}"
+    exists = conn.execute(
+        "SELECT 1 FROM shadow_events WHERE strategy_id=? AND event='NEWS_VETO' AND details=? LIMIT 1",
+        (sid, details),
+    ).fetchone()
+    if exists:
+        return False
+    event(conn, sid, "NEWS_VETO", details)
+    return True
+
 def close_position(conn, s, price, reason, candle_id):
     p = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?", (s["id"],)).fetchone()
     if not p:
@@ -925,8 +939,7 @@ def run():
                 if news_veto:
                     news.record_veto(conn, s["id"], s["symbol"], news_veto, price)
                     entry_signal = False
-                    event(conn, s["id"], "NEWS_VETO",
-                          f"new entry blocked by high-risk headline: {news_veto['title'][:240]}")
+                    log_news_veto_once(conn, s["id"], candle_id, news_veto)
                 if entry_signal:
                     open_position(conn,s,price,float(row.atr))
                     pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?",(s["id"],)).fetchone()
