@@ -698,5 +698,38 @@ class TestAshurRuntime(unittest.TestCase):
                 worker.ROOT, worker.DATA_DIR, worker.DB, worker.STATUS_FILE = original
 
 
+
+    def test_signal_diagnostics_exposes_each_entry_gate_without_changing_decisions(self):
+        from types import SimpleNamespace
+
+        row = SimpleNamespace(
+            close=105.0, keltner_upper=104.0, ema20=103.0, ema50=102.0,
+            ema100=101.0, ema200=100.0, adx=22.0, dh20=104.0, dh55=106.0,
+            dh100=107.0, dl10=95.0, dl20=96.0, atr_pct=0.02, atr_p80=0.03,
+        )
+        cases = {
+            "BNB_4H_KELTNER_ADX": (True, False, []),
+            "BNB_4H_ADX_TREND": (True, False, []),
+            "BNB_1H_DONCHIAN_ADX25": (False, False, [
+                "close_above_dh55", "close_above_dh100", "donchian_votes_at_least_2"
+            ]),
+            "SOL_4H_DONCHIAN_VOL": (False, False, ["close_above_dh55"]),
+            "BNB_15M_EMA_TREND": (True, False, []),
+            "BNB_1D_DONCHIAN55": (False, False, ["close_above_dh55"]),
+        }
+        for strategy_id, (expected_entry, expected_exit, blockers) in cases.items():
+            with self.subTest(strategy_id=strategy_id):
+                diagnostic = worker.signal_diagnostics(row, strategy_id)
+                self.assertEqual(worker.signals(row, strategy_id), (expected_entry, expected_exit))
+                self.assertEqual(diagnostic["entry"], expected_entry)
+                self.assertEqual(diagnostic["exit"], expected_exit)
+                self.assertEqual(diagnostic["entry_blockers"], blockers)
+
+    def test_signal_diagnostics_rejects_unknown_strategy(self):
+        from types import SimpleNamespace
+
+        with self.assertRaisesRegex(ValueError, "Unknown ASHUR strategy"):
+            worker.signal_diagnostics(SimpleNamespace(close=1.0), "UNKNOWN")
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -2,6 +2,19 @@ name: ASHUR daemon regression checks
 # Validate the paper worker, daemon, and news sidecar together.
 
 on:
+  pull_request:
+    branches: [ashur-live-shadow]
+    paths:
+      - "trading-lab/ashur_daemon.py"
+      - "trading-lab/live_shadow_worker.py"
+      - "trading-lab/news_intelligence.py"
+      - "trading-lab/test_ashur_daemon.py"
+      - "trading-lab/test_news_intelligence.py"
+      - "trading-lab/ashur_supervisor.py"
+      - "trading-lab/test_ashur_supervisor.py"
+      - "ashur_sillydev_start.py"
+      - "requirements.txt"
+      - ".github/workflows/ashur-daemon-check.yml"
   push:
     branches: [ashur-live-shadow]
     paths:

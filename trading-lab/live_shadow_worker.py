@@ -385,28 +385,87 @@ def indicators(frame):
     x["keltner_upper"] = x.ema20 + 2 * x.atr
     return x
 
-def signals(row, strategy_id):
+def signal_diagnostics(row, strategy_id):
+    """Expose every entry/exit gate without changing the strategy's decision rules."""
     close = float(row.close)
     if strategy_id == "BNB_4H_KELTNER_ADX":
-        entry = close > row.keltner_upper and row.ema50 > row.ema200 and row.adx > 15
-        exit_ = close < row.ema20 or row.ema50 < row.ema200
+        entry_gates = {
+            "close_above_keltner": bool(close > row.keltner_upper),
+            "ema50_above_ema200": bool(row.ema50 > row.ema200),
+            "adx_above_15": bool(row.adx > 15),
+        }
+        exit_gates = {
+            "close_below_ema20": bool(close < row.ema20),
+            "ema50_below_ema200": bool(row.ema50 < row.ema200),
+        }
     elif strategy_id == "BNB_4H_ADX_TREND":
-        entry = row.ema50 > row.ema200 and row.adx > 20 and close > row.ema50
-        exit_ = row.ema50 < row.ema200 or close < row.ema50
+        entry_gates = {
+            "ema50_above_ema200": bool(row.ema50 > row.ema200),
+            "adx_above_20": bool(row.adx > 20),
+            "close_above_ema50": bool(close > row.ema50),
+        }
+        exit_gates = {
+            "ema50_below_ema200": bool(row.ema50 < row.ema200),
+            "close_below_ema50": bool(close < row.ema50),
+        }
     elif strategy_id == "BNB_1H_DONCHIAN_ADX25":
-        votes = sum([close > row.dh20, close > row.dh55, close > row.dh100])
-        entry = votes >= 2 and close > row.ema200 and row.adx > 25
-        exit_ = close < row.dl20 or close < row.ema100
+        votes = {
+            "close_above_dh20": bool(close > row.dh20),
+            "close_above_dh55": bool(close > row.dh55),
+            "close_above_dh100": bool(close > row.dh100),
+        }
+        entry_gates = {
+            **votes,
+            "donchian_votes_at_least_2": sum(votes.values()) >= 2,
+            "close_above_ema200": bool(close > row.ema200),
+            "adx_above_25": bool(row.adx > 25),
+        }
+        exit_gates = {
+            "close_below_dl20": bool(close < row.dl20),
+            "close_below_ema100": bool(close < row.ema100),
+        }
     elif strategy_id == "SOL_4H_DONCHIAN_VOL":
-        entry = close > row.dh55 and close > row.ema200 and row.atr_pct < row.atr_p80
-        exit_ = close < row.dl20 or close < row.ema100
+        entry_gates = {
+            "close_above_dh55": bool(close > row.dh55),
+            "close_above_ema200": bool(close > row.ema200),
+            "atr_pct_below_p80": bool(row.atr_pct < row.atr_p80),
+        }
+        exit_gates = {
+            "close_below_dl20": bool(close < row.dl20),
+            "close_below_ema100": bool(close < row.ema100),
+        }
     elif strategy_id == "BNB_15M_EMA_TREND":
-        entry = close > row.ema20 and row.ema20 > row.ema50 and row.adx > 12
-        exit_ = close < row.ema50 or row.ema20 < row.ema50
-    else:  # BNB_1D_DONCHIAN55
-        entry = close > row.dh55 and close > row.ema200
-        exit_ = close < row.dl10
-    return bool(entry), bool(exit_)
+        entry_gates = {
+            "close_above_ema20": bool(close > row.ema20),
+            "ema20_above_ema50": bool(row.ema20 > row.ema50),
+            "adx_above_12": bool(row.adx > 12),
+        }
+        exit_gates = {
+            "close_below_ema50": bool(close < row.ema50),
+            "ema20_below_ema50": bool(row.ema20 < row.ema50),
+        }
+    elif strategy_id == "BNB_1D_DONCHIAN55":
+        entry_gates = {
+            "close_above_dh55": bool(close > row.dh55),
+            "close_above_ema200": bool(close > row.ema200),
+        }
+        exit_gates = {"close_below_dl10": bool(close < row.dl10)}
+    else:
+        raise ValueError("Unknown ASHUR strategy: " + str(strategy_id))
+
+    return {
+        "entry": all(entry_gates.values()),
+        "exit": any(exit_gates.values()),
+        "entry_gates": entry_gates,
+        "exit_gates": exit_gates,
+        "entry_blockers": [name for name, passed in entry_gates.items() if not passed],
+        "exit_triggers": [name for name, passed in exit_gates.items() if passed],
+    }
+
+
+def signals(row, strategy_id):
+    diagnostic = signal_diagnostics(row, strategy_id)
+    return bool(diagnostic["entry"]), bool(diagnostic["exit"])
 
 def init_db(conn):
     conn.executescript("""
@@ -874,7 +933,13 @@ def run():
             previous = conn.execute("SELECT last_candle FROM shadow_state WHERE strategy_id=?",(s["id"],)).fetchone()
             if not previous or previous["last_candle"] != candle_id:
                 conn.execute("INSERT OR REPLACE INTO shadow_state VALUES(?,?)",(s["id"],candle_id))
-                event(conn,s["id"],"CHECK",f"candle={candle_id}; candle_close={float(row.close):.6f}; live={price:.6f}; entry={entry_signal}; exit={exit_signal}; cooldown={cooldown_active}")
+                diagnostic = signal_diagnostics(row, s["id"])
+                event(conn, s["id"], "CHECK",
+                      f"candle={candle_id}; candle_close={float(row.close):.6f}; live={price:.6f}; "
+                      f"entry={entry_signal}; exit={exit_signal}; cooldown={cooldown_active}; "
+                      f"entry_blockers={','.join(diagnostic['entry_blockers']) or 'none'}; "
+                      f"exit_triggers={','.join(diagnostic['exit_triggers']) or 'none'}; "
+                      f"entry_gates={json.dumps(diagnostic['entry_gates'], sort_keys=True)}")
             conn.commit()
             successful_strategies += 1
             print(f'{s["id"]}: OK price={price:.6f} entry={entry_signal} exit={exit_signal} news_veto={bool(news_veto)} cooldown={cooldown_active} position={bool(pos)}')
