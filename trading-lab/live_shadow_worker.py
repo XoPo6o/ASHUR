@@ -415,7 +415,7 @@ def signal_diagnostics(row, strategy_id):
             "close_above_dh100": bool(close > row.dh100),
         }
         entry_gates = {
-            **votes,
+            # Preserve the original live rule: any two of the three breakouts are sufficient.
             "donchian_votes_at_least_2": sum(votes.values()) >= 2,
             "close_above_ema200": bool(close > row.ema200),
             "adx_above_25": bool(row.adx > 25),
@@ -457,6 +457,7 @@ def signal_diagnostics(row, strategy_id):
         "entry": all(entry_gates.values()),
         "exit": any(exit_gates.values()),
         "entry_gates": entry_gates,
+        "entry_detail": (votes if strategy_id == "BNB_1H_DONCHIAN_ADX25" else {}),
         "exit_gates": exit_gates,
         "entry_blockers": [name for name, passed in entry_gates.items() if not passed],
         "exit_triggers": [name for name, passed in exit_gates.items() if passed],
