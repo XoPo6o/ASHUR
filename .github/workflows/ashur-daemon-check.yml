@@ -38,10 +38,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Checkout paper branch
+      - name: Checkout tested pull request revision
         uses: actions/checkout@v4
         with:
-          ref: ashur-live-shadow
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
