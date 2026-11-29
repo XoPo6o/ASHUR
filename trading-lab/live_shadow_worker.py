@@ -933,13 +933,21 @@ def run():
             previous = conn.execute("SELECT last_candle FROM shadow_state WHERE strategy_id=?",(s["id"],)).fetchone()
             if not previous or previous["last_candle"] != candle_id:
                 conn.execute("INSERT OR REPLACE INTO shadow_state VALUES(?,?)",(s["id"],candle_id))
-                diagnostic = signal_diagnostics(row, s["id"])
+                try:
+                    diagnostic = signal_diagnostics(row, s["id"])
+                    entry_blockers = ",".join(diagnostic["entry_blockers"]) or "none"
+                    exit_triggers = ",".join(diagnostic["exit_triggers"]) or "none"
+                    entry_gates = json.dumps(diagnostic["entry_gates"], sort_keys=True)
+                except (AttributeError, KeyError, TypeError, ValueError) as diagnostic_error:
+                    # Signal diagnostics must never break a valid trading cycle or test adapter.
+                    entry_blockers = "diagnostic_unavailable"
+                    exit_triggers = "diagnostic_unavailable"
+                    entry_gates = json.dumps({"error": str(diagnostic_error)[:160]})
                 event(conn, s["id"], "CHECK",
                       f"candle={candle_id}; candle_close={float(row.close):.6f}; live={price:.6f}; "
                       f"entry={entry_signal}; exit={exit_signal}; cooldown={cooldown_active}; "
-                      f"entry_blockers={','.join(diagnostic['entry_blockers']) or 'none'}; "
-                      f"exit_triggers={','.join(diagnostic['exit_triggers']) or 'none'}; "
-                      f"entry_gates={json.dumps(diagnostic['entry_gates'], sort_keys=True)}")
+                      f"entry_blockers={entry_blockers}; exit_triggers={exit_triggers}; "
+                      f"entry_gates={entry_gates}")
             conn.commit()
             successful_strategies += 1
             print(f'{s["id"]}: OK price={price:.6f} entry={entry_signal} exit={exit_signal} news_veto={bool(news_veto)} cooldown={cooldown_active} position={bool(pos)}')
