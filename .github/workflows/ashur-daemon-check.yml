@@ -10,6 +10,7 @@ on:
       - "trading-lab/news_intelligence.py"
       - "trading-lab/test_ashur_daemon.py"
       - "trading-lab/test_news_intelligence.py"
+      - "trading-lab/test_news_veto_logging.py"
       - "trading-lab/ashur_supervisor.py"
       - "trading-lab/test_ashur_supervisor.py"
       - "ashur_sillydev_start.py"
@@ -23,6 +24,7 @@ on:
       - "trading-lab/news_intelligence.py"
       - "trading-lab/test_ashur_daemon.py"
       - "trading-lab/test_news_intelligence.py"
+      - "trading-lab/test_news_veto_logging.py"
       - "trading-lab/ashur_supervisor.py"
       - "trading-lab/test_ashur_supervisor.py"
       - "ashur_sillydev_start.py"
@@ -38,10 +40,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Checkout paper branch
+      - name: Checkout tested pull request revision
         uses: actions/checkout@v4
         with:
-          ref: ashur-live-shadow
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
@@ -49,10 +51,12 @@ jobs:
       - name: Install pinned runtime dependencies
         run: python -m pip install --disable-pip-version-check -r requirements.txt
       - name: Compile worker, daemon, and news sidecar
-        run: python -m py_compile ashur_sillydev_start.py trading-lab/ashur_supervisor.py trading-lab/ashur_daemon.py trading-lab/live_shadow_worker.py trading-lab/news_intelligence.py trading-lab/test_ashur_supervisor.py
+        run: python -m py_compile ashur_sillydev_start.py trading-lab/ashur_supervisor.py trading-lab/ashur_daemon.py trading-lab/live_shadow_worker.py trading-lab/news_intelligence.py trading-lab/test_news_veto_logging.py trading-lab/test_ashur_supervisor.py
       - name: Test persistent-state migration and no Git ledger publishing
         run: python trading-lab/test_ashur_daemon.py
       - name: Test supervisor heartbeat recovery
         run: python trading-lab/test_ashur_supervisor.py
       - name: Test News Intelligence and counterfactual tracking
         run: python trading-lab/test_news_intelligence.py
+      - name: Test deduplicated news veto events
+        run: python trading-lab/test_news_veto_logging.py

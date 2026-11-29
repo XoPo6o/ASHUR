@@ -43,3 +43,46 @@ Added pull-request CI triggering so the regression suite can run before any merg
 
 ## Explicit limitations
 This branch does not change the trading strategy, sizing, risk, or baseline. It improves observability only. It does not claim that increased trade frequency or profitability has been achieved.
+
+## Exact-live-six research recovered from the existing research branch
+A previously existing, successful research run on 2026-11-26 tested the exact six live signal formulas over 1,095 days. Signal parity matched the live worker for every candle in each dataset. This evidence was present on the separate `ashur-signal-observability` branch and had not been integrated into the live branch.
+
+Held-out test results from that run:
+| Strategy | Test trades | Net return | Profit Factor | Max DD | Entry signals last 30d | last 90d | last 180d |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BNB 4h Keltner ADX | 12 | +1.119% | 1.606 | 1.40% | 0 | 25 | 53 |
+| BNB 4h ADX Trend | 18 | +0.765% | 1.347 | 1.92% | 0 | 115 | 230 |
+| BNB 1h Donchian ADX25 | 25 | +0.521% | 1.073 | 3.26% | 1 | 25 | 69 |
+| BNB 15m EMA Trend | 479 | -52.633% | 0.384 | 53.15% | 746 | 2,650 | 5,734 |
+| SOL 4h Donchian Vol | 6 | +1.098% | 2.351 | 1.13% | 0 | 1 | 9 |
+| BNB 1d Donchian55 | 2 | +0.366% | 1.733 | 0.68% | 0 | 2 | 6 |
+
+Important interpretation:
+- The 15m EMA strategy is the only strategy with frequent signals, but it is catastrophically negative in the held-out historical simulation. Its high signal count is not a reason to keep it enabled.
+- The four-hour strategies have zero entry signals in the most recent 30-day historical window in that run; their inactivity in a four-day live sample is therefore unsurprising.
+- The 1h Donchian strategy had only one signal in the most recent 30 days; the 4h SOL and daily Donchian variants are extremely sparse.
+- The 4h Keltner and ADX strategies have modest positive held-out returns but low sample counts (12 and 18 test trades); they are research candidates, not proven profitable systems.
+- These are historical results from data ending around 2026-11-26, not a current-market forecast. Signal counts are raw qualifying candle signals, not executed trade counts.
+- The historical engine models next-bar-open execution, fees and slippage, ATR stops/targets and conservative stop-first OHLC fills. It does not model the live news veto or intrabar protection feed. The live research branch also explicitly tested signal formula parity and OHLCV continuity.
+
+Artifact source: GitHub Actions run `45831892509`, job `139950511612`, workflow `live-six-research.yml` on branch `ashur-signal-observability`.
+
+## Cross-asset faster-candidate screen recovered from the existing research branch
+A second successful research run on 2026-11-26 tested 48 candidate/market/timeframe combinations across BNB, BTC, ETH, SOL on 15m and 1h. It used the same next-open execution, fee/slippage and ATR risk assumptions, chronological 60/20/20 split, cost stress tests, rolling 60-day windows and regime attribution. None of these candidates is enabled in the live worker.
+
+Key held-out test observations:
+- Most 15m candidates were strongly negative across all four assets; examples include BNB 15m EMA20 reclaim -24.322% (PF 0.358), BNB 15m triple momentum -51.990% (PF 0.312), BTC 15m triple momentum -63.664% (PF 0.204), ETH 15m triple momentum -53.243% (PF 0.304), SOL 15m triple momentum -46.140% (PF 0.343).
+- The standout was SOL/USDT 1h Keltner breakout + ADX: +6.943% test return, PF 2.942, 24 test trades, 1.59% max drawdown; 0 raw entry signals in the last 30 days, 58 in the last 90 days, 172 in the last 180 days, and only 2 positive 60-day rolling windows.
+- SOL/USDT 1h Donchian20 + ADX + volume: +2.658%, PF 1.359, 34 test trades, 2.54% max drawdown; 1 signal in the last 30 days.
+- BNB/USDT 1h Keltner: +0.316%, PF 1.039, 38 trades; not compelling after costs.
+- BTC 1h EMA pullback RSI40: +0.517%, PF 1.173, 13 trades; too small a sample and no recent signals.
+Interpretation: SOL 1h Keltner is a research candidate for an isolated forward paper account, not an approved replacement. Its sample and rolling-window consistency are insufficient to promote. Faster 15m variants do not solve the trade-frequency problem without incurring severe historical losses.
+
+Artifact source: GitHub Actions run `45831883455`, job `139950478554`, workflow `fast-candidate-research.yml` on branch `ashur-signal-observability`.
+
+## Runtime audit finding: repeated NEWS_VETO event spam
+The 2026-11-26 read-only SillyDev runtime audit found 59 NEWS_VETO rows in 24h, all from one repeated headline and one strategy. The veto itself was active as intended, but the worker re-logged the same headline on every five-minute poll while the same signal remained eligible. This inflated the event ledger and made event counts misleading; it did not create 59 independent veto decisions.
+The repair branch now deduplicates NEWS_VETO records by strategy + closed candle + headline ID. The news veto still blocks the entry on every relevant cycle; only duplicate event writes are suppressed. A regression test covers repeated and distinct headlines.
+
+## Post-deploy verification
+Added a read-only SillyDev runtime audit triggered only after a successful `ASHUR checks and Silly Development deploy` workflow. It verifies deployed commit parity, server state, PAPER_ONLY mode, unchanged 30-day baseline, worker/protection health, SQLite integrity, check cadence, trade ledger consistency, news-veto outcomes, and reports per-strategy signal-diagnostic coverage. It performs GET/read operations only; it does not restart or mutate the server.

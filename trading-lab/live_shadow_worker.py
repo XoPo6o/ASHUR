@@ -557,6 +557,20 @@ def event(conn, sid, kind, details):
     conn.execute("INSERT INTO shadow_events(created_at,strategy_id,event,details) VALUES(?,?,?,?)",
                  (now(), sid, kind, details))
 
+def log_news_veto_once(conn, sid, candle_id, headline):
+    """Persist one NEWS_VETO event per strategy, candle, and unique headline."""
+    news_id = str(headline.get("id") or "unknown")
+    title = str(headline.get("title") or "")
+    details = f"candle={candle_id}; news_id={news_id}; title={title}"
+    exists = conn.execute(
+        "SELECT 1 FROM shadow_events WHERE strategy_id=? AND event='NEWS_VETO' AND details=? LIMIT 1",
+        (sid, details),
+    ).fetchone()
+    if exists:
+        return False
+    event(conn, sid, "NEWS_VETO", details)
+    return True
+
 def close_position(conn, s, price, reason, candle_id):
     p = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?", (s["id"],)).fetchone()
     if not p:
@@ -925,21 +939,28 @@ def run():
                 if news_veto:
                     news.record_veto(conn, s["id"], s["symbol"], news_veto, price)
                     entry_signal = False
-                    event(conn, s["id"], "NEWS_VETO",
-                          f"new entry blocked by high-risk headline: {news_veto['title'][:240]}")
+                    log_news_veto_once(conn, s["id"], candle_id, news_veto)
                 if entry_signal:
                     open_position(conn,s,price,float(row.atr))
                     pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?",(s["id"],)).fetchone()
             previous = conn.execute("SELECT last_candle FROM shadow_state WHERE strategy_id=?",(s["id"],)).fetchone()
             if not previous or previous["last_candle"] != candle_id:
                 conn.execute("INSERT OR REPLACE INTO shadow_state VALUES(?,?)",(s["id"],candle_id))
-                diagnostic = signal_diagnostics(row, s["id"])
+                try:
+                    diagnostic = signal_diagnostics(row, s["id"])
+                    entry_blockers = ",".join(diagnostic["entry_blockers"]) or "none"
+                    exit_triggers = ",".join(diagnostic["exit_triggers"]) or "none"
+                    entry_gates = json.dumps(diagnostic["entry_gates"], sort_keys=True)
+                except (AttributeError, KeyError, TypeError, ValueError) as diagnostic_error:
+                    # Signal diagnostics must never break a valid trading cycle or test adapter.
+                    entry_blockers = "diagnostic_unavailable"
+                    exit_triggers = "diagnostic_unavailable"
+                    entry_gates = json.dumps({"error": str(diagnostic_error)[:160]})
                 event(conn, s["id"], "CHECK",
                       f"candle={candle_id}; candle_close={float(row.close):.6f}; live={price:.6f}; "
                       f"entry={entry_signal}; exit={exit_signal}; cooldown={cooldown_active}; "
-                      f"entry_blockers={','.join(diagnostic['entry_blockers']) or 'none'}; "
-                      f"exit_triggers={','.join(diagnostic['exit_triggers']) or 'none'}; "
-                      f"entry_gates={json.dumps(diagnostic['entry_gates'], sort_keys=True)}")
+                      f"entry_blockers={entry_blockers}; exit_triggers={exit_triggers}; "
+                      f"entry_gates={entry_gates}")
             conn.commit()
             successful_strategies += 1
             print(f'{s["id"]}: OK price={price:.6f} entry={entry_signal} exit={exit_signal} news_veto={bool(news_veto)} cooldown={cooldown_active} position={bool(pos)}')

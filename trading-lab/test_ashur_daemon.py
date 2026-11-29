@@ -711,7 +711,7 @@ class TestAshurRuntime(unittest.TestCase):
             "BNB_4H_KELTNER_ADX": (True, False, []),
             "BNB_4H_ADX_TREND": (True, False, []),
             "BNB_1H_DONCHIAN_ADX25": (False, False, [
-                "close_above_dh55", "close_above_dh100", "donchian_votes_at_least_2"
+                "close_above_dh55", "close_above_dh100", "donchian_votes_at_least_2", "adx_above_25"
             ]),
             "SOL_4H_DONCHIAN_VOL": (False, False, ["close_above_dh55"]),
             "BNB_15M_EMA_TREND": (True, False, []),
