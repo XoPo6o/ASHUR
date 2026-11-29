@@ -43,3 +43,26 @@ Added pull-request CI triggering so the regression suite can run before any merg
 
 ## Explicit limitations
 This branch does not change the trading strategy, sizing, risk, or baseline. It improves observability only. It does not claim that increased trade frequency or profitability has been achieved.
+
+## Exact-live-six research recovered from the existing research branch
+A previously existing, successful research run on 2026-11-26 tested the exact six live signal formulas over 1,095 days. Signal parity matched the live worker for every candle in each dataset. This evidence was present on the separate `ashur-signal-observability` branch and had not been integrated into the live branch.
+
+Held-out test results from that run:
+| Strategy | Test trades | Net return | Profit Factor | Max DD | Entry signals last 30d | last 90d | last 180d |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BNB 4h Keltner ADX | 12 | +1.119% | 1.606 | 1.40% | 0 | 25 | 53 |
+| BNB 4h ADX Trend | 18 | +0.765% | 1.347 | 1.92% | 0 | 115 | 230 |
+| BNB 1h Donchian ADX25 | 25 | +0.521% | 1.073 | 3.26% | 1 | 25 | 69 |
+| BNB 15m EMA Trend | 479 | -52.633% | 0.384 | 53.15% | 746 | 2,650 | 5,734 |
+| SOL 4h Donchian Vol | 6 | +1.098% | 2.351 | 1.13% | 0 | 1 | 9 |
+| BNB 1d Donchian55 | 2 | +0.366% | 1.733 | 0.68% | 0 | 2 | 6 |
+
+Important interpretation:
+- The 15m EMA strategy is the only strategy with frequent signals, but it is catastrophically negative in the held-out historical simulation. Its high signal count is not a reason to keep it enabled.
+- The four-hour strategies have zero entry signals in the most recent 30-day historical window in that run; their inactivity in a four-day live sample is therefore unsurprising.
+- The 1h Donchian strategy had only one signal in the most recent 30 days; the 4h SOL and daily Donchian variants are extremely sparse.
+- The 4h Keltner and ADX strategies have modest positive held-out returns but low sample counts (12 and 18 test trades); they are research candidates, not proven profitable systems.
+- These are historical results from data ending around 2026-11-26, not a current-market forecast. Signal counts are raw qualifying candle signals, not executed trade counts.
+- The historical engine models next-bar-open execution, fees and slippage, ATR stops/targets and conservative stop-first OHLC fills. It does not model the live news veto or intrabar protection feed. The live research branch also explicitly tested signal formula parity and OHLCV continuity.
+
+Artifact source: GitHub Actions run `45831892509`, job `139950511612`, workflow `live-six-research.yml` on branch `ashur-signal-observability`.
