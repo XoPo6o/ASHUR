@@ -952,16 +952,18 @@ def run():
                     entry_blockers = ",".join(diagnostic["entry_blockers"]) or "none"
                     exit_triggers = ",".join(diagnostic["exit_triggers"]) or "none"
                     entry_gates = json.dumps(diagnostic["entry_gates"], sort_keys=True)
+                    entry_detail = json.dumps(diagnostic.get("entry_detail", {}), sort_keys=True)
                 except (AttributeError, KeyError, TypeError, ValueError) as diagnostic_error:
                     # Signal diagnostics must never break a valid trading cycle or test adapter.
                     entry_blockers = "diagnostic_unavailable"
                     exit_triggers = "diagnostic_unavailable"
                     entry_gates = json.dumps({"error": str(diagnostic_error)[:160]})
+                    entry_detail = "{}"
                 event(conn, s["id"], "CHECK",
                       f"candle={candle_id}; candle_close={float(row.close):.6f}; live={price:.6f}; "
                       f"entry={entry_signal}; exit={exit_signal}; cooldown={cooldown_active}; "
                       f"entry_blockers={entry_blockers}; exit_triggers={exit_triggers}; "
-                      f"entry_gates={entry_gates}")
+                      f"entry_gates={entry_gates}; entry_detail={entry_detail}")
             conn.commit()
             successful_strategies += 1
             print(f'{s["id"]}: OK price={price:.6f} entry={entry_signal} exit={exit_signal} news_veto={bool(news_veto)} cooldown={cooldown_active} position={bool(pos)}')
