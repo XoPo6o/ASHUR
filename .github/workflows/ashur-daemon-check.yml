@@ -59,4 +59,4 @@ jobs:
       - name: Test News Intelligence and counterfactual tracking
         run: python trading-lab/test_news_intelligence.py
       - name: Test deduplicated news veto events
-        run: python -m pytest -q trading-lab/test_news_veto_logging.py
+        run: python trading-lab/test_news_veto_logging.py
