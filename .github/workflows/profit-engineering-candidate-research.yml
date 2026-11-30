@@ -13,10 +13,7 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ashur-profit-engineering-candidate-research
-  cancel-in-progress: true
-
+# Do not cancel long historical research runs when later documentation commits arrive.
 jobs:
   cross-asset-candidates:
     runs-on: ubuntu-latest
