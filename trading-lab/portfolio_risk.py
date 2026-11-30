@@ -1,0 +1,248 @@
+"""Paper-only portfolio risk calculations.
+
+This module is intentionally not wired into the trading worker yet. It provides
+pure, testable valuation and latch calculations for a later observe-only rollout.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+import math
+import sqlite3
+from typing import Any, Mapping, Sequence
+
+
+DEFAULT_LIMITS = {
+    "daily_loss_pct": 2.0,
+    "max_drawdown_pct": 8.0,
+    "max_open_risk_pct": 1.5,
+    "max_symbol_risk_pct": 0.75,
+    "max_mark_age_seconds": 600,
+}
+DEFAULT_FEE_RATE = 0.001
+DEFAULT_SLIPPAGE_RATE = 0.0005
+
+
+def _finite_positive(value: Any, field: str) -> float:
+    number = float(value)
+    if not math.isfinite(number) or number <= 0:
+        raise ValueError(f"{field} must be finite and positive")
+    return number
+
+
+def _utc_datetime(value: datetime | str) -> datetime:
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if value.tzinfo is None:
+        raise ValueError("timestamp must be timezone-aware")
+    return value.astimezone(timezone.utc)
+
+
+def calculate_portfolio_snapshot(
+    accounts: Sequence[Mapping[str, Any]],
+    positions: Sequence[Mapping[str, Any]],
+    marks: Mapping[str, Mapping[str, Any]],
+    *,
+    now: datetime | str,
+    fee_rate: float = DEFAULT_FEE_RATE,
+    slippage_rate: float = DEFAULT_SLIPPAGE_RATE,
+    max_mark_age_seconds: int = DEFAULT_LIMITS["max_mark_age_seconds"],
+) -> dict[str, Any]:
+    """Value all accounts at conservative net liquidation marks; fail closed on stale marks."""
+    now_utc = _utc_datetime(now)
+    fee_rate = float(fee_rate)
+    slippage_rate = float(slippage_rate)
+    if not (0 <= fee_rate < 1 and 0 <= slippage_rate < 1):
+        raise ValueError("fee and slippage rates must be in [0, 1)")
+    if max_mark_age_seconds < 0:
+        raise ValueError("max_mark_age_seconds cannot be negative")
+
+    cash_total = 0.0
+    symbols = set()
+    for account in accounts:
+        cash = float(account["cash"])
+        if not math.isfinite(cash) or cash < 0:
+            raise ValueError("account cash must be finite and non-negative")
+        cash_total += cash
+        symbols.add(str(account["symbol"]))
+
+    missing_marks = []
+    mark_prices: dict[str, float] = {}
+    for symbol in symbols:
+        mark = marks.get(symbol)
+        if not mark:
+            missing_marks.append(symbol)
+            continue
+        price = _finite_positive(mark["price"], f"{symbol} mark")
+        updated_at = _utc_datetime(mark["updated_at"])
+        age = (now_utc - updated_at).total_seconds()
+        if age < 0 or age > max_mark_age_seconds:
+            missing_marks.append(symbol)
+            continue
+        mark_prices[symbol] = price
+
+    liquidation_value = 0.0
+    open_risk_total = 0.0
+    risk_by_symbol: dict[str, float] = {}
+    position_values = []
+    for position in positions:
+        symbol = str(position["symbol"])
+        if symbol not in mark_prices:
+            missing_marks.append(symbol)
+            continue
+        qty = _finite_positive(position["qty"], f"{symbol} position qty")
+        entry = _finite_positive(position["entry"], f"{symbol} entry")
+        stop = _finite_positive(position["stop"], f"{symbol} stop")
+        mark_price = mark_prices[symbol]
+        net_liquidation = qty * mark_price * (1 - slippage_rate) * (1 - fee_rate)
+        liquidation_value += net_liquidation
+
+        entry_cost = qty * entry + float(position.get("entry_fee", 0.0))
+        stop_liquidation = qty * stop * (1 - slippage_rate) * (1 - fee_rate)
+        stop_risk = max(0.0, entry_cost - stop_liquidation)
+        open_risk_total += stop_risk
+        risk_by_symbol[symbol] = risk_by_symbol.get(symbol, 0.0) + stop_risk
+        position_values.append({
+            "strategy_id": str(position["strategy_id"]),
+            "symbol": symbol,
+            "mark": mark_price,
+            "net_liquidation_value": net_liquidation,
+            "stop_risk": stop_risk,
+        })
+
+    missing_marks = sorted(set(missing_marks))
+    equity = cash_total + liquidation_value
+    if not math.isfinite(equity) or equity <= 0:
+        raise ValueError("portfolio equity must be finite and positive")
+    return {
+        "as_of": now_utc.isoformat(),
+        "complete": not missing_marks,
+        "missing_or_stale_symbols": missing_marks,
+        "cash": cash_total,
+        "liquidation_value": liquidation_value,
+        "equity": equity,
+        "open_risk": open_risk_total,
+        "open_risk_by_symbol": risk_by_symbol,
+        "positions": position_values,
+    }
+
+
+def evaluate_latches(
+    *,
+    equity: float,
+    daily_start_equity: float,
+    peak_equity: float,
+    daily_latched: bool = False,
+    hard_latched: bool = False,
+    limits: Mapping[str, float] | None = None,
+) -> dict[str, Any]:
+    """Pure daily-loss and high-watermark drawdown evaluation."""
+    cfg = {**DEFAULT_LIMITS, **dict(limits or {})}
+    equity = _finite_positive(equity, "equity")
+    daily_start_equity = _finite_positive(daily_start_equity, "daily_start_equity")
+    peak_equity = _finite_positive(peak_equity, "peak_equity")
+    daily_loss_pct = max(0.0, (daily_start_equity - equity) / daily_start_equity * 100)
+    drawdown_pct = max(0.0, (peak_equity - equity) / peak_equity * 100)
+    daily_latched = bool(daily_latched or daily_loss_pct >= float(cfg["daily_loss_pct"]))
+    hard_latched = bool(hard_latched or drawdown_pct >= float(cfg["max_drawdown_pct"]))
+    return {
+        "daily_loss_pct": daily_loss_pct,
+        "drawdown_pct": drawdown_pct,
+        "daily_latched": daily_latched,
+        "hard_latched": hard_latched,
+        "would_block_new_entries": daily_latched or hard_latched,
+    }
+
+
+def init_risk_state(conn: sqlite3.Connection) -> None:
+    """Create persistent latch state; safe to call repeatedly."""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS portfolio_risk_state (
+            singleton_id INTEGER PRIMARY KEY CHECK(singleton_id = 1),
+            utc_date TEXT NOT NULL,
+            daily_start_equity REAL NOT NULL,
+            peak_equity REAL NOT NULL,
+            last_equity REAL NOT NULL,
+            daily_latched INTEGER NOT NULL DEFAULT 0,
+            hard_latched INTEGER NOT NULL DEFAULT 0,
+            hard_latch_at TEXT,
+            last_updated_at TEXT NOT NULL,
+            config_json TEXT NOT NULL
+        )
+    """)
+    conn.commit()
+
+
+def update_persistent_latches(
+    conn: sqlite3.Connection,
+    *,
+    equity: float,
+    now: datetime | str,
+    limits: Mapping[str, float] | None = None,
+) -> dict[str, Any]:
+    """Persist daily and high-watermark latches. Incomplete snapshots must not call this."""
+    now_utc = _utc_datetime(now)
+    equity = _finite_positive(equity, "equity")
+    cfg = {**DEFAULT_LIMITS, **dict(limits or {})}
+    init_risk_state(conn)
+    today = now_utc.date().isoformat()
+    stamp = now_utc.isoformat()
+    row = conn.execute(
+        "SELECT * FROM portfolio_risk_state WHERE singleton_id=1"
+    ).fetchone()
+
+    if row is None:
+        daily_start = peak = equity
+        daily_latched = hard_latched = False
+        hard_latch_at = None
+    else:
+        daily_start = float(row["daily_start_equity"])
+        peak = float(row["peak_equity"])
+        daily_latched = bool(row["daily_latched"])
+        hard_latched = bool(row["hard_latched"])
+        hard_latch_at = row["hard_latch_at"]
+        if row["utc_date"] != today:
+            daily_start = equity
+            daily_latched = False
+        peak = max(peak, equity)
+
+    metrics = evaluate_latches(
+        equity=equity,
+        daily_start_equity=daily_start,
+        peak_equity=peak,
+        daily_latched=daily_latched,
+        hard_latched=hard_latched,
+        limits=cfg,
+    )
+    if metrics["hard_latched"] and hard_latch_at is None:
+        hard_latch_at = stamp
+    conn.execute("""
+        INSERT INTO portfolio_risk_state
+            (singleton_id,utc_date,daily_start_equity,peak_equity,last_equity,
+             daily_latched,hard_latched,hard_latch_at,last_updated_at,config_json)
+        VALUES (1,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(singleton_id) DO UPDATE SET
+            utc_date=excluded.utc_date,
+            daily_start_equity=excluded.daily_start_equity,
+            peak_equity=excluded.peak_equity,
+            last_equity=excluded.last_equity,
+            daily_latched=excluded.daily_latched,
+            hard_latched=excluded.hard_latched,
+            hard_latch_at=excluded.hard_latch_at,
+            last_updated_at=excluded.last_updated_at,
+            config_json=excluded.config_json
+    """, (
+        today, daily_start, peak, equity,
+        int(metrics["daily_latched"]), int(metrics["hard_latched"]),
+        hard_latch_at, stamp,
+        __import__("json").dumps(cfg, sort_keys=True),
+    ))
+    conn.commit()
+    return {
+        **metrics,
+        "utc_date": today,
+        "daily_start_equity": daily_start,
+        "peak_equity": peak,
+        "equity": equity,
+        "hard_latch_at": hard_latch_at,
+        "last_updated_at": stamp,
+    }
