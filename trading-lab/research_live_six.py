@@ -288,12 +288,19 @@ def summarize_trade_regimes(trades):
     return result
 
 
-def rolling_60d_tests(x, signal_name, timeframe):
+def rolling_60d_tests(x, signal_name, timeframe, test_start_index=None):
+    """Evaluate only complete 60-day windows fully contained in the held-out test split."""
     end_time = x.timestamp.iloc[-1]
+    test_start_time = (
+        x.timestamp.iloc[int(test_start_index)]
+        if test_start_index is not None else end_time - pd.Timedelta(days=360)
+    )
     windows = []
     for offset in range(5, -1, -1):
         window_end = end_time - pd.Timedelta(days=60 * offset)
         window_start = window_end - pd.Timedelta(days=60)
+        if window_start < test_start_time:
+            continue
         start = int(x.timestamp.searchsorted(window_start, side="left"))
         end = int(x.timestamp.searchsorted(window_end, side="right"))
         if end - start < 2:
@@ -312,6 +319,7 @@ def rolling_60d_tests(x, signal_name, timeframe):
         "positive_windows": sum(w["return_pct"] > 0 for w in windows),
         "window_count": len(windows),
         "median_return_pct": round(float(pd.Series([w["return_pct"] for w in windows]).median()), 3) if windows else None,
+        "scope": "held_out_test_only",
     }
 
 
@@ -344,7 +352,7 @@ def research_one(config):
     test_trades = splits["test"]["trades_detail"]
     regimes = summarize_trade_regimes(test_trades)
     frequencies = {f"last_{d}d": signal_frequency(x, entry_col, d) for d in (30, 90, 180)}
-    rolling = rolling_60d_tests(x, config["signal"], config["timeframe"])
+    rolling = rolling_60d_tests(x, config["signal"], config["timeframe"], validation_end)
     return {
         "strategy_id": config["id"],
         "symbol": config["symbol"],
