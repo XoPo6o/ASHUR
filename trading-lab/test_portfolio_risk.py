@@ -131,5 +131,37 @@ class PortfolioRiskTests(unittest.TestCase):
         self.assertFalse(result["hard_latched"])
 
 
+    def test_invalid_risk_limits_fail_closed(self):
+        snapshot = {
+            "complete": True,
+            "equity": 1000.0,
+            "open_risk": 0.0,
+            "open_risk_by_symbol": {},
+        }
+        with self.assertRaisesRegex(ValueError, "max_open_risk_pct"):
+            evaluate_entry_risk(
+                snapshot, symbol="BTC/USDT", proposed_stop_risk=1.0,
+                limits={"max_open_risk_pct": float("nan")},
+            )
+        with self.assertRaisesRegex(ValueError, "max_drawdown_pct"):
+            evaluate_latches(
+                equity=900.0, daily_start_equity=1000.0, peak_equity=1000.0,
+                limits={"max_drawdown_pct": 101.0},
+            )
+
+    def test_negative_entry_fee_is_rejected(self):
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "entry_fee must be finite and non-negative"):
+            calculate_portfolio_snapshot(
+                accounts=[{"strategy_id": "A", "symbol": "BTC/USDT", "cash": 900.0}],
+                positions=[{
+                    "strategy_id": "A", "symbol": "BTC/USDT", "qty": 1.0,
+                    "entry": 100.0, "entry_fee": -0.1, "stop": 90.0,
+                }],
+                marks={"BTC/USDT": {"price": 110.0, "updated_at": now.isoformat()}},
+                now=now,
+            )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
