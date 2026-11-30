@@ -25,7 +25,11 @@ DEFAULT_SLIPPAGE_RATE = 0.0005
 
 def _validated_limits(limits: Mapping[str, float] | None = None) -> dict[str, float]:
     """Validate every risk threshold before it can influence authorization."""
-    cfg = {**DEFAULT_LIMITS, **dict(limits or {})}
+    supplied = dict(limits or {})
+    unknown = set(supplied) - set(DEFAULT_LIMITS)
+    if unknown:
+        raise ValueError(f"unknown risk limit keys: {', '.join(sorted(unknown))}")
+    cfg = {**DEFAULT_LIMITS, **supplied}
     for key in (
         "daily_loss_pct", "max_drawdown_pct",
         "max_open_risk_pct", "max_symbol_risk_pct",
@@ -71,8 +75,12 @@ def calculate_portfolio_snapshot(
     slippage_rate = float(slippage_rate)
     if not (0 <= fee_rate < 1 and 0 <= slippage_rate < 1):
         raise ValueError("fee and slippage rates must be in [0, 1)")
-    if max_mark_age_seconds < 0:
-        raise ValueError("max_mark_age_seconds cannot be negative")
+    if (
+        isinstance(max_mark_age_seconds, bool)
+        or not isinstance(max_mark_age_seconds, int)
+        or max_mark_age_seconds < 0
+    ):
+        raise ValueError("max_mark_age_seconds must be a non-negative integer")
 
     cash_total = 0.0
     symbols = set()
