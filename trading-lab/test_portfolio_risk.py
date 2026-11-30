@@ -29,6 +29,19 @@ class PortfolioRiskTests(unittest.TestCase):
         self.assertAlmostEqual(snapshot["equity"], 900.0 + expected_liquidation)
         self.assertAlmostEqual(snapshot["open_risk"], 100.1 - 90.0 * (1 - 0.0005) * (1 - 0.001))
 
+    def test_invalid_long_stop_is_rejected(self):
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "stop must be below entry"):
+            calculate_portfolio_snapshot(
+                accounts=[{"strategy_id": "A", "symbol": "BTC/USDT", "cash": 900.0}],
+                positions=[{
+                    "strategy_id": "A", "symbol": "BTC/USDT", "qty": 1.0,
+                    "entry": 100.0, "entry_fee": 0.1, "stop": 101.0,
+                }],
+                marks={"BTC/USDT": {"price": 110.0, "updated_at": now.isoformat()}},
+                now=now,
+            )
+
     def test_stale_or_missing_symbol_mark_fails_closed(self):
         now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
         snapshot = calculate_portfolio_snapshot(
@@ -88,7 +101,7 @@ class PortfolioRiskTests(unittest.TestCase):
         )
         self.assertTrue(allowed["allowed"])
         blocked_total = evaluate_entry_risk(
-            snapshot, symbol="ETH/USDT", proposed_stop_risk=2.0,
+            snapshot, symbol="ETH/USDT", proposed_stop_risk=6.0,
             limits={"max_open_risk_pct": 1.5, "max_symbol_risk_pct": 0.75},
         )
         self.assertFalse(blocked_total["allowed"])
