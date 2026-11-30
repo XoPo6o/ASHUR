@@ -23,7 +23,7 @@ permissions:
 
 concurrency:
   group: ashur-fast-candidate-research-${{ github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   candidate-research:

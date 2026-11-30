@@ -131,7 +131,7 @@ def research_candidate(x, symbol, timeframe, candidate_name, signal_name):
         },
         "test_trade_regimes": common.summarize_trade_regimes(test["trades_detail"]),
         "cost_stress_test": stress,
-        "rolling_60d_oos": common.rolling_60d_tests(x, signal_name, timeframe),
+        "rolling_60d_oos": common.rolling_60d_tests(x, signal_name, timeframe, validation_end),
         "test_trades_detail": test["trades_detail"],
         "research_limits": [
             "Historical candles use Binance public data mirror.",
@@ -141,6 +141,8 @@ def research_candidate(x, symbol, timeframe, candidate_name, signal_name):
             "News veto and live intrabar protection gates are not modeled.",
             "Rolling 60-day windows are independent flat-start tests, not a compounded portfolio.",
             "These candidates are research-only and are not enabled in the live worker.",
+            "SELECTION-BIAS WARNING: the 20% screening split was inspected across 48 candidate configurations; treat these results as exploratory, not as an untouched final OOS confirmation.",
+            "No strategy may be promoted from this screen alone; freeze candidate rules and require prospective forward PAPER/SHADOW evidence before qualification.",
         ],
     }
 
@@ -163,9 +165,12 @@ def main():
                     "return_pct": test["return_pct"],
                     "profit_factor": test["profit_factor"],
                     "max_drawdown_pct": test["max_drawdown_pct"],
-                    "signals_30d": result["signal_frequency"]["last_30d"]["signals"],
-                    "signals_90d": result["signal_frequency"]["last_90d"]["signals"],
-                    "signals_180d": result["signal_frequency"]["last_180d"]["signals"],
+                    "entry_condition_bars_30d": result["signal_frequency"]["last_30d"]["entry_condition_bars"],
+                    "entry_condition_edges_30d": result["signal_frequency"]["last_30d"]["entry_condition_edges"],
+                    "entry_condition_bars_90d": result["signal_frequency"]["last_90d"]["entry_condition_bars"],
+                    "entry_condition_edges_90d": result["signal_frequency"]["last_90d"]["entry_condition_edges"],
+                    "entry_condition_bars_180d": result["signal_frequency"]["last_180d"]["entry_condition_bars"],
+                    "entry_condition_edges_180d": result["signal_frequency"]["last_180d"]["entry_condition_edges"],
                     "positive_60d_windows": result["rolling_60d_oos"]["positive_windows"],
                 }, ensure_ascii=False))
 
@@ -185,6 +190,8 @@ def main():
             "timeframes": list(TIMEFRAMES),
             "candidates": list(CANDIDATES),
             "enabled_in_live_worker": False,
+            "test_split_role": "exploratory_screening_only_multiple_candidate_comparisons",
+            "final_qualification_requires": "prospective_forward_paper_shadow_with_frozen_rules",
         },
         "results": results,
     }
@@ -199,7 +206,8 @@ def main():
         "train_return_pct", "validation_return_pct", "test_return_pct",
         "test_trades", "test_win_rate_pct", "test_profit_factor",
         "test_max_drawdown_pct", "test_fees_usdt",
-        "signals_30d", "signals_90d", "signals_180d",
+        "entry_condition_bars_30d", "entry_condition_bars_90d", "entry_condition_bars_180d",
+        "entry_condition_edges_30d", "entry_condition_edges_90d", "entry_condition_edges_180d",
         "stress_2x_return_pct", "stress_3x_return_pct",
         "positive_60d_windows", "rolling_window_count",
     ]
@@ -218,9 +226,12 @@ def main():
                 "test_profit_factor": test["profit_factor"],
                 "test_max_drawdown_pct": test["max_drawdown_pct"],
                 "test_fees_usdt": test["fees_usdt"],
-                "signals_30d": result["signal_frequency"]["last_30d"]["signals"],
-                "signals_90d": result["signal_frequency"]["last_90d"]["signals"],
-                "signals_180d": result["signal_frequency"]["last_180d"]["signals"],
+                "entry_condition_bars_30d": result["signal_frequency"]["last_30d"]["entry_condition_bars"],
+                "entry_condition_edges_30d": result["signal_frequency"]["last_30d"]["entry_condition_edges"],
+                "entry_condition_bars_90d": result["signal_frequency"]["last_90d"]["entry_condition_bars"],
+                "entry_condition_edges_90d": result["signal_frequency"]["last_90d"]["entry_condition_edges"],
+                "entry_condition_bars_180d": result["signal_frequency"]["last_180d"]["entry_condition_bars"],
+                "entry_condition_edges_180d": result["signal_frequency"]["last_180d"]["entry_condition_edges"],
                 "stress_2x_return_pct": result["cost_stress_test"]["2x"]["return_pct"],
                 "stress_3x_return_pct": result["cost_stress_test"]["3x"]["return_pct"],
                 "positive_60d_windows": result["rolling_60d_oos"]["positive_windows"],

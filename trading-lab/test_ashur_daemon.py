@@ -750,5 +750,183 @@ class TestAshurRuntime(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unknown ASHUR strategy"):
             worker.signal_diagnostics(SimpleNamespace(close=1.0), "UNKNOWN")
 
+    def test_strategy_entry_qualification_fails_closed_for_rejected_or_unknown_grades(self):
+        eligible = (
+            "PAPER_VALIDATION",
+            "PROMISING_LOW_SAMPLE",
+            "EXPERIMENTAL_LOW_SAMPLE",
+        )
+        blocked = (
+            "REJECTED_HISTORICAL_SCREEN",
+            "NO_EDGE_IN_HELD_OUT_TEST",
+            "",
+            "UNKNOWN_GRADE",
+        )
+        for grade in eligible:
+            with self.subTest(grade=grade):
+                self.assertTrue(worker.strategy_entry_eligible({"grade": grade}))
+        for grade in blocked:
+            with self.subTest(grade=grade):
+                self.assertFalse(worker.strategy_entry_eligible({"grade": grade}))
+
+    def test_rejected_strategy_cannot_open_new_position(self):
+        import json
+        import tempfile
+        from types import SimpleNamespace
+        import pandas as pd
+
+        with tempfile.TemporaryDirectory() as temporary:
+            tmp_path = Path(temporary)
+            original = (
+                worker.ROOT, worker.DATA_DIR, worker.DB, worker.STATUS_FILE,
+                worker.STRATEGIES,
+            )
+            strategy = {
+                "id": "BNB_15M_EMA_TREND",
+                "symbol": "BNB/USDT",
+                "interval": "15",
+                "label": "rejected strategy test",
+                "grade": "REJECTED_HISTORICAL_SCREEN",
+            }
+            try:
+                worker.ROOT = tmp_path
+                worker.DATA_DIR = tmp_path / "state"
+                worker.DB = worker.DATA_DIR / "ashur_shadow.db"
+                worker.STATUS_FILE = worker.DATA_DIR / "ashur_shadow_status.json"
+                worker.STRATEGIES = [strategy]
+
+                row = SimpleNamespace(
+                    timestamp=1_800_000_000_000,
+                    close=105.0,
+                    ema20=103.0,
+                    ema50=102.0,
+                    adx=22.0,
+                    atr=1.0,
+                )
+                frame = pd.DataFrame([row.__dict__])
+                with patch.object(worker, "fetch_bybit_klines", return_value=object()), \
+                     patch.object(worker, "indicators", return_value=frame), \
+                     patch.object(worker, "fetch_ticker", return_value=105.0), \
+                     patch.object(worker, "signals", return_value=(True, False)), \
+                     patch.object(worker, "probe_intrabar_recovery", return_value=True), \
+                     patch.object(worker, "open_position") as open_position:
+                    worker.run()
+                    open_position.assert_not_called()
+
+                status = json.loads(worker.STATUS_FILE.read_text(encoding="utf-8"))
+                self.assertEqual(status["accounts"][0]["grade"], "REJECTED_HISTORICAL_SCREEN")
+                self.assertEqual(status["accounts"][0]["trades"], 0)
+                self.assertIsNone(status["accounts"][0]["position"])
+
+                with sqlite3.connect(worker.DB) as conn:
+                    events = conn.execute(
+                        "SELECT details FROM shadow_events WHERE event='CHECK'"
+                    ).fetchall()
+                self.assertTrue(events)
+                self.assertIn("STRATEGY_GRADE_NOT_ENTRY_ELIGIBLE", events[0][0])
+                self.assertIn("raw_entry=True", events[0][0])
+                self.assertIn("entry_eligible=False", events[0][0])
+                self.assertIn("entry=False", events[0][0])
+                diagnostics = status["signal_diagnostics"]["by_strategy"][strategy["id"]]
+                self.assertEqual(diagnostics["raw_entry_signals"], 1)
+                self.assertEqual(diagnostics["entry_signals"], 0)
+                self.assertEqual(diagnostics["disqualified_signals"], 1)
+                self.assertFalse(json.loads(events[0][0].split("entry_gates=", 1)[1].split(";", 1)[0])["strategy_grade_eligible"])
+            finally:
+                (
+                    worker.ROOT, worker.DATA_DIR, worker.DB, worker.STATUS_FILE,
+                    worker.STRATEGIES,
+                ) = original
+
+
+    def test_rejected_strategy_still_closes_existing_position(self):
+        import json
+        import tempfile
+        from types import SimpleNamespace
+        import pandas as pd
+
+        with tempfile.TemporaryDirectory() as temporary:
+            tmp_path = Path(temporary)
+            original = (
+                worker.ROOT, worker.DATA_DIR, worker.DB, worker.STATUS_FILE,
+                worker.STRATEGIES,
+            )
+            strategy = {
+                "id": "BNB_15M_EMA_TREND",
+                "symbol": "BNB/USDT",
+                "interval": "15",
+                "label": "rejected strategy exit test",
+                "grade": "REJECTED_HISTORICAL_SCREEN",
+            }
+            try:
+                worker.ROOT = tmp_path
+                worker.DATA_DIR = tmp_path / "state"
+                worker.DB = worker.DATA_DIR / "ashur_shadow.db"
+                worker.STATUS_FILE = worker.DATA_DIR / "ashur_shadow_status.json"
+                worker.STRATEGIES = [strategy]
+                worker.prepare_data_dir()
+                conn = sqlite3.connect(worker.DB)
+                conn.row_factory = sqlite3.Row
+                worker.init_db(conn)
+                worker.news.init_db(conn)
+                conn.execute(
+                    "UPDATE shadow_accounts SET cash=? WHERE strategy_id=?",
+                    (899.9, strategy["id"]),
+                )
+                conn.execute(
+                    """INSERT INTO shadow_positions
+                       (strategy_id,symbol,qty,entry,entry_fee,stop,target,opened_at)
+                       VALUES(?,?,?,?,?,?,?,?)""",
+                    (strategy["id"], strategy["symbol"], 1.0, 100.0, 0.1,
+                     90.0, 120.0, "2026-11-30T08:00:00+00:00"),
+                )
+                conn.execute(
+                    "INSERT INTO shadow_intrabar_state(strategy_id,last_checked_open_ms) VALUES(?,?)",
+                    (strategy["id"], 1_799_999_940_000),
+                )
+                conn.commit()
+                conn.close()
+
+                row = SimpleNamespace(
+                    timestamp=1_800_000_000_000,
+                    close=105.0,
+                    ema20=103.0,
+                    ema50=102.0,
+                    adx=22.0,
+                    atr=1.0,
+                )
+                frame = pd.DataFrame([row.__dict__])
+                empty_minutes = pd.DataFrame(
+                    columns=["timestamp", "open", "high", "low", "close", "volume"]
+                )
+                with patch.object(worker, "fetch_bybit_klines", return_value=object()), \
+                     patch.object(worker, "indicators", return_value=frame), \
+                     patch.object(worker, "fetch_ticker", return_value=105.0), \
+                     patch.object(worker, "signals", return_value=(True, True)), \
+                     patch.object(worker, "recover_intrabar_cursor", return_value=1_799_999_940_000), \
+                     patch.object(worker, "fetch_execution_klines", return_value=empty_minutes), \
+                     patch.object(worker, "intrabar_exit_signal", return_value=None), \
+                     patch.object(worker, "probe_intrabar_recovery", return_value=True), \
+                     patch.object(worker, "open_position") as open_position:
+                    worker.run()
+                    open_position.assert_not_called()
+
+                status = json.loads(worker.STATUS_FILE.read_text(encoding="utf-8"))
+                self.assertEqual(status["accounts"][0]["trades"], 1)
+                self.assertIsNone(status["accounts"][0]["position"])
+                with sqlite3.connect(worker.DB) as conn:
+                    trade = conn.execute(
+                        "SELECT reason FROM shadow_trades WHERE strategy_id=?",
+                        (strategy["id"],),
+                    ).fetchone()
+                self.assertIsNotNone(trade)
+                self.assertEqual(trade[0], "SIGNAL")
+            finally:
+                (
+                    worker.ROOT, worker.DATA_DIR, worker.DB, worker.STATUS_FILE,
+                    worker.STRATEGIES,
+                ) = original
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
