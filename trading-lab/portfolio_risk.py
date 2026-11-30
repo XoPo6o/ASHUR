@@ -127,6 +127,47 @@ def calculate_portfolio_snapshot(
     }
 
 
+def evaluate_entry_risk(
+    snapshot: Mapping[str, Any],
+    *,
+    symbol: str,
+    proposed_stop_risk: float,
+    limits: Mapping[str, float] | None = None,
+) -> dict[str, Any]:
+    """Check portfolio-wide and same-symbol stop-risk caps for one proposed entry."""
+    cfg = {**DEFAULT_LIMITS, **dict(limits or {})}
+    proposed = float(proposed_stop_risk)
+    if not math.isfinite(proposed) or proposed < 0:
+        raise ValueError("proposed_stop_risk must be finite and non-negative")
+    if not snapshot.get("complete"):
+        return {
+            "allowed": False,
+            "reason": "INCOMPLETE_OR_STALE_PORTFOLIO_MARKS",
+            "open_risk_after": None,
+            "symbol_risk_after": None,
+        }
+    equity = _finite_positive(snapshot["equity"], "portfolio equity")
+    current_total = float(snapshot["open_risk"])
+    current_symbol = float(snapshot["open_risk_by_symbol"].get(symbol, 0.0))
+    total_after = current_total + proposed
+    symbol_after = current_symbol + proposed
+    total_pct = total_after / equity * 100
+    symbol_pct = symbol_after / equity * 100
+    reasons = []
+    if total_pct > float(cfg["max_open_risk_pct"]):
+        reasons.append("PORTFOLIO_OPEN_RISK_CAP")
+    if symbol_pct > float(cfg["max_symbol_risk_pct"]):
+        reasons.append("SYMBOL_OPEN_RISK_CAP")
+    return {
+        "allowed": not reasons,
+        "reason": ",".join(reasons) if reasons else None,
+        "open_risk_after": total_after,
+        "symbol_risk_after": symbol_after,
+        "open_risk_pct_after": total_pct,
+        "symbol_risk_pct_after": symbol_pct,
+    }
+
+
 def evaluate_latches(
     *,
     equity: float,
