@@ -5,7 +5,8 @@ pure, testable valuation and latch calculations for a later observe-only rollout
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
+import json
 import math
 import sqlite3
 from typing import Any, Mapping, Sequence
@@ -234,7 +235,7 @@ def update_persistent_latches(
         today, daily_start, peak, equity,
         int(metrics["daily_latched"]), int(metrics["hard_latched"]),
         hard_latch_at, stamp,
-        __import__("json").dumps(cfg, sort_keys=True),
+        json.dumps(cfg, sort_keys=True),
     ))
     conn.commit()
     return {
