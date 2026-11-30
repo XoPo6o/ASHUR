@@ -38,6 +38,8 @@ Reconciliation:
 - 5,990.2028 USDT aggregate equity = 6,000 USDT starting equity + rounded aggregate net P&L.
 - The earlier morning snapshot had four closed trades and one open position; its realized P&L (-8.0360) plus unrealized P&L (-1.0890) reconciles to -9.1250. The later fifth close explains the updated total. A prior conversational figure of 5,991.964 USDT omitted the open-position mark-to-liquidation loss and should not be reused.
 
+Financial audit scope note: this is a reconciliation of the server-generated report snapshot and the closed-trade rows printed by the report workflow. The raw SQLite database has not yet been independently materialized and re-queried outside that workflow. Therefore, the aggregate snapshot reconciles, but full ledger-level forensic sign-off remains pending.
+
 ## Runtime health and operational findings
 - Latest report: server running, PAPER_ONLY, worker heartbeat 29 seconds old, SQLite integrity check `ok`, all six strategy workers successful, zero worker errors, zero degraded intrabar protections.
 - News collector, last 24h: 75 runs, 21,467 fetched, 832 inserted, 2 feed errors (BTC/USDT HTTP 429). There were 15 tracked news veto outcomes; sample is too small for strategy conclusions.
