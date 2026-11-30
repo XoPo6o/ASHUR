@@ -384,6 +384,7 @@ def research_one(config):
             "Signals use closed candles and execute at the next candle open with fees and slippage.",
             "Stop/target replay uses strategy-timeframe OHLC and assumes stop first when both barriers are touched.",
             "News veto, intrabar minute-feed outages, and live protection gates are not modeled in this historical simulation.",
+            "Historical test metrics are retrospective screening evidence, not prospective confirmation; strategies have already been inspected and must be revalidated forward with frozen rules.",
             "Rolling 60-day windows are independent flat-start tests; they are not a continuously compounded portfolio.",
         ],
     }
@@ -423,6 +424,8 @@ def main():
             "slippage_each_side": lab.SLIPPAGE_RATE,
             "signal_execution": "closed candle signal; next candle open entry",
             "strategies": [c["id"] for c in CONFIGS],
+            "test_split_role": "retrospective_screening_not_prospective_confirmation",
+            "final_qualification_requires": "prospective_forward_paper_shadow_with_frozen_rules",
         },
         "results": results,
     }
