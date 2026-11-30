@@ -155,7 +155,12 @@ def evaluate_latches(
 
 
 def init_risk_state(conn: sqlite3.Connection) -> None:
-    """Create persistent latch state; safe to call repeatedly."""
+    """Create persistent latch state; safe to call repeatedly.
+
+    The caller owns the transaction so risk-state updates can be committed atomically
+    with a later entry authorization decision.
+    """
+    conn.row_factory = sqlite3.Row
     conn.execute("""
         CREATE TABLE IF NOT EXISTS portfolio_risk_state (
             singleton_id INTEGER PRIMARY KEY CHECK(singleton_id = 1),
@@ -170,7 +175,6 @@ def init_risk_state(conn: sqlite3.Connection) -> None:
             config_json TEXT NOT NULL
         )
     """)
-    conn.commit()
 
 
 def update_persistent_latches(
@@ -237,7 +241,6 @@ def update_persistent_latches(
         hard_latch_at, stamp,
         json.dumps(cfg, sort_keys=True),
     ))
-    conn.commit()
     return {
         **metrics,
         "utc_date": today,
