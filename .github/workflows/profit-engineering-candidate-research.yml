@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: ashur-profit-engineering-candidate-research
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   cross-asset-candidates:
