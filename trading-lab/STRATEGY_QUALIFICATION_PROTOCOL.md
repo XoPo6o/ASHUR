@@ -22,6 +22,15 @@ For any candidate entering forward validation, record and freeze:
 
 No parameter tuning, candidate substitution, or retrospective rule edits during the prospective window. A material rule change creates a new candidate and restarts its forward-validation clock.
 
+## 2.1 Frozen candidate registry
+
+The canonical prospective candidate ledger is `trading-lab/FORWARD_VALIDATION_REGISTRY.json`.
+
+- Every candidate must have a stable ID/version, source commit, exact formula, symbol/timeframe, execution assumptions, and explicit forward status.
+- A historical screening candidate must remain `NOT_STARTED` until runtime event capture, paper execution parity, and portfolio-risk observation are verified.
+- Record the exact start timestamp and deployed PAPER/SHADOW commit before counting any prospective evidence.
+- Do not overwrite prior candidate versions; material changes create a new version and a new forward-validation clock.
+
 ## 3. Forward PAPER/SHADOW protocol
 
 - Run only in PAPER/SHADOW; no exchange live orders, leverage, or live capital.
