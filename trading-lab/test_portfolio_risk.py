@@ -163,5 +163,30 @@ class PortfolioRiskTests(unittest.TestCase):
             )
 
 
+    def test_unknown_limit_keys_are_rejected(self):
+        snapshot = {
+            "complete": True,
+            "equity": 1000.0,
+            "open_risk": 0.0,
+            "open_risk_by_symbol": {},
+        }
+        with self.assertRaisesRegex(ValueError, "unknown risk limit keys"):
+            evaluate_entry_risk(
+                snapshot, symbol="BTC/USDT", proposed_stop_risk=1.0,
+                limits={"max_open_risk_percent": 1.0},
+            )
+
+    def test_mark_age_must_be_a_non_negative_integer(self):
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "non-negative integer"):
+            calculate_portfolio_snapshot(
+                accounts=[{"strategy_id": "A", "symbol": "BTC/USDT", "cash": 1000.0}],
+                positions=[],
+                marks={"BTC/USDT": {"price": 90000, "updated_at": now.isoformat()}},
+                now=now,
+                max_mark_age_seconds=1.5,
+            )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
