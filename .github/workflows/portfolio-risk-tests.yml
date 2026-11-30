@@ -1,0 +1,35 @@
+name: ASHUR portfolio risk calculation tests
+
+on:
+  pull_request:
+    branches: [ashur-live-shadow]
+    paths:
+      - "trading-lab/portfolio_risk.py"
+      - "trading-lab/test_portfolio_risk.py"
+      - ".github/workflows/portfolio-risk-tests.yml"
+  push:
+    branches: [profit-engineering/portfolio-risk-design]
+    paths:
+      - "trading-lab/portfolio_risk.py"
+      - "trading-lab/test_portfolio_risk.py"
+      - ".github/workflows/portfolio-risk-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  portfolio-risk-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout isolated risk branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile portfolio risk module
+        run: python -m py_compile trading-lab/portfolio_risk.py trading-lab/test_portfolio_risk.py
+      - name: Run deterministic portfolio risk tests
+        working-directory: trading-lab
+        run: python -m unittest -v test_portfolio_risk.py
