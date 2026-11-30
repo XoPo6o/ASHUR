@@ -141,6 +141,8 @@ def research_candidate(x, symbol, timeframe, candidate_name, signal_name):
             "News veto and live intrabar protection gates are not modeled.",
             "Rolling 60-day windows are independent flat-start tests, not a compounded portfolio.",
             "These candidates are research-only and are not enabled in the live worker.",
+            "SELECTION-BIAS WARNING: the 20% screening split was inspected across 48 candidate configurations; treat these results as exploratory, not as an untouched final OOS confirmation.",
+            "No strategy may be promoted from this screen alone; freeze candidate rules and require prospective forward PAPER/SHADOW evidence before qualification.",
         ],
     }
 
@@ -188,6 +190,8 @@ def main():
             "timeframes": list(TIMEFRAMES),
             "candidates": list(CANDIDATES),
             "enabled_in_live_worker": False,
+            "test_split_role": "exploratory_screening_only_multiple_candidate_comparisons",
+            "final_qualification_requires": "prospective_forward_paper_shadow_with_frozen_rules",
         },
         "results": results,
     }
