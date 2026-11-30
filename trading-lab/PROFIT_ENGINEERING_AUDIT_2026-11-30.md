@@ -86,6 +86,24 @@ Research limitations:
 - Rolling 60-day windows are independent flat-start tests, not one continuously compounded portfolio.
 - Small held-out trade counts make PF and return estimates unstable. Further walk-forward and forward PAPER evidence are mandatory.
 
+## Live signal diagnostics (latest available snapshot)
+Source: 194 `CHECK` events from the successful paper-statistics job log on 2026-11-30. This is a recent event sample, not a complete 30-day census.
+
+| Strategy | CHECK events | `entry=True` events in log | Most common observed blockers |
+|---|---:|---:|---|
+| BNB 15m EMA | 134 | 49 | close above EMA20 (24), EMA20 above EMA50 (5), ADX above 12 (3) |
+| BNB 1h Donchian | 33 | 0 | Donchian votes >=2 (18), ADX >25 (17), close above EMA200 (10) |
+| SOL 4h Donchian | 9 | 0 | close above Donchian55 (5), close above EMA200 (5) |
+| BNB 4h ADX | 8 | 0 | EMA50 above EMA200 (5), ADX above 20 (5), close above EMA50 (3) |
+| BNB 4h Keltner | 8 | 0 | close above Keltner (5), EMA50 above EMA200 (5) |
+| BNB 1d Donchian55 | 2 | 0 | close above Donchian55 (1), close above EMA200 (1) |
+
+Interpretation:
+- The 15m EMA strategy was not inactive: 49 of 134 sampled CHECK rows had `entry=True` before qualification enforcement. Its negative OOS economics, not a lack of entry signals, is the dominant issue.
+- BNB 1h Donchian has multiple simultaneous gates failing in the sampled period. The research run also found only one raw entry-condition candle in the most recent 30 days.
+- The 4h/1d strategies have very low recent signal frequency. The exact historical replay found zero raw entry-condition candles in the most recent 30 days for both BNB 4h systems, SOL 4h Donchian and BNB 1d Donchian55.
+- Do not loosen gates solely to increase trade count. First test whether any individual gate adds measurable out-of-sample expectancy after costs, with all other conditions held constant.
+
 ## Phase 1 candidate change
 This branch adds a fail-closed strategy entry qualification helper:
 - Only `PAPER_VALIDATION`, `PROMISING_LOW_SAMPLE`, and `EXPERIMENTAL_LOW_SAMPLE` grades may open new paper positions.
