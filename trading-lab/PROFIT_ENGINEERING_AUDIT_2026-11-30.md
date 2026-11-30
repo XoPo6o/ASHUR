@@ -174,3 +174,43 @@ Correction committed on the isolated branch:
 - The already-running candidate workflow was checked out before this correction and therefore uses the earlier helper. Its train/validation/test split metrics remain separately inspectable, but its rolling-window field is not valid OOS-only evidence. A corrected workflow run is required.
 
 No live worker, paper ledger, deployed service, or 30-day baseline was changed.
+
+
+## Corrected exact-live-six rerun — 2026-11-30 11:05Z
+
+Source: GitHub Actions run `46405565556`, artifact `15372640347`, generated from PR head `9294bfde2b2e8a4e2c4815437a657fb816019454`. The corrected helper now restricts rolling windows to the chronological held-out 20% test segment. This supersedes the earlier six-window counts in this report.
+
+| Strategy | Train return / trades | Validation return / trades | Test return / trades | Test PF | Test max DD | 2x cost | 3x cost | Positive 60d windows |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| BNB 4h Keltner + ADX | +3.396% / 34 | +0.726% / 8 | +1.506% / 11 | 2.024 | 1.40% | +0.892% | +0.370% | 1/3 |
+| BNB 4h ADX trend | +2.891% / 83 | -0.923% / 17 | +1.117% / 17 | 1.599 | 1.92% | +0.292% | -0.411% | 1/3 |
+| BNB 1h Donchian + ADX25 | -3.710% / 86 | -3.015% / 24 | +1.026% / 24 | 1.153 | 3.26% | -0.666% | -2.427% | 1/3 |
+| BNB 15m EMA trend | -80.860% / 1,475 | -43.991% / 458 | -52.332% / 477 | 0.381 | 52.33% | -68.950% | -77.062% | 0/3 |
+| SOL 4h Donchian + volatility | +2.227% / 28 | -1.142% / 5 | +1.098% / 6 | 2.351 | 1.13% | +0.812% | +0.563% | 2/3 |
+| BNB 1d Donchian55 | +0.148% / 5 | +0.909% / 3 | +0.366% / 2 | 1.733 | 0.68% | +0.315% | +0.268% | 1/3 |
+
+Rolling windows are exactly three complete 60-day periods inside the test split (2026-06-03 to 2026-11-30; daily candles have adjacent boundary dates):
+- BNB 4h Keltner: 0 trades / 0.000%, then 6 / +2.069%, then 1 / -0.204%.
+- BNB 4h ADX: 2 / -0.280%, then 10 / +1.757%, then 1 / -0.500%.
+- BNB 1h Donchian: 6 / -1.598%, then 8 / +2.924%, then 3 / -1.134%.
+- BNB 15m EMA: 122 / -20.501%, 152 / -15.135%, 126 / -22.000%.
+- SOL 4h Donchian: 1 / +0.090%, 4 / +0.967%, 0 / 0.000%.
+- BNB 1d Donchian55: 0 / 0.000%, 1 / +1.235%, 0 / 0.000%.
+
+Signal frequency (entry-condition bars / rising edges):
+- BNB 4h Keltner: 0/0 last 30d; 25/7 last 90d; 45/10 last 180d.
+- BNB 4h ADX: 0/0; 99/7; 211/14.
+- BNB 1h Donchian: 1/1; 25/20; 63/46.
+- BNB 15m EMA: 768/91; 2,635/311; 5,767/676.
+- SOL 4h Donchian: 0/0; 1/1; 9/6.
+- BNB 1d Donchian55: 0/0; 2/2; 5/3.
+
+Interpretation:
+- The corrected rolling-window scope leaves only three complete 60-day windows, not six. Do not quote prior 1/6 or 3/6 counts as corrected OOS evidence.
+- BNB 15m EMA remains conclusively rejected: all three test-contained windows lose heavily and test PF is 0.381.
+- BNB 4h Keltner is the least-bad existing live candidate, but only 11 test trades, 8 validation trades, one positive 60d window, and no entry-condition bars in the latest 30 days. It is not qualified.
+- SOL 4h has only six test trades and negative validation; 2/3 windows are positive but this is too sparse to qualify.
+- BNB 4h ADX fails validation; BNB 1h Donchian fails validation and turns negative under 2x/3x costs; BNB 1d has only two test trades.
+- No current strategy is promoted. Continue forward PAPER/SHADOW only with frozen rules and require adequate trade sample/regime coverage.
+
+Run status: exact-live-six historical research and artifact upload passed. This is reproducibility evidence for the corrected script, not independent prospective profitability evidence.
