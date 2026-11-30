@@ -1,0 +1,91 @@
+import sqlite3
+import unittest
+from datetime import datetime, timezone
+
+from portfolio_risk import (
+    calculate_portfolio_snapshot,
+    evaluate_latches,
+    init_risk_state,
+    update_persistent_latches,
+)
+
+
+class PortfolioRiskTests(unittest.TestCase):
+    def test_equity_uses_cash_plus_net_liquidation_once(self):
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        snapshot = calculate_portfolio_snapshot(
+            accounts=[{"strategy_id": "A", "symbol": "BTC/USDT", "cash": 900.0}],
+            positions=[{
+                "strategy_id": "A", "symbol": "BTC/USDT", "qty": 1.0,
+                "entry": 100.0, "entry_fee": 0.1, "stop": 90.0,
+            }],
+            marks={"BTC/USDT": {"price": 110.0, "updated_at": now.isoformat()}},
+            now=now,
+        )
+        expected_liquidation = 110.0 * (1 - 0.0005) * (1 - 0.001)
+        self.assertTrue(snapshot["complete"])
+        self.assertAlmostEqual(snapshot["liquidation_value"], expected_liquidation)
+        self.assertAlmostEqual(snapshot["equity"], 900.0 + expected_liquidation)
+        self.assertAlmostEqual(snapshot["open_risk"], 10.1 + 90.0 * (0.001 + 0.0005) - 0.045)
+
+    def test_stale_or_missing_symbol_mark_fails_closed(self):
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        snapshot = calculate_portfolio_snapshot(
+            accounts=[
+                {"strategy_id": "A", "symbol": "BTC/USDT", "cash": 1000.0},
+                {"strategy_id": "B", "symbol": "ETH/USDT", "cash": 1000.0},
+            ],
+            positions=[],
+            marks={"BTC/USDT": {"price": 90000, "updated_at": now.isoformat()}},
+            now=now,
+        )
+        self.assertFalse(snapshot["complete"])
+        self.assertEqual(snapshot["missing_or_stale_symbols"], ["ETH/USDT"])
+
+    def test_daily_and_hard_latches_are_sticky_and_persist(self):
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        init_risk_state(conn)
+        day_one = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        first = update_persistent_latches(conn, equity=6000, now=day_one)
+        self.assertFalse(first["would_block_new_entries"])
+
+        daily = update_persistent_latches(conn, equity=5870, now=day_one)
+        self.assertTrue(daily["daily_latched"])
+        self.assertFalse(daily["hard_latched"])
+
+        hard = update_persistent_latches(conn, equity=5500, now=day_one)
+        self.assertTrue(hard["hard_latched"])
+        self.assertIsNotNone(hard["hard_latch_at"])
+
+        day_two = datetime(2026, 12, 1, 1, 0, tzinfo=timezone.utc)
+        recovered = update_persistent_latches(conn, equity=5900, now=day_two)
+        self.assertFalse(recovered["daily_latched"])
+        self.assertTrue(recovered["hard_latched"])
+        self.assertEqual(recovered["daily_start_equity"], 5900)
+        conn.close()
+
+    def test_high_watermark_never_moves_down(self):
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        update_persistent_latches(conn, equity=6000, now=now)
+        lower = update_persistent_latches(conn, equity=5900, now=now)
+        self.assertEqual(lower["peak_equity"], 6000)
+        conn.close()
+
+    def test_latch_thresholds_use_high_watermark_and_daily_start(self):
+        result = evaluate_latches(
+            equity=920,
+            daily_start_equity=1000,
+            peak_equity=1000,
+            limits={"daily_loss_pct": 5, "max_drawdown_pct": 10},
+        )
+        self.assertEqual(result["daily_loss_pct"], 8)
+        self.assertEqual(result["drawdown_pct"], 8)
+        self.assertTrue(result["daily_latched"])
+        self.assertFalse(result["hard_latched"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
