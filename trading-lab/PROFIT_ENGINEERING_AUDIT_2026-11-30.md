@@ -44,13 +44,47 @@ Reconciliation:
 - At the latest report there were no open paper positions.
 - The 30-day baseline remains unchanged.
 
-## Confirmed strategy findings
-- BNB_15M_EMA_TREND is labelled `REJECTED_HISTORICAL_SCREEN` in the live strategy configuration, yet the entry path did not enforce the grade before calling `open_position`. This allowed the rejected strategy to continue opening paper positions.
-- BNB_1H_DONCHIAN_ADX25 is labelled `NO_EDGE_IN_HELD_OUT_TEST`; its grade was likewise descriptive metadata, not an entry permission.
-- The other strategies are marked promising/experimental but remain low-sample candidates.
-- Existing research artifacts report for BNB 15m EMA a held-out result of -52.633%, PF 0.384, 479 test trades and 53.15% max drawdown. These historical results are not a forecast, but they support keeping this strategy out of any promotion path.
-- BNB 4h Keltner and BNB 4h ADX had positive but small held-out samples (12 and 18 trades). They remain research candidates, not proven edges.
-- Faster 15m candidate screens were generally negative after costs. SOL 1h Keltner was a notable candidate (+6.943% test return, PF 2.942, 24 trades), but rolling-window consistency was weak and it is not approved for deployment.
+## Confirmed strategy findings — exact six-strategy replay (2026-11-30)
+A separate GitHub Actions run reproduced the six strategies currently configured in the live worker. It completed successfully on the isolated branch. Source artifact: workflow run 46395560934, artifact 15368265218.
+
+Method:
+- 1,095 days of OHLCV, 2023-12-01 through 2026-11-30 (timeframe-specific final candle).
+- Chronological 60% train / 20% validation / 20% untouched test.
+- 10,000 USDT independent starting equity per strategy.
+- 0.10% fee per side and 0.05% slippage per side.
+- Closed-candle signals, execution at the next candle open.
+- Signal parity checked row-by-row against the live signal implementation for all 6,569 / 26,279 / 105,120 candles per strategy.
+- 2x and 3x execution-cost stress tests; six independent flat-start 60-day windows.
+
+| Live strategy | Test return | PF | Test trades | Max DD | Positive 60d windows | Return at 3x costs |
+|---|---:|---:|---:|---:|---:|---:|
+| BNB 4h Keltner + ADX | +1.506% | 2.024 | 11 | 1.40% | 1/6 | +0.370% |
+| BNB 4h ADX trend | +1.117% | 1.599 | 17 | 1.92% | 1/6 | -0.411% |
+| BNB 1h Donchian + ADX25 | +1.026% | 1.153 | 24 | 3.26% | 1/6 | -2.427% |
+| BNB 15m EMA trend | -52.332% | 0.381 | 477 | 52.33% | 0/6 | -77.062% |
+| SOL 4h Donchian + volatility | +1.098% | 2.351 | 6 | 1.13% | 3/6 | +0.563% |
+| BNB 1d Donchian55 | +0.366% | 1.733 | 2 | 0.68% | 1/6 | +0.268% |
+
+Additional diagnostics:
+- BNB 4h Keltner: train +3.396% (34 trades), validation +0.726% (8), test +1.506% (11). Median rolling 60d return -0.102%; only 1/6 positive windows. No entry signals in the most recent 30 days.
+- BNB 4h ADX: train +2.891% (83), validation -0.923% (17), test +1.117% (17). Median rolling 60d return -0.201%; only 1/6 positive windows. No entry signals in the most recent 30 days.
+- BNB 1h Donchian: train -3.538% (86), validation -3.388% (25), test +1.026% (24). Median rolling 60d return -1.366%; only 1/6 positive windows. Test result turns negative at 2x modeled costs; 3x cost return -2.427%. One raw entry signal in the most recent 30 days.
+- BNB 15m EMA: train -80.813%, validation -44.108%, test -52.332%. All six rolling 60d windows are negative (median -17.431%). Recent 30d has 768 raw entry-condition candles, demonstrating that its activity is not a lack-of-signals problem; the signal/exit/fee economics are bad.
+- SOL 4h Donchian: train +2.227%, validation -1.142%, test +1.098%. 3/6 rolling windows positive, but median rolling return is only +0.045%, there are only 6 test trades and no raw entry signals in the most recent 30 days. It is the most interesting research candidate, not a deployable edge.
+- BNB 1d Donchian55: only 2 test trades and 1/6 positive rolling windows. The positive test result is statistically weak and has no recent 30d entry signal.
+
+Decision:
+- No strategy passes a robust promotion gate today. A positive aggregate held-out return alone is insufficient when validation, rolling windows, cost stress or trade count fail.
+- BNB_15M_EMA_TREND and BNB_1H_DONCHIAN_ADX25 remain disqualified from new entries.
+- BNB_4H_KELTNER_ADX, BNB_4H_ADX_TREND, SOL_4H_DONCHIAN_VOL and BNB_1D_DONCHIAN55 may remain in isolated PAPER research only. They are not approved for live capital.
+- Do not simply loosen filters to manufacture more trades. The 15m EMA already produces hundreds of raw entry-condition candles per month and loses heavily after costs.
+
+Research limitations:
+- Historical candles are from the Binance public data mirror; the live worker prefers Bybit and falls back to Binance. Venue/source differences remain.
+- The simulation does not model live news vetoes, minute-feed outages, or live intrabar protection gates.
+- When stop and target are both touched within one strategy-timeframe candle, replay assumes stop first.
+- Rolling 60-day windows are independent flat-start tests, not one continuously compounded portfolio.
+- Small held-out trade counts make PF and return estimates unstable. Further walk-forward and forward PAPER evidence are mandatory.
 
 ## Phase 1 candidate change
 This branch adds a fail-closed strategy entry qualification helper:
@@ -64,8 +98,8 @@ This branch adds a fail-closed strategy entry qualification helper:
 NOT DEPLOYED. The existing 30-day baseline and deployed runtime remain untouched pending CI results and independent review. This candidate is an isolated safety/qualification correction, not a claim of profitability.
 
 ## Next work
-1. Run the new offline regression suite and inspect its CI result.
-2. Reconcile the full database ledger, account snapshots and fee fields from a fresh runtime capture.
-3. Finish signal-gate frequency and blocker analysis for all six strategies.
-4. Reproduce the historical research with identical fees/slippage and explicit train/validation/test windows.
-5. Build a separate candidate paper ledger for qualified strategies; do not overwrite the original 30-day baseline.
+1. Preserve the 30-day baseline and finish a read-only reconciliation against a fresh live runtime capture.
+2. Analyze live CHECK diagnostics and entry blockers per strategy, separating raw signals from eligible entries, news vetoes, risk vetoes, and actual fills.
+3. Investigate the 15m EMA failure by decomposing entry quality, exit timing, stop/target interaction, turnover and fee drag; do not optimize on the untouched test period.
+4. Research replacement candidates on train/validation only, with parameter stability, regime splits, walk-forward tests, 2x/3x costs, and untouched OOS confirmation.
+5. Only after a candidate clears those gates, create a separate candidate paper ledger and compare it against the unchanged baseline for at least 30 days.
