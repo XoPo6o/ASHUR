@@ -93,6 +93,8 @@ def calculate_portfolio_snapshot(
         qty = _finite_positive(position["qty"], f"{symbol} position qty")
         entry = _finite_positive(position["entry"], f"{symbol} entry")
         stop = _finite_positive(position["stop"], f"{symbol} stop")
+        if stop >= entry:
+            raise ValueError(f"{symbol} long stop must be below entry")
         mark_price = mark_prices[symbol]
         net_liquidation = qty * mark_price * (1 - slippage_rate) * (1 - fee_rate)
         liquidation_value += net_liquidation
