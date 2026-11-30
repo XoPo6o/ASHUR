@@ -214,3 +214,11 @@ Interpretation:
 - No current strategy is promoted. Continue forward PAPER/SHADOW only with frozen rules and require adequate trade sample/regime coverage.
 
 Run status: exact-live-six historical research and artifact upload passed. This is reproducibility evidence for the corrected script, not independent prospective profitability evidence.
+
+## Exact-live-six reproducibility confirmation — run #101
+
+- Workflow run: [#101](https://github.com/XoPo6o/ASHUR/actions/runs/46406939249), completed successfully on 2026-11-30.
+- Artifact: `ashur-live-six-historical-research` (SHA-256: `b0770496f00b3096732607b93cbf8bd3435888606001918260546a0d8d4be9c5`).
+- Compared against the prior successful exact-live-six artifact from run #99: all six strategies' train, validation, test return, test trade count, test PF, test MDD, 2x/3x cost-stress returns, and rolling-window counts are identical.
+- Rolling-window denominator is confirmed as **3 held-out 60-day windows per strategy**, not 6. No corrected metric changed in this rerun.
+- This is a reproducibility confirmation only. It does not create new independent evidence, repair the selection bias of the historical test split, or qualify any strategy for promotion.
