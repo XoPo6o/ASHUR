@@ -46,6 +46,19 @@ Financial audit scope note: this is a reconciliation of the server-generated rep
 - At the latest report there were no open paper positions.
 - The 30-day baseline remains unchanged.
 
+## Risk-engine implementation review
+Read-only inspection of the deployed worker source confirms:
+- Per-strategy starting paper cash: 1,000 USDT.
+- Nominal risk budget: 0.5% of current account cash per trade.
+- Stop distance: 3 × ATR; target: 4 × stop distance (nominal 4R).
+- Maximum position notional: 95% of available cash.
+- Entry and exit fee assumptions: 0.10% each side; slippage: 0.05% each side.
+- Position sizing includes both-side fees and slippage in the estimated stop loss.
+- Daily loss cutoff: 2% of the strategy account's 1,000 USDT starting cash, with open-position liquidation P&L included in the running check.
+- New entries require a recent successful closed-1m-candle protection probe. If existing-position intrabar history cannot be reconstructed, the paper worker flattens at the current validated mark and blocks a new entry for that cycle.
+
+Assessment: the basic sizing and execution safeguards are present. They reduce modeled risk but do not prevent losses from a strategy with negative expectancy, and a 3 ATR stop is not a guaranteed maximum loss during gaps or feed outages. The current guard PR addresses strategy qualification, not changes to these risk parameters. Do not tune risk upward to compensate for low trade frequency.
+
 ## Confirmed strategy findings — exact six-strategy replay (2026-11-30)
 A separate GitHub Actions run reproduced the six strategies currently configured in the live worker. It completed successfully on the isolated branch. Source artifact: workflow run 46395560934, artifact 15368265218.
 
