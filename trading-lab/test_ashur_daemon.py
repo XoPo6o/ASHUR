@@ -750,5 +750,86 @@ class TestAshurRuntime(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unknown ASHUR strategy"):
             worker.signal_diagnostics(SimpleNamespace(close=1.0), "UNKNOWN")
 
+    def test_strategy_entry_qualification_fails_closed_for_rejected_or_unknown_grades(self):
+        eligible = (
+            "PAPER_VALIDATION",
+            "PROMISING_LOW_SAMPLE",
+            "EXPERIMENTAL_LOW_SAMPLE",
+        )
+        blocked = (
+            "REJECTED_HISTORICAL_SCREEN",
+            "NO_EDGE_IN_HELD_OUT_TEST",
+            "",
+            "UNKNOWN_GRADE",
+        )
+        for grade in eligible:
+            with self.subTest(grade=grade):
+                self.assertTrue(worker.strategy_entry_eligible({"grade": grade}))
+        for grade in blocked:
+            with self.subTest(grade=grade):
+                self.assertFalse(worker.strategy_entry_eligible({"grade": grade}))
+
+    def test_rejected_strategy_cannot_open_but_keeps_paper_account_and_exit_evaluation(self):
+        import json
+        import tempfile
+        from types import SimpleNamespace
+        import pandas as pd
+
+        with tempfile.TemporaryDirectory() as temporary:
+            tmp_path = Path(temporary)
+            original = (
+                worker.ROOT, worker.DATA_DIR, worker.DB, worker.STATUS_FILE,
+                worker.STRATEGIES,
+            )
+            strategy = {
+                "id": "BNB_15M_EMA_TREND",
+                "symbol": "BNB/USDT",
+                "interval": "15",
+                "label": "rejected strategy test",
+                "grade": "REJECTED_HISTORICAL_SCREEN",
+            }
+            try:
+                worker.ROOT = tmp_path
+                worker.DATA_DIR = tmp_path / "state"
+                worker.DB = worker.DATA_DIR / "ashur_shadow.db"
+                worker.STATUS_FILE = worker.DATA_DIR / "ashur_shadow_status.json"
+                worker.STRATEGIES = [strategy]
+
+                row = SimpleNamespace(
+                    timestamp=1_800_000_000_000,
+                    close=105.0,
+                    ema20=103.0,
+                    ema50=102.0,
+                    adx=22.0,
+                    atr=1.0,
+                )
+                frame = pd.DataFrame([row.__dict__])
+                with patch.object(worker, "fetch_bybit_klines", return_value=object()), \
+                     patch.object(worker, "indicators", return_value=frame), \
+                     patch.object(worker, "fetch_ticker", return_value=105.0), \
+                     patch.object(worker, "signals", return_value=(True, False)), \
+                     patch.object(worker, "probe_intrabar_recovery", return_value=True), \
+                     patch.object(worker, "open_position") as open_position:
+                    worker.run()
+                    open_position.assert_not_called()
+
+                status = json.loads(worker.STATUS_FILE.read_text(encoding="utf-8"))
+                self.assertEqual(status["accounts"][0]["grade"], "REJECTED_HISTORICAL_SCREEN")
+                self.assertEqual(status["accounts"][0]["trades"], 0)
+                self.assertIsNone(status["accounts"][0]["position"])
+
+                with sqlite3.connect(worker.DB) as conn:
+                    events = conn.execute(
+                        "SELECT details FROM shadow_events WHERE event='CHECK'"
+                    ).fetchall()
+                self.assertTrue(events)
+                self.assertIn("STRATEGY_GRADE_NOT_ENTRY_ELIGIBLE", events[0][0])
+            finally:
+                (
+                    worker.ROOT, worker.DATA_DIR, worker.DB, worker.STATUS_FILE,
+                    worker.STRATEGIES,
+                ) = original
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
