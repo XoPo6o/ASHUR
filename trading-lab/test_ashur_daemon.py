@@ -824,6 +824,14 @@ class TestAshurRuntime(unittest.TestCase):
                     ).fetchall()
                 self.assertTrue(events)
                 self.assertIn("STRATEGY_GRADE_NOT_ENTRY_ELIGIBLE", events[0][0])
+                self.assertIn("raw_entry=True", events[0][0])
+                self.assertIn("entry_eligible=False", events[0][0])
+                self.assertIn("entry=False", events[0][0])
+                diagnostics = status["signal_diagnostics"]["by_strategy"][strategy["id"]]
+                self.assertEqual(diagnostics["raw_entry_signals"], 1)
+                self.assertEqual(diagnostics["entry_signals"], 0)
+                self.assertEqual(diagnostics["disqualified_signals"], 1)
+                self.assertFalse(json.loads(events[0][0].split("entry_gates=", 1)[1].split(";", 1)[0])["strategy_grade_eligible"])
             finally:
                 (
                     worker.ROOT, worker.DATA_DIR, worker.DB, worker.STATUS_FILE,
