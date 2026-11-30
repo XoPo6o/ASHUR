@@ -26,7 +26,7 @@ class PortfolioRiskTests(unittest.TestCase):
         self.assertTrue(snapshot["complete"])
         self.assertAlmostEqual(snapshot["liquidation_value"], expected_liquidation)
         self.assertAlmostEqual(snapshot["equity"], 900.0 + expected_liquidation)
-        self.assertAlmostEqual(snapshot["open_risk"], 10.1 + 90.0 * (0.001 + 0.0005) - 0.045)
+        self.assertAlmostEqual(snapshot["open_risk"], 100.1 - 90.0 * (1 - 0.0005) * (1 - 0.001))
 
     def test_stale_or_missing_symbol_mark_fails_closed(self):
         now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
