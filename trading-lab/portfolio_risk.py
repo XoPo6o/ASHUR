@@ -23,6 +23,23 @@ DEFAULT_FEE_RATE = 0.001
 DEFAULT_SLIPPAGE_RATE = 0.0005
 
 
+def _validated_limits(limits: Mapping[str, float] | None = None) -> dict[str, float]:
+    """Validate every risk threshold before it can influence authorization."""
+    cfg = {**DEFAULT_LIMITS, **dict(limits or {})}
+    for key in (
+        "daily_loss_pct", "max_drawdown_pct",
+        "max_open_risk_pct", "max_symbol_risk_pct",
+    ):
+        value = float(cfg[key])
+        if not math.isfinite(value) or not 0 <= value <= 100:
+            raise ValueError(f"{key} must be finite and between 0 and 100")
+        cfg[key] = value
+    age = cfg["max_mark_age_seconds"]
+    if isinstance(age, bool) or not isinstance(age, int) or age < 0:
+        raise ValueError("max_mark_age_seconds must be a non-negative integer")
+    return cfg
+
+
 def _finite_positive(value: Any, field: str) -> float:
     number = float(value)
     if not math.isfinite(number) or number <= 0:
@@ -99,7 +116,10 @@ def calculate_portfolio_snapshot(
         net_liquidation = qty * mark_price * (1 - slippage_rate) * (1 - fee_rate)
         liquidation_value += net_liquidation
 
-        entry_cost = qty * entry + float(position.get("entry_fee", 0.0))
+        entry_fee = float(position.get("entry_fee", 0.0))
+        if not math.isfinite(entry_fee) or entry_fee < 0:
+            raise ValueError(f"{symbol} entry_fee must be finite and non-negative")
+        entry_cost = qty * entry + entry_fee
         stop_liquidation = qty * stop * (1 - slippage_rate) * (1 - fee_rate)
         stop_risk = max(0.0, entry_cost - stop_liquidation)
         open_risk_total += stop_risk
@@ -151,6 +171,11 @@ def evaluate_entry_risk(
     equity = _finite_positive(snapshot["equity"], "portfolio equity")
     current_total = float(snapshot["open_risk"])
     current_symbol = float(snapshot["open_risk_by_symbol"].get(symbol, 0.0))
+    if (
+        not math.isfinite(current_total) or current_total < 0
+        or not math.isfinite(current_symbol) or current_symbol < 0
+    ):
+        raise ValueError("snapshot open risk values must be finite and non-negative")
     total_after = current_total + proposed
     symbol_after = current_symbol + proposed
     total_pct = total_after / equity * 100
