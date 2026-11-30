@@ -163,9 +163,9 @@ def main():
                     "return_pct": test["return_pct"],
                     "profit_factor": test["profit_factor"],
                     "max_drawdown_pct": test["max_drawdown_pct"],
-                    "signals_30d": result["signal_frequency"]["last_30d"]["signals"],
-                    "signals_90d": result["signal_frequency"]["last_90d"]["signals"],
-                    "signals_180d": result["signal_frequency"]["last_180d"]["signals"],
+                    "entry_condition_bars_30d": result["signal_frequency"]["last_30d"]["entry_condition_bars"],\n                    "entry_condition_edges_30d": result["signal_frequency"]["last_30d"]["entry_condition_edges"],
+                    "entry_condition_bars_90d": result["signal_frequency"]["last_90d"]["entry_condition_bars"],\n                    "entry_condition_edges_90d": result["signal_frequency"]["last_90d"]["entry_condition_edges"],
+                    "entry_condition_bars_180d": result["signal_frequency"]["last_180d"]["entry_condition_bars"],\n                    "entry_condition_edges_180d": result["signal_frequency"]["last_180d"]["entry_condition_edges"],
                     "positive_60d_windows": result["rolling_60d_oos"]["positive_windows"],
                 }, ensure_ascii=False))
 
@@ -199,7 +199,7 @@ def main():
         "train_return_pct", "validation_return_pct", "test_return_pct",
         "test_trades", "test_win_rate_pct", "test_profit_factor",
         "test_max_drawdown_pct", "test_fees_usdt",
-        "signals_30d", "signals_90d", "signals_180d",
+        "entry_condition_bars_30d", "entry_condition_bars_90d", "entry_condition_bars_180d",\n        "entry_condition_edges_30d", "entry_condition_edges_90d", "entry_condition_edges_180d",
         "stress_2x_return_pct", "stress_3x_return_pct",
         "positive_60d_windows", "rolling_window_count",
     ]
