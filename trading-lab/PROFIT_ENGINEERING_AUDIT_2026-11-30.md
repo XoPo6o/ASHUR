@@ -222,3 +222,10 @@ Run status: exact-live-six historical research and artifact upload passed. This 
 - Compared against the prior successful exact-live-six artifact from run #99: all six strategies' train, validation, test return, test trade count, test PF, test MDD, 2x/3x cost-stress returns, and rolling-window counts are identical.
 - Rolling-window denominator is confirmed as **3 held-out 60-day windows per strategy**, not 6. No corrected metric changed in this rerun.
 - This is a reproducibility confirmation only. It does not create new independent evidence, repair the selection bias of the historical test split, or qualify any strategy for promotion.
+
+## Exact-live-six rerun #105 — final split stability check
+
+- Workflow run [#105](https://github.com/XoPo6o/ASHUR/actions/runs/46408040775) completed successfully on the updated PR head.
+- All six strategies' validation and held-out test returns, trade counts, PF, drawdown, 2x/3x cost-stress returns, and rolling-window results match runs #99/#101.
+- One immaterial training-only difference appeared for BNB 15m EMA: train return moved from -80.860% to -80.873% because the 15m history start boundary advanced by one candle (11:15 to 11:30 UTC). Validation (-43.991%) and test (-52.332%, 477 trades) are unchanged. This is a data-window boundary effect, not a change in the strategy result.
+- Therefore the six-strategy validation/test conclusions are reproducible. This still does not qualify any strategy; all historical test results remain retrospective screening evidence.
