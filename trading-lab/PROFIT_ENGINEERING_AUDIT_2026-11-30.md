@@ -86,6 +86,15 @@ Research limitations:
 - Rolling 60-day windows are independent flat-start tests, not one continuously compounded portfolio.
 - Small held-out trade counts make PF and return estimates unstable. Further walk-forward and forward PAPER evidence are mandatory.
 
+## Parameter-grid research cross-check
+A separate v4.1 experiment screened 480 Keltner/ADX parameter combinations across BTC, ETH, SOL and BNB on 1h/4h data. Selection was based only on chronological validation data, with a minimum of 12 validation trades, positive validation return and PF > 1. Only 5/480 combinations passed:
+- BNB 4h Keltner, EMA 50/100, ADX 15, channel 1.5 ATR: validation +2.458%, PF 2.056, 12 trades; held-out test +1.461%, PF 1.754, 15 trades.
+- BNB 4h Keltner, EMA 50/100, ADX 12, channel 1.5 ATR: validation +2.490%, PF 2.085, 12 trades; held-out test +1.400%, PF 1.702, 15 trades.
+- ETH 1h Keltner candidate barely cleared validation (+0.004%, PF 1.001, 24 trades); held-out test +0.878%, PF 1.149, 22 trades.
+- Two BTC 1h candidates passed validation but failed held-out test (-0.658% and -1.345%, PF 0.910 and 0.835).
+
+Interpretation: the BNB 4h Keltner family is the only repeatable-looking survivor in that small grid, but the two parameter sets are near-neighbours rather than independent evidence. The exact-live-six replay then found only 1/6 positive rolling 60-day windows and zero raw entry signals in the latest 30 days. Keep it in isolated PAPER research; do not promote it yet.
+
 ## BNB 15m EMA loss decomposition
 Source: 477 held-out trades in the exact-live-six research artifact, 10,000 USDT research starting equity.
 
