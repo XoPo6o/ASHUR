@@ -68,6 +68,19 @@ STRATEGIES = [
      "label": "Donchian55 trend", "grade": "EXPERIMENTAL_LOW_SAMPLE"},
 ]
 
+# Only strategies that have an explicit research/validation grade may open new
+# paper positions. Unknown or disqualified grades fail closed. Existing positions
+# are still managed by the normal stop/target/exit logic.
+ENTRY_ELIGIBLE_GRADES = frozenset({
+    "PAPER_VALIDATION",
+    "PROMISING_LOW_SAMPLE",
+    "EXPERIMENTAL_LOW_SAMPLE",
+})
+
+def strategy_entry_eligible(strategy):
+    grade = str(strategy.get("grade", "")).strip().upper()
+    return grade in ENTRY_ELIGIBLE_GRADES
+
 def now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -917,6 +930,11 @@ def run():
             # Re-checking the same closed-candle signal each cycle allows execution after candle
             # close without letting a still-forming candle rewrite the strategy rules.
             entry_signal, exit_signal = signals(row, s["id"])
+            entry_eligible = strategy_entry_eligible(s)
+            if not entry_eligible:
+                # Keep evaluating exits and protecting existing positions, but do
+                # not let a rejected/unqualified strategy create another position.
+                entry_signal = False
             news_veto = None
             conn.execute("INSERT OR REPLACE INTO shadow_marks VALUES(?,?,?)",(s["id"],price,now()))
             pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?",(s["id"],)).fetchone()
@@ -1010,7 +1028,10 @@ def run():
                 conn.execute("INSERT OR REPLACE INTO shadow_state VALUES(?,?)",(s["id"],candle_id))
                 try:
                     diagnostic = signal_diagnostics(row, s["id"])
-                    entry_blockers = ",".join(diagnostic["entry_blockers"]) or "none"
+                    blockers = list(diagnostic["entry_blockers"])
+                    if not entry_eligible:
+                        blockers.append("STRATEGY_GRADE_NOT_ENTRY_ELIGIBLE")
+                    entry_blockers = ",".join(blockers) or "none"
                     exit_triggers = ",".join(diagnostic["exit_triggers"]) or "none"
                     entry_gates = json.dumps(diagnostic["entry_gates"], sort_keys=True)
                     entry_detail = json.dumps(diagnostic.get("entry_detail", {}), sort_keys=True)
