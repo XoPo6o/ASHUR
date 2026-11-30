@@ -260,11 +260,20 @@ def simulate_detailed(x, signal_name, start, end, fee_rate=None, slippage_rate=N
 def signal_frequency(x, entry_col, days):
     cutoff = x.timestamp.iloc[-1] - pd.Timedelta(days=days)
     window = x[x.timestamp >= cutoff]
+    condition = x[entry_col].fillna(False).astype(bool)
+    rising_edge = condition & ~condition.shift(1, fill_value=False)
+    window_condition = condition.loc[window.index]
+    window_edges = rising_edge.loc[window.index]
     return {
         "days": days,
-        "signals": int(window[entry_col].fillna(False).sum()),
-        "by_regime": {
-            regime: int(window.loc[window.market_regime == regime, entry_col].fillna(False).sum())
+        "entry_condition_bars": int(window_condition.sum()),
+        "entry_condition_edges": int(window_edges.sum()),
+        "entry_condition_bars_by_regime": {
+            regime: int(window_condition.loc[window.market_regime == regime].sum())
+            for regime in ("BULL", "BEAR", "MIXED")
+        },
+        "entry_condition_edges_by_regime": {
+            regime: int(window_edges.loc[window.market_regime == regime].sum())
             for regime in ("BULL", "BEAR", "MIXED")
         },
     }
@@ -424,7 +433,7 @@ def main():
         "strategy_id", "symbol", "timeframe", "candles", "signal_parity_rows",
         "train_return_pct", "validation_return_pct", "test_return_pct",
         "test_trades", "test_win_rate_pct", "test_profit_factor", "test_max_drawdown_pct",
-        "test_fees_usdt", "test_sharpe_approx", "signals_30d", "signals_90d", "signals_180d",
+        "test_fees_usdt", "test_sharpe_approx", "entry_condition_bars_30d", "entry_condition_bars_90d", "entry_condition_bars_180d",\n        "entry_condition_edges_30d", "entry_condition_edges_90d", "entry_condition_edges_180d",
         "stress_2x_return_pct", "stress_3x_return_pct", "positive_60d_windows", "rolling_window_count",
     ]
     with csv_path.open("w", newline="", encoding="utf-8") as handle:
@@ -442,9 +451,9 @@ def main():
                 "test_win_rate_pct": test["win_rate_pct"], "test_profit_factor": test["profit_factor"],
                 "test_max_drawdown_pct": test["max_drawdown_pct"], "test_fees_usdt": test["fees_usdt"],
                 "test_sharpe_approx": test["sharpe_approx"],
-                "signals_30d": result["signal_frequency"]["last_30d"]["signals"],
-                "signals_90d": result["signal_frequency"]["last_90d"]["signals"],
-                "signals_180d": result["signal_frequency"]["last_180d"]["signals"],
+                "entry_condition_bars_30d": result["signal_frequency"]["last_30d"]["entry_condition_bars"],\n                "entry_condition_edges_30d": result["signal_frequency"]["last_30d"]["entry_condition_edges"],
+                "entry_condition_bars_90d": result["signal_frequency"]["last_90d"]["entry_condition_bars"],\n                "entry_condition_edges_90d": result["signal_frequency"]["last_90d"]["entry_condition_edges"],
+                "entry_condition_bars_180d": result["signal_frequency"]["last_180d"]["entry_condition_bars"],\n                "entry_condition_edges_180d": result["signal_frequency"]["last_180d"]["entry_condition_edges"],
                 "stress_2x_return_pct": result["cost_stress_test"]["2x"]["return_pct"],
                 "stress_3x_return_pct": result["cost_stress_test"]["3x"]["return_pct"],
                 "positive_60d_windows": result["rolling_60d_oos"]["positive_windows"],
