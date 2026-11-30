@@ -131,7 +131,7 @@ def research_candidate(x, symbol, timeframe, candidate_name, signal_name):
         },
         "test_trade_regimes": common.summarize_trade_regimes(test["trades_detail"]),
         "cost_stress_test": stress,
-        "rolling_60d_oos": common.rolling_60d_tests(x, signal_name, timeframe),
+        "rolling_60d_oos": common.rolling_60d_tests(x, signal_name, timeframe, validation_end),
         "test_trades_detail": test["trades_detail"],
         "research_limits": [
             "Historical candles use Binance public data mirror.",
