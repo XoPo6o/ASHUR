@@ -741,6 +741,8 @@ def signal_diagnostics_summary(conn, window_hours=24):
         strategy["id"]: {
             "checks": 0,
             "entry_signals": 0,
+            "raw_entry_signals": 0,
+            "disqualified_signals": 0,
             "cooldown_checks": 0,
             "blocker_counts": {},
             "gate_pass_counts": {},
@@ -769,6 +771,11 @@ def signal_diagnostics_summary(conn, window_hours=24):
         item["latest_check_at"] = row["created_at"]
         if fields.get("entry") == "True":
             item["entry_signals"] += 1
+        raw_entry = fields.get("raw_entry", fields.get("entry", "False")) == "True"
+        if raw_entry:
+            item["raw_entry_signals"] += 1
+        if raw_entry and fields.get("entry_eligible") == "False":
+            item["disqualified_signals"] += 1
         if fields.get("cooldown") == "True":
             item["cooldown_checks"] += 1
         for name in fields.get("entry_blockers", "").split(","):
@@ -929,8 +936,9 @@ def run():
             # backtest. The live ticker is reserved for execution, stops/targets, and equity marks.
             # Re-checking the same closed-candle signal each cycle allows execution after candle
             # close without letting a still-forming candle rewrite the strategy rules.
-            entry_signal, exit_signal = signals(row, s["id"])
+            raw_entry_signal, exit_signal = signals(row, s["id"])
             entry_eligible = strategy_entry_eligible(s)
+            entry_signal = raw_entry_signal
             if not entry_eligible:
                 # Keep evaluating exits and protecting existing positions, but do
                 # not let a rejected/unqualified strategy create another position.
@@ -1033,7 +1041,9 @@ def run():
                         blockers.append("STRATEGY_GRADE_NOT_ENTRY_ELIGIBLE")
                     entry_blockers = ",".join(blockers) or "none"
                     exit_triggers = ",".join(diagnostic["exit_triggers"]) or "none"
-                    entry_gates = json.dumps(diagnostic["entry_gates"], sort_keys=True)
+                    gates = dict(diagnostic["entry_gates"])
+                    gates["strategy_grade_eligible"] = entry_eligible
+                    entry_gates = json.dumps(gates, sort_keys=True)
                     entry_detail = json.dumps(diagnostic.get("entry_detail", {}), sort_keys=True)
                 except (AttributeError, KeyError, TypeError, ValueError) as diagnostic_error:
                     # Signal diagnostics must never break a valid trading cycle or test adapter.
@@ -1043,6 +1053,7 @@ def run():
                     entry_detail = "{}"
                 event(conn, s["id"], "CHECK",
                       f"candle={candle_id}; candle_close={float(row.close):.6f}; live={price:.6f}; "
+                      f"raw_entry={raw_entry_signal}; entry_eligible={entry_eligible}; "
                       f"entry={entry_signal}; exit={exit_signal}; cooldown={cooldown_active}; "
                       f"entry_blockers={entry_blockers}; exit_triggers={exit_triggers}; "
                       f"entry_gates={entry_gates}; entry_detail={entry_detail}")
