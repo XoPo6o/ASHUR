@@ -86,6 +86,23 @@ Research limitations:
 - Rolling 60-day windows are independent flat-start tests, not one continuously compounded portfolio.
 - Small held-out trade counts make PF and return estimates unstable. Further walk-forward and forward PAPER evidence are mandatory.
 
+## BNB 15m EMA loss decomposition
+Source: 477 held-out trades in the exact-live-six research artifact, 10,000 USDT research starting equity.
+
+| Exit reason | Trades | Net P&L | Recorded fees | Winning trades |
+|---|---:|---:|---:|---:|
+| Signal exit | 375 | -4,725.22 | 2,761.85 | 49 |
+| Stop | 76 | -2,758.01 | 598.43 | 0 |
+| Target | 25 | +2,284.35 | 194.68 | 25 |
+| Entry-bar stop | 1 | -34.33 | 3.85 | 0 |
+| Total | 477 | -5,233.20 | 3,558.81 | 74 |
+
+- Total recorded fees equal about 68% of the final net loss. Fees are already included in net P&L and must not be deducted again.
+- Adding fees back to net P&L leaves approximately -1,674.39 USDT before fees but still after modeled slippage. Thus fee drag is severe, but it is not the sole cause: the underlying trade selection/exit logic is also negative.
+- Entry-regime P&L was negative in every regime: BULL -2,558.83 USDT; BEAR -2,059.66 USDT; MIXED -614.71 USDT. A simple bull-only regime gate is not supported by this held-out sample.
+- Most exits were signal exits (375), with only 49 winners; stop exits were all losing trades. Targets were profitable but too infrequent to offset signal and stop losses.
+- Conclusion: do not merely raise ADX or add a single EMA200 regime filter. The present 15m rule needs a different entry/exit hypothesis and a validation-only research cycle before any further decision.
+
 ## Live signal diagnostics (latest available snapshot)
 Source: 194 `CHECK` events from the successful paper-statistics job log on 2026-11-30. This is a recent event sample, not a complete 30-day census.
 
