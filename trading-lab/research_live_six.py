@@ -404,9 +404,9 @@ def main():
             "test_return_pct": test["return_pct"],
             "test_pf": test["profit_factor"],
             "test_mdd_pct": test["max_drawdown_pct"],
-            "last_30d_signals": result["signal_frequency"]["last_30d"]["signals"],
-            "last_90d_signals": result["signal_frequency"]["last_90d"]["signals"],
-            "last_180d_signals": result["signal_frequency"]["last_180d"]["signals"],
+            "last_30d_signals": result["signal_frequency"]["last_30d"]["entry_condition_bars"],
+            "last_90d_signals": result["signal_frequency"]["last_90d"]["entry_condition_bars"],
+            "last_180d_signals": result["signal_frequency"]["last_180d"]["entry_condition_bars"],
             "positive_60d_windows": result["rolling_60d_oos"]["positive_windows"],
         }, ensure_ascii=False))
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
