@@ -162,3 +162,15 @@ NOT DEPLOYED. The existing 30-day baseline and deployed runtime remain untouched
 3. Investigate the 15m EMA failure by decomposing entry quality, exit timing, stop/target interaction, turnover and fee drag; do not optimize on the untouched test period.
 4. Research replacement candidates on train/validation only, with parameter stability, regime splits, walk-forward tests, 2x/3x costs, and untouched OOS confirmation.
 5. Only after a candidate clears those gates, create a separate candidate paper ledger and compare it against the unchanged baseline for at least 30 days.
+
+## Research methodology correction — rolling-window scope
+A code review of the new 48-combination candidate screen found that the shared rolling-window helper originally evaluated the most recent 360 calendar days, not exclusively the held-out test split. With a chronological 60/20/20 split over roughly three years, part of that 360-day window overlaps training/validation. Those windows must not be described or used as OOS robustness evidence.
+
+Correction committed on the isolated branch:
+- `rolling_60d_tests` now accepts the held-out test start index and includes only complete 60-day windows wholly contained inside the test split.
+- Both the exact-live-six research path and the new cross-asset candidate screen pass the chronological test boundary.
+- For a ~219-day test split this yields at most three complete 60-day windows, rather than six mixed-scope windows.
+- Existing previously reported 6-window robustness counts are historical diagnostics only and must be re-run under the corrected scope before promotion decisions.
+- The already-running candidate workflow was checked out before this correction and therefore uses the earlier helper. Its train/validation/test split metrics remain separately inspectable, but its rolling-window field is not valid OOS-only evidence. A corrected workflow run is required.
+
+No live worker, paper ledger, deployed service, or 30-day baseline was changed.
