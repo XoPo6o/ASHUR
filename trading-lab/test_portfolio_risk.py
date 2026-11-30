@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from portfolio_risk import (
     calculate_portfolio_snapshot,
+    evaluate_entry_risk,
     evaluate_latches,
     init_risk_state,
     update_persistent_latches,
@@ -73,6 +74,36 @@ class PortfolioRiskTests(unittest.TestCase):
         lower = update_persistent_latches(conn, equity=5900, now=now)
         self.assertEqual(lower["peak_equity"], 6000)
         conn.close()
+
+    def test_entry_risk_respects_total_symbol_and_incomplete_mark_caps(self):
+        snapshot = {
+            "complete": True,
+            "equity": 1000.0,
+            "open_risk": 10.0,
+            "open_risk_by_symbol": {"BTC/USDT": 5.0},
+        }
+        allowed = evaluate_entry_risk(
+            snapshot, symbol="ETH/USDT", proposed_stop_risk=4.0,
+            limits={"max_open_risk_pct": 1.5, "max_symbol_risk_pct": 0.75},
+        )
+        self.assertTrue(allowed["allowed"])
+        blocked_total = evaluate_entry_risk(
+            snapshot, symbol="ETH/USDT", proposed_stop_risk=2.0,
+            limits={"max_open_risk_pct": 1.5, "max_symbol_risk_pct": 0.75},
+        )
+        self.assertFalse(blocked_total["allowed"])
+        self.assertIn("PORTFOLIO_OPEN_RISK_CAP", blocked_total["reason"])
+        blocked_symbol = evaluate_entry_risk(
+            snapshot, symbol="BTC/USDT", proposed_stop_risk=3.0,
+            limits={"max_open_risk_pct": 2.0, "max_symbol_risk_pct": 0.75},
+        )
+        self.assertIn("SYMBOL_OPEN_RISK_CAP", blocked_symbol["reason"])
+        incomplete = evaluate_entry_risk(
+            {**snapshot, "complete": False}, symbol="BTC/USDT",
+            proposed_stop_risk=1.0,
+        )
+        self.assertFalse(incomplete["allowed"])
+        self.assertEqual(incomplete["reason"], "INCOMPLETE_OR_STALE_PORTFOLIO_MARKS")
 
     def test_latch_thresholds_use_high_watermark_and_daily_start(self):
         result = evaluate_latches(
