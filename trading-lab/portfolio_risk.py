@@ -157,7 +157,7 @@ def evaluate_entry_risk(
     limits: Mapping[str, float] | None = None,
 ) -> dict[str, Any]:
     """Check portfolio-wide and same-symbol stop-risk caps for one proposed entry."""
-    cfg = {**DEFAULT_LIMITS, **dict(limits or {})}
+    cfg = _validated_limits(limits)
     proposed = float(proposed_stop_risk)
     if not math.isfinite(proposed) or proposed < 0:
         raise ValueError("proposed_stop_risk must be finite and non-negative")
@@ -205,7 +205,7 @@ def evaluate_latches(
     limits: Mapping[str, float] | None = None,
 ) -> dict[str, Any]:
     """Pure daily-loss and high-watermark drawdown evaluation."""
-    cfg = {**DEFAULT_LIMITS, **dict(limits or {})}
+    cfg = _validated_limits(limits)
     equity = _finite_positive(equity, "equity")
     daily_start_equity = _finite_positive(daily_start_equity, "daily_start_equity")
     peak_equity = _finite_positive(peak_equity, "peak_equity")
@@ -255,7 +255,7 @@ def update_persistent_latches(
     """Persist daily and high-watermark latches. Incomplete snapshots must not call this."""
     now_utc = _utc_datetime(now)
     equity = _finite_positive(equity, "equity")
-    cfg = {**DEFAULT_LIMITS, **dict(limits or {})}
+    cfg = _validated_limits(limits)
     init_risk_state(conn)
     today = now_utc.date().isoformat()
     stamp = now_utc.isoformat()
