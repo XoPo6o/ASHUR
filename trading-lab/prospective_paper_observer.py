@@ -269,6 +269,14 @@ def audit_shadow_database(db_bytes: bytes, accounts: list[dict]) -> dict:
             for strategy, count in account_counts.items()
             if db_counts.get(strategy, 0) != count
         }
+        # Also reject orphan rows for strategies absent from the validated six-account
+        # status payload; otherwise extra ledger trades could be silently ignored.
+        for strategy in sorted(set(db_counts) - set(account_counts)):
+            mismatches[strategy] = {
+                "status_json": 0,
+                "sqlite": db_counts[strategy],
+                "reason": "unexpected_strategy_in_sqlite",
+            }
         baseline = meta.get("paper_baseline_id")
         valid = integrity == "ok" and baseline == BASELINE_ID and not mismatches
         conn.close()
