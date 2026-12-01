@@ -96,10 +96,15 @@ def build_report(
             for block in (3, 5, 10)
             if block <= len(values)
         }
-        try:
-            dsr = deflated_sharpe_ratio(values, trials=trials, periods_per_year=365)
-        except ValueError as exc:
-            dsr = {"error": str(exc)}
+        dsr_sensitivity = {}
+        for trial_count in sorted({1, 6, trials}):
+            try:
+                dsr_sensitivity[str(trial_count)] = deflated_sharpe_ratio(
+                    values, trials=trial_count, periods_per_year=365
+                )
+            except ValueError as exc:
+                dsr_sensitivity[str(trial_count)] = {"error": str(exc)}
+        dsr = dsr_sensitivity[str(trials)]
         sr = sharpe_ratio(values, periods_per_year=365)
         strategy_stats[strategy_id] = {
             "observations_daily": int(len(values)),
@@ -108,6 +113,7 @@ def build_report(
             "net_total_return_pct": float((np.prod(1 + values) - 1) * 100),
             "bootstrap_95pct_by_block_length_days": bootstrap,
             "deflated_sharpe": dsr,
+            "deflated_sharpe_sensitivity_by_trial_count": dsr_sensitivity,
         }
 
     return {
@@ -137,6 +143,12 @@ def build_report(
         "dsr_trial_assumption": {
             "trials_used": trials,
             "status": "minimum documented search count, not guaranteed exhaustive",
+            "sensitivity_cases": {
+                "1": "no multiple-testing adjustment",
+                "6": "six exact-live strategies only",
+                "54": "registered minimum candidate universe",
+            },
+            "effective_independent_trial_count": "unknown; correlated strategy candidates violate the independent-trial approximation",
             "known_context": "48 cross-asset candidate combinations plus six exact-live strategies were previously screened; earlier unregistered experiments may increase the true trial count.",
         },
         "source_curve_ranges": source_ranges,
