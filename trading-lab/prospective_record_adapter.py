@@ -35,7 +35,7 @@ def adapt_daily_records(daily_marks: list[dict], trades: list[dict], *,
             "source_commit": source_commit,
             "data_provider": data_provider,
             "entry_signal_timestamps_utc": [t["entry_signal_at"] for t in entries],
-            "exit_signal_timestamps_utc": [t["exit_at"] for t in exits],
+            "exit_signal_timestamps_utc": [t["exit_at"] for t in exits if t["reason"] == "SIGNAL"],
             "simulated_fill_prices": (
                 [t["entry_fill"] for t in trades if _utc_day(t["entry_at"]) == day]
                 + [t["exit_fill"] for t in exits]
