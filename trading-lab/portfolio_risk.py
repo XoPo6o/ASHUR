@@ -330,9 +330,15 @@ def update_persistent_latches(
                 "first risk-state initialization requires explicit historical "
                 "initial_peak_equity and initial_daily_start_equity"
             )
-        peak = max(_finite_positive(initial_peak_equity, "initial_peak_equity"), equity)
         daily_start = _finite_positive(
             initial_daily_start_equity, "initial_daily_start_equity"
+        )
+        # A reconstructed UTC day-start value may itself be a new high-watermark
+        # if no observer snapshot was captured at the exact boundary.
+        peak = max(
+            _finite_positive(initial_peak_equity, "initial_peak_equity"),
+            daily_start,
+            equity,
         )
         daily_latched = hard_latched = False
         hard_latch_at = None
@@ -348,6 +354,7 @@ def update_persistent_latches(
                     "UTC day rollover requires explicit historical new_day_start_equity"
                 )
             daily_start = _finite_positive(new_day_start_equity, "new_day_start_equity")
+            peak = max(peak, daily_start)
             daily_latched = False
         peak = max(peak, equity)
 
