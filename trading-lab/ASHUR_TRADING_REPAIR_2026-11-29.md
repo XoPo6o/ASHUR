@@ -105,7 +105,7 @@ This section supersedes earlier interim research status where the same stages ha
 | B5 | Statistical validation | PR #25: full registered 54-candidate report completed successfully in Actions run #141 | DONE — diagnostic only; Draft |
 | B6 | ASHUR vs «Федя» parity | PR #26: six Freqtrade strategy classes load; candle-level entry/exit parity 3/3 tests | DONE — signal parity only; no matched P&L claim |
 | B7 | Portfolio risk guard | PR #21: isolated risk valuation/latches; 15/15 tests | PROTOTYPE — historical high-watermark reconstruction, execution buffer, correlation buckets and concurrency tests remain open |
-| B8 | Prospective walk-forward | PR #27 protocol + PR #28 orchestrator/observer/backup; latest CI run #66 is expected to validate the orphan-trade hardening | IN PROGRESS — not operationally ready |
+| B8 | Prospective walk-forward | PR #27 protocol + PR #28 orchestrator/observer/backup; latest CI run #66 passed 23/23 tests, including the orphan-trade hardening | IN PROGRESS — not operationally ready |
 | B9–B10 | Final independent review / release qualification | No external independent approvals or release authorization recorded | NOT STARTED |
 
 ### B5 full 54-candidate historical diagnostic
@@ -122,7 +122,7 @@ Source: Actions run #141, artifact `b5_statistical_validation.json`; period 2026
 
 ### B8 hardening and operational boundary
 
-- Fixed the malformed literal-newline import in the orchestrator tests; compilation and 22/22 B8 tests passed.
+- Fixed the malformed literal-newline import in the orchestrator tests; compilation and 23/23 B8 tests passed.
 - The read-only Paper observer now rejects orphan SQLite trade rows whose strategy ID is not in the exact six-account status payload; a dedicated regression test was added.
 - Backup transport configuration is provider-neutral (`ASHUR_BACKUP_*`). No R2-specific configuration remains.
 - Cloudflare R2 is rejected. No bucket, credentials, payment method, or subscription is to be created.
