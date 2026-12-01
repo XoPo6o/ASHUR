@@ -278,9 +278,17 @@ def update_persistent_latches(
     *,
     equity: float,
     now: datetime | str,
+    initial_peak_equity: float | None = None,
+    initial_daily_start_equity: float | None = None,
     limits: Mapping[str, float] | None = None,
 ) -> dict[str, Any]:
-    """Persist daily and high-watermark latches. Incomplete snapshots must not call this."""
+    """Persist latches; first initialization requires independently reconstructed baselines.
+
+    The caller must derive initial_peak_equity from the preserved PAPER history and
+    initial_daily_start_equity from the current UTC day's opening equity. Never
+    initialize either value from the current snapshot implicitly: doing so could
+    erase a drawdown that occurred before this guard's first run.
+    """
     now_utc = _utc_datetime(now)
     equity = _finite_positive(equity, "equity")
     cfg = _validated_limits(limits)
@@ -292,7 +300,15 @@ def update_persistent_latches(
     ).fetchone()
 
     if row is None:
-        daily_start = peak = equity
+        if initial_peak_equity is None or initial_daily_start_equity is None:
+            raise ValueError(
+                "first risk-state initialization requires explicit historical "
+                "initial_peak_equity and initial_daily_start_equity"
+            )
+        peak = max(_finite_positive(initial_peak_equity, "initial_peak_equity"), equity)
+        daily_start = _finite_positive(
+            initial_daily_start_equity, "initial_daily_start_equity"
+        )
         daily_latched = hard_latched = False
         hard_latch_at = None
     else:
