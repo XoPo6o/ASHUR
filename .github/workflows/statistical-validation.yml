@@ -6,7 +6,9 @@ on:
       - profit-engineering/statistical-validation
     paths:
       - "trading-lab/statistical_validation.py"
+      - "trading-lab/statistical_validation_report.py"
       - "trading-lab/test_statistical_validation.py"
+      - "trading-lab/test_statistical_validation_report.py"
       - ".github/workflows/statistical-validation.yml"
   pull_request:
     branches:
