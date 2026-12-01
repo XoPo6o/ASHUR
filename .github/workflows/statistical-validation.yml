@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ashur-b5-statistical-validation-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
