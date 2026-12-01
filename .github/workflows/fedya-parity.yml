@@ -43,6 +43,22 @@ jobs:
       - name: Compile Freqtrade adapter and parity helper
         working-directory: trading-lab
         run: python -m py_compile freqtrade/user_data/strategies/ashur_keltner_signals.py freqtrade/user_data/strategies/AshurBnb4hKeltnerParity.py test_fedya_keltner_parity.py live_shadow_worker.py news_intelligence.py
+      - name: Load all six strategies in the official Freqtrade runtime
+        run: |
+          output=$(docker run --rm \
+            -v "$GITHUB_WORKSPACE/trading-lab/freqtrade/user_data/strategies:/freqtrade/user_data/strategies:ro" \
+            freqtradeorg/freqtrade:stable \
+            list-strategies --strategy-path /freqtrade/user_data/strategies --no-color)
+          echo "$output"
+          for strategy in \
+            AshurBnb4hKeltnerParity \
+            AshurBnb4hAdxTrendParity \
+            AshurBnb1hDonchianAdx25Parity \
+            AshurBnb15mEmaTrendParity \
+            AshurSol4hDonchianVolParity \
+            AshurBnb1dDonchian55Parity; do
+            echo "$output" | grep -q "$strategy" || exit 1
+          done
       - name: Compare all six candle-level entry and exit flags with ASHUR
         working-directory: trading-lab
         run: python -m unittest -v test_fedya_keltner_parity.py
