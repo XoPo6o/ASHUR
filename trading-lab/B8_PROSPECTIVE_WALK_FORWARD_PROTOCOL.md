@@ -105,6 +105,23 @@ python -m unittest -v test_prospective_record_validator.py
 
 The validator does not collect market data, execute simulated trades, or persist records. It is a quality gate for a future capture runner, not a substitute for one.
 
+## 7.3. Closed-candle market capture component
+
+`prospective_market_capture.py` is the first isolated acquisition component. It:
+- fetches public Binance spot candles with explicit provider identity (no silent provider stitching);
+- rejects open, duplicate, unaligned, malformed, or gapped candles;
+- persists raw candle payloads in a separate SQLite database pinned to registry and baseline IDs;
+- uses append-only triggers, idempotent identical replays, conflict rejection, SHA-256 verification, and SQLite integrity audit.
+
+Run its deterministic offline tests with:
+
+```bash
+cd trading-lab
+python -m unittest -v test_prospective_market_capture.py
+```
+
+This is not yet the complete capture runner: candidate signal evaluation, next-open fill simulation, fee/slippage accounting, daily equity marks, scheduler, durable host placement, off-host backup, and restore drill remain outstanding. It must not start the 30-day clock.
+
 ## 7.2. Append-only independent shadow store
 
 The branch also includes `prospective_shadow_store.py`, a standard-library SQLite store intended for a separate research database file. It is deliberately not the live Paper database.
