@@ -280,6 +280,7 @@ def update_persistent_latches(
     now: datetime | str,
     initial_peak_equity: float | None = None,
     initial_daily_start_equity: float | None = None,
+    new_day_start_equity: float | None = None,
     limits: Mapping[str, float] | None = None,
 ) -> dict[str, Any]:
     """Persist latches; first initialization requires independently reconstructed baselines.
@@ -318,7 +319,11 @@ def update_persistent_latches(
         hard_latched = bool(row["hard_latched"])
         hard_latch_at = row["hard_latch_at"]
         if row["utc_date"] != today:
-            daily_start = equity
+            if new_day_start_equity is None:
+                raise ValueError(
+                    "UTC day rollover requires explicit historical new_day_start_equity"
+                )
+            daily_start = _finite_positive(new_day_start_equity, "new_day_start_equity")
             daily_latched = False
         peak = max(peak, equity)
 
