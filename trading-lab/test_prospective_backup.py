@@ -7,7 +7,7 @@ from pathlib import Path
 
 from prospective_backup import (
     DATABASE_NAMES, create_backup, decrypt_backup, encrypt_backup,
-    restore_backup, snapshot_sqlite,
+    restore_backup, snapshot_sqlite, manifest_authentication_key,
 )
 
 
@@ -170,7 +170,13 @@ class ProspectiveBackupTests(unittest.TestCase):
             )
             self.assertNotEqual(first["backup_id"], second["backup_id"])
 
-    def test_backup_refuses_partial_database_set(self):
+
+    def test_manifest_authentication_key_is_domain_separated(self):
+        derived = manifest_authentication_key(self.key)
+        self.assertEqual(len(derived), 32)
+        self.assertNotEqual(derived, self.key)
+        self.assertEqual(derived, manifest_authentication_key(self.key))
+\n    def test_backup_refuses_partial_database_set(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "one.sqlite3"
             with sqlite3.connect(path):
