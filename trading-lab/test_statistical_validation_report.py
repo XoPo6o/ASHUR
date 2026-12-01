@@ -26,6 +26,10 @@ class StatisticalValidationReportTests(unittest.TestCase):
         self.assertEqual(report["daily_return_observations"], 119)
         self.assertEqual(len(report["strategies"]), 6)
         self.assertEqual(report["dsr_trial_assumption"]["trials_used"], 54)
+        self.assertEqual(
+            set(report["strategies"]["S_A"]["deflated_sharpe_sensitivity_by_trial_count"]),
+            {"1", "6", "54"},
+        )
         self.assertGreaterEqual(report["cscv_pbo"]["pbo"], 0.0)
         self.assertLessEqual(report["cscv_pbo"]["pbo"], 1.0)
         self.assertIn("3", report["strategies"]["S_A"]["bootstrap_95pct_by_block_length_days"])
