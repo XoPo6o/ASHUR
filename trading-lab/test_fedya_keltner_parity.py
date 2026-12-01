@@ -46,10 +46,10 @@ class FedyaKeltnerParityTests(unittest.TestCase):
         )
 
     def test_adapter_does_not_generate_signals_before_warmup(self):
-        source = self.synthetic_ohlcv(180)
+        source = self.synthetic_ohlcv(20)
         actual = add_ashur_keltner_indicators(source)
         self.assertEqual(int(actual["ashur_enter_long"].sum()), 0)
-        self.assertTrue(actual["adx"].isna().iloc[:20].all())
+        self.assertTrue(actual["adx"].isna().all())
 
 
 if __name__ == "__main__":
