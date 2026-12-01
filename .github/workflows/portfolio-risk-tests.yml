@@ -16,6 +16,8 @@ on:
     paths:
       - "trading-lab/portfolio_risk.py"
       - "trading-lab/test_portfolio_risk.py"
+      - "trading-lab/portfolio_correlation.py"
+      - "trading-lab/test_portfolio_correlation.py"
       - "trading-lab/portfolio_risk_observer.py"
       - "trading-lab/test_portfolio_risk_observer.py"
       - ".github/workflows/portfolio-risk-tests.yml"
