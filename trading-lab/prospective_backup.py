@@ -105,9 +105,9 @@ def create_s3_client():
         raise ValueError("missing backup transport environment variables: " + ", ".join(missing))
     return boto3.client(
         "s3",
-        endpoint_url=os.environ["R2_ENDPOINT_URL"],
-        aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
-        aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
+        endpoint_url=os.environ["ASHUR_BACKUP_ENDPOINT_URL"],
+        aws_access_key_id=os.environ["ASHUR_BACKUP_ACCESS_KEY_ID"],
+        aws_secret_access_key=os.environ["ASHUR_BACKUP_SECRET_ACCESS_KEY"],
         region_name="auto",
     )
 
@@ -178,7 +178,7 @@ def restore_backup(s3, *, bucket: str, manifest_key: str,
     ).hexdigest()
     if not isinstance(supplied_hmac, str) or not hmac.compare_digest(supplied_hmac, expected_hmac):
         raise ValueError("backup manifest authentication failed")
-    if manifest.get("format") != "ASHUR-B8-R2-MANIFEST-V1":
+    if manifest.get("format") != "ASHUR-B8-S3-MANIFEST-V1":
         raise ValueError("unsupported backup manifest format")
     if manifest.get("registry_id") != REGISTRY_ID or manifest.get("baseline_id") != BASELINE_ID:
         raise ValueError("backup manifest identity mismatch")
