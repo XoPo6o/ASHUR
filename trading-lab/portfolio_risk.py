@@ -125,7 +125,10 @@ def calculate_portfolio_snapshot(
     mark_prices: dict[str, float] = {}
     for symbol in symbols:
         mark = marks.get(symbol)
-        if not mark:
+        if not isinstance(mark, Mapping):
+            missing_marks.append(symbol)
+            continue
+        if "price" not in mark or "updated_at" not in mark:
             missing_marks.append(symbol)
             continue
         price = _finite_positive(mark["price"], f"{symbol} mark")
@@ -212,6 +215,8 @@ def evaluate_entry_risk(
     """Check portfolio-wide and same-symbol stop-risk caps for one proposed entry."""
     cfg = _validated_limits(limits)
     proposed = _finite_nonnegative(proposed_stop_risk, "proposed_stop_risk")
+    if not isinstance(symbol, str) or not symbol.strip():
+        raise ValueError("symbol must be a non-empty string")
     if snapshot.get("complete") is not True:
         return {
             "allowed": False,
