@@ -343,12 +343,33 @@ def update_persistent_latches(
         daily_latched = hard_latched = False
         hard_latch_at = None
     else:
-        daily_start = float(row["daily_start_equity"])
-        peak = float(row["peak_equity"])
-        daily_latched = bool(row["daily_latched"])
-        hard_latched = bool(row["hard_latched"])
+        try:
+            stored_date = datetime.fromisoformat(row["utc_date"]).date().isoformat()
+            stored_daily_start = _finite_positive(row["daily_start_equity"], "stored daily_start_equity")
+            stored_peak = _finite_positive(row["peak_equity"], "stored peak_equity")
+            stored_last_equity = _finite_positive(row["last_equity"], "stored last_equity")
+            stored_daily_latched = row["daily_latched"]
+            stored_hard_latched = row["hard_latched"]
+            stored_config = json.loads(row["config_json"])
+            last_updated = _utc_datetime(row["last_updated_at"])
+            if stored_daily_latched not in (0, 1) or stored_hard_latched not in (0, 1):
+                raise ValueError("stored latch flags must be 0 or 1")
+            if stored_peak < stored_daily_start:
+                raise ValueError("stored peak equity is below UTC day-start equity")
+            if stored_config != cfg:
+                raise ValueError("persisted risk configuration changed; explicit migration required")
+            if last_updated > now_utc:
+                raise ValueError("risk-state update timestamp is ahead of the requested evaluation")
+            if row["hard_latch_at"] is not None:
+                _utc_datetime(row["hard_latch_at"])
+        except (TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise ValueError(f"corrupt or incompatible portfolio risk state: {exc}") from exc
+        daily_start = stored_daily_start
+        peak = stored_peak
+        daily_latched = bool(stored_daily_latched)
+        hard_latched = bool(stored_hard_latched)
         hard_latch_at = row["hard_latch_at"]
-        if row["utc_date"] != today:
+        if stored_date != today:
             if new_day_start_equity is None:
                 raise ValueError(
                     "UTC day rollover requires explicit historical new_day_start_equity"
