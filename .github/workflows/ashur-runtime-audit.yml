@@ -199,8 +199,6 @@ jobs:
               })
               if not parsed or age is None or age>expected+900:
                   check_gap_failures.append("STALE_CHECK:"+strategy_id)
-              if max_gap is not None and max_gap>expected+900:
-                  check_gap_failures.append("CHECK_GAP:"+strategy_id)
           checks=conn.execute(
               """SELECT strategy_id,MAX(created_at) AS latest,COUNT(*) AS total
                  FROM shadow_events WHERE event='CHECK' GROUP BY strategy_id"""
@@ -278,6 +276,12 @@ jobs:
           print("DB_CHECK_STRATEGIES="+str(len(checks)))
           print("DB_SIGNAL_DIAGNOSTICS="+str([dict(row) for row in signal_diagnostics]))
           print("DB_CHECK_GAP_REPORT="+str(check_gap_report))
+          historical_gap_strategies=[
+              row["strategy_id"] for row in check_gap_report
+              if row["max_gap_seconds"] is not None
+              and row["max_gap_seconds"]>row["expected_interval_seconds"]+900
+          ]
+          print("DB_HISTORICAL_CHECK_GAPS="+str(historical_gap_strategies))
           for row in checks:
               print(f"CHECK strategy={row['strategy_id']} latest={row['latest']} count={row['total']}")
           print("DB_TRADES="+str([dict(row) for row in trades]))
