@@ -45,6 +45,7 @@ CONFIGS = [
     },
 ]
 ANNUAL_BARS = {"15m": 96 * 365, "1h": 24 * 365, "4h": 6 * 365, "1d": 365}
+TIMEFRAME_MS = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
 
 
 def market_regime(row):
@@ -114,6 +115,7 @@ def simulate_detailed(x, signal_name, start, end, fee_rate=None, slippage_rate=N
     position = None
     trades = []
     equity_curve = []
+    equity_points = []
     start = max(205, int(start))
 
     def record_trade(pos, i, exit_fill, exit_fee, reason, bars):
@@ -205,6 +207,13 @@ def simulate_detailed(x, signal_name, start, end, fee_rate=None, slippage_rate=N
             )
             equity += liquidation_value
         equity_curve.append(equity)
+        bar_close_at = bar.timestamp + pd.Timedelta(
+            milliseconds=TIMEFRAME_MS[x.attrs.get("timeframe", "4h")]
+        )
+        equity_points.append({
+            "timestamp": bar_close_at.isoformat(),
+            "equity_usdt": round(float(equity), 8),
+        })
 
     if position is not None:
         i = int(end) - 1
@@ -254,6 +263,7 @@ def simulate_detailed(x, signal_name, start, end, fee_rate=None, slippage_rate=N
         "avg_bars_held": round(sum(t["bars_held"] for t in trades) / len(trades), 2) if trades else None,
         "ending_equity_usdt": round(ending, 2),
         "trades_detail": trades,
+        "equity_curve": equity_points,
     }
 
 
@@ -355,9 +365,10 @@ def research_one(config):
         "signal_parity_rows": compared,
         "signal_frequency": frequencies,
         "splits": {
-            name: {k: v for k, v in metrics.items() if k != "trades_detail"}
+            name: {k: v for k, v in metrics.items() if k not in ("trades_detail", "equity_curve")}
             for name, metrics in splits.items()
         },
+        "test_equity_curve": splits["test"]["equity_curve"],
         "test_trade_regimes": regimes,
         "cost_stress_test": stress,
         "rolling_60d_oos": rolling,
