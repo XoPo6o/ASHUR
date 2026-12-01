@@ -77,6 +77,28 @@ class ProspectiveTradeStoreTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "qty must be numeric, not boolean"):
                 store.append(trade)
 
+    def test_audit_rejects_rehashed_invalid_trade_payload(self):
+        import hashlib
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "trades.sqlite"
+            store = ProspectiveTradeStore(path, registry_id="R", baseline_id="B")
+            trade = sample()
+            store.append(trade)
+            changed = dict(trade)
+            changed["entry_fill"] = float("nan")
+            raw = json.dumps(changed, sort_keys=True, separators=(",", ":"))
+            digest = hashlib.sha256(raw.encode()).hexdigest()
+            with sqlite3.connect(path) as db:
+                db.execute("DROP TRIGGER trades_no_update")
+                db.execute(
+                    "UPDATE trades SET trade_json=?,trade_sha256=? WHERE candidate_id=?",
+                    (raw, digest, trade["candidate_id"]),
+                )
+            result = store.audit()
+            self.assertFalse(result["valid"])
+            self.assertTrue(result["semantic_errors"])
+
     def test_append_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/"trades.sqlite"
