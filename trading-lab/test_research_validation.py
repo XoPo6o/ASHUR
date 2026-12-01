@@ -54,7 +54,6 @@ class StatisticalValidationTests(unittest.TestCase):
         self.assertLessEqual(result["pbo"], 1.0)
 
     def test_cscv_detects_in_sample_winner_that_fails_oos(self):
-        # Candidate 0 wins in the first half but loses in the second half.
         rows = [
             [0.10, 0.10, 0.10, 0.10, -0.10, -0.10, -0.10, -0.10],
             [0.01, 0.01, 0.01, 0.01, 0.02, 0.02, 0.02, 0.02],
@@ -82,7 +81,7 @@ class StatisticalValidationTests(unittest.TestCase):
         )
         self.assertEqual(result["trend"]["observations"], 2)
         self.assertEqual(result["range"]["observations"], 2)
-        self.assertAlmostEqual(result["trend"]["total_compounded_return"], 0.02 * 0.99 - 1 + 1)
+        self.assertAlmostEqual(result["trend"]["total_compounded_return"], (1.02 * 0.99) - 1)
 
     def test_rejects_non_finite_returns(self):
         with self.assertRaises(ValueError):
