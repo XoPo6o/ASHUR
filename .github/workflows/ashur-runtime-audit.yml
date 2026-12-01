@@ -153,6 +153,7 @@ jobs:
             DB_DOWNLOAD_URL="$(cat /tmp/shadow-db-download-url)"
             curl --fail-with-body --silent --show-error "$DB_DOWNLOAD_URL" -o /tmp/ashur_shadow_readonly.db
             python - <<'PY'
+          import json
           import sqlite3
           from datetime import datetime, timedelta, timezone
           from pathlib import Path
@@ -245,6 +246,10 @@ jobs:
                  FROM shadow_trades GROUP BY strategy_id ORDER BY strategy_id"""
           ).fetchall()
           positions=conn.execute("SELECT COUNT(*) FROM shadow_positions").fetchone()[0]
+          open_position_rows=conn.execute("SELECT * FROM shadow_positions ORDER BY strategy_id").fetchall()
+          open_event_rows=conn.execute(
+              "SELECT created_at,strategy_id,details FROM shadow_events WHERE event='OPEN' ORDER BY id DESC LIMIT 20"
+          ).fetchall()
           table_names={row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
           if "shadow_equity_snapshots" in table_names:
               snapshot_stats=conn.execute(
@@ -268,6 +273,8 @@ jobs:
               print(f"CHECK strategy={row['strategy_id']} latest={row['latest']} count={row['total']}")
           print("DB_TRADES="+str([dict(row) for row in trades]))
           print("DB_OPEN_POSITIONS="+str(positions))
+          print("DB_OPEN_POSITION_ROWS="+str([dict(row) for row in open_position_rows]))
+          print("DB_RECENT_OPEN_EVENTS="+str([dict(row) for row in open_event_rows]))
           print("EQUITY_SNAPSHOT_HISTORY="+snapshot_history)
           print("DB_INTRABAR_ERRORS="+str(intrabar_errors))
           print("DB_EVENTS_24H="+str([dict(row) for row in events]))
