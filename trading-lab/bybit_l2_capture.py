@@ -24,7 +24,12 @@ def _level_rows(raw: Any, name: str, *, descending: bool) -> list[list[str]]:
     for i, item in enumerate(raw):
         if not isinstance(item, (list, tuple)) or len(item) != 2:
             raise ValueError(f"{name}[{i}] must contain price and quantity")
-        price, qty = float(item[0]), float(item[1])
+        if isinstance(item[0], bool) or isinstance(item[1], bool):
+            raise ValueError(f"{name}[{i}] contains boolean price/quantity")
+        try:
+            price, qty = float(item[0]), float(item[1])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{name}[{i}] contains non-numeric price/quantity") from exc
         if not math.isfinite(price) or not math.isfinite(qty) or price <= 0 or qty <= 0:
             raise ValueError(f"{name}[{i}] contains invalid price/quantity")
         if previous is not None and (
@@ -44,8 +49,14 @@ def parse_orderbook_response(
     captured_at_ms: int,
     max_book_age_ms: int = 3_000,
 ) -> dict[str, Any]:
-    if payload.get("retCode") != 0:
-        raise ValueError(f"Bybit retCode={payload.get('retCode')}: {payload.get('retMsg')}")
+    ret_code = payload.get("retCode")
+    if isinstance(ret_code, bool) or not isinstance(ret_code, int) or ret_code != 0:
+        raise ValueError(f"Bybit retCode={ret_code}: {payload.get('retMsg')}")
+    if isinstance(captured_at_ms, bool) or not isinstance(captured_at_ms, int) or captured_at_ms < 0:
+        raise ValueError("captured_at_ms must be a non-negative integer")
+    if (isinstance(max_book_age_ms, bool) or not isinstance(max_book_age_ms, int)
+            or max_book_age_ms < 0):
+        raise ValueError("max_book_age_ms must be a non-negative integer")
     result = payload.get("result")
     if not isinstance(result, Mapping):
         raise ValueError("Bybit response result is missing")
@@ -94,12 +105,15 @@ def fetch_orderbook(
     opener: Callable[..., Any] = urlopen,
     now_ms: Callable[[], int] | None = None,
 ) -> dict[str, Any]:
-    if not symbol or symbol.upper() != symbol:
+    if not isinstance(symbol, str) or not symbol or symbol.upper() != symbol:
         raise ValueError("symbol must be uppercase, e.g. BTCUSDT")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
         raise ValueError("limit must be an integer from 1 to 1000")
-    if not math.isfinite(float(timeout)) or timeout <= 0:
+    if isinstance(timeout, bool) or not math.isfinite(float(timeout)) or timeout <= 0:
         raise ValueError("timeout must be positive")
+    if (isinstance(max_book_age_ms, bool) or not isinstance(max_book_age_ms, int)
+            or max_book_age_ms < 0):
+        raise ValueError("max_book_age_ms must be a non-negative integer")
     query = urlencode({"category": "spot", "symbol": symbol, "limit": limit})
     request = Request(
         f"{BASE_URL}?{query}",
