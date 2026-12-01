@@ -107,8 +107,14 @@ jobs:
             exit 0
           fi
 
-          if [[ "$BOOTING" == "true" || "$STATE" == "starting" ]]; then
-            echo "Server is already booting. No duplicate start signal sent."
+          if [[ "$STATE" == "starting" && "$BOOTING" != "true" ]]; then
+            echo "::error::SERVER_STARTING_STUCK is_booting=false. The provider reports 'starting' without an active boot."
+            echo "::error::No automatic power action was sent; preserve the PAPER worker and investigate provider/runtime logs."
+            exit 1
+          fi
+
+          if [[ "$BOOTING" == "true" ]]; then
+            echo "Provider confirms an active boot. No duplicate start signal sent."
             exit 0
           fi
 
