@@ -1,0 +1,220 @@
+"""Encrypted, append-only Cloudflare R2/S3-compatible backup and restore for B8.
+
+No network action occurs on import. Upload/restore only runs through explicit CLI
+invocation after credentials are supplied. Backups are client-side AES-256-GCM encrypted.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import sqlite3
+import tempfile
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+MAGIC = b"ASHUR-R2-BACKUP-V1\x00"
+REGISTRY_ID = "ASHUR-PROFIT-ENGINEERING-2026-12-01"
+BASELINE_ID = "ashur-paper-30d-2026-11-25-v2"
+DATABASE_NAMES = {"market-capture", "prospective-shadow", "prospective-trades", "paper-observer"}
+
+
+def load_encryption_key(value: str) -> bytes:
+    try:
+        key = base64.b64decode(value, validate=True)
+    except Exception as exc:
+        raise ValueError("backup encryption key must be base64") from exc
+    if len(key) != 32:
+        raise ValueError("backup encryption key must decode to exactly 32 bytes")
+    return key
+
+
+def encrypt_backup(plaintext: bytes, key: bytes, *, object_key: str, nonce: bytes | None = None) -> bytes:
+    if len(key) != 32:
+        raise ValueError("AES-256-GCM key must be exactly 32 bytes")
+    nonce = nonce or os.urandom(12)
+    if len(nonce) != 12:
+        raise ValueError("AES-GCM nonce must be 12 bytes")
+    ciphertext = AESGCM(key).encrypt(nonce, plaintext, object_key.encode("utf-8"))
+    return MAGIC + nonce + ciphertext
+
+
+def decrypt_backup(payload: bytes, key: bytes, *, object_key: str) -> bytes:
+    if not payload.startswith(MAGIC) or len(payload) < len(MAGIC) + 12 + 16:
+        raise ValueError("invalid encrypted backup envelope")
+    nonce_start = len(MAGIC)
+    nonce = payload[nonce_start:nonce_start + 12]
+    ciphertext = payload[nonce_start + 12:]
+    try:
+        return AESGCM(key).decrypt(nonce, ciphertext, object_key.encode("utf-8"))
+    except Exception as exc:
+        raise ValueError("backup authentication failed (wrong key, object key, or damaged file)") from exc
+
+
+def snapshot_sqlite(source_path: str | Path) -> bytes:
+    source = Path(source_path)
+    if not source.is_file():
+        raise FileNotFoundError(source)
+    with tempfile.TemporaryDirectory(prefix="ashur-sqlite-backup-") as temp:
+        target = Path(temp) / "snapshot.sqlite3"
+        src = sqlite3.connect(f"file:{source.resolve()}?mode=ro", uri=True)
+        dst = sqlite3.connect(target)
+        try:
+            src.backup(dst)
+            integrity = dst.execute("PRAGMA integrity_check").fetchone()[0]
+            if integrity != "ok":
+                raise RuntimeError(f"SQLite backup integrity check failed: {integrity}")
+        finally:
+            dst.close()
+            src.close()
+        return target.read_bytes()
+
+
+def _validate_database_bytes(payload: bytes) -> None:
+    if not payload.startswith(b"SQLite format 3\x00"):
+        raise ValueError("restored object is not a SQLite database")
+    with tempfile.NamedTemporaryFile(prefix="ashur-restore-check-", suffix=".sqlite3") as handle:
+        handle.write(payload)
+        handle.flush()
+        with sqlite3.connect(f"file:{handle.name}?mode=ro", uri=True) as db:
+            result = db.execute("PRAGMA integrity_check").fetchone()[0]
+    if result != "ok":
+        raise RuntimeError(f"restored SQLite integrity check failed: {result}")
+
+
+def create_s3_client():
+    import boto3
+    required = ("R2_ENDPOINT_URL", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
+    missing = [name for name in required if not os.environ.get(name)]
+    if missing:
+        raise ValueError("missing R2 environment variables: " + ", ".join(missing))
+    return boto3.client(
+        "s3",
+        endpoint_url=os.environ["R2_ENDPOINT_URL"],
+        aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
+        aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
+        region_name="auto",
+    )
+
+
+def create_backup(s3, *, bucket: str, databases: dict[str, str | Path],
+                  encryption_key: bytes, now: datetime | None = None) -> dict:
+    if not bucket:
+        raise ValueError("R2 bucket name is required")
+    if not databases or set(databases) - DATABASE_NAMES:
+        raise ValueError(f"database names must be selected from {sorted(DATABASE_NAMES)}")
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() != timezone.utc.utcoffset(now):
+        raise ValueError("backup timestamp must be timezone-aware UTC")
+    backup_id = now.strftime("%Y%m%dT%H%M%SZ")
+    prefix = f"ashur-b8/{backup_id}"
+    objects = []
+    for name, source_path in sorted(databases.items()):
+        plaintext = snapshot_sqlite(source_path)
+        digest = hashlib.sha256(plaintext).hexdigest()
+        object_key = f"{prefix}/{name}.sqlite3.aesgcm"
+        encrypted = encrypt_backup(plaintext, encryption_key, object_key=object_key)
+        s3.put_object(
+            Bucket=bucket, Key=object_key, Body=encrypted,
+            ContentType="application/octet-stream",
+            Metadata={
+                "sha256": digest,
+                "database": name,
+                "encryption": "AES-256-GCM",
+                "registry-id": REGISTRY_ID,
+                "baseline-id": BASELINE_ID,
+            },
+        )
+        objects.append({
+            "database": name, "key": object_key,
+            "sha256": digest, "size_bytes": len(plaintext),
+        })
+    manifest = {
+        "format": "ASHUR-B8-R2-MANIFEST-V1",
+        "registry_id": REGISTRY_ID,
+        "baseline_id": BASELINE_ID,
+        "backup_id": backup_id,
+        "created_at_utc": now.isoformat(),
+        "encryption": "AES-256-GCM",
+        "objects": objects,
+    }
+    manifest_key = f"{prefix}/manifest.json"
+    s3.put_object(
+        Bucket=bucket, Key=manifest_key,
+        Body=json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode(),
+        ContentType="application/json",
+        Metadata={"registry-id": REGISTRY_ID, "baseline-id": BASELINE_ID},
+    )
+    return {"backup_id": backup_id, "manifest_key": manifest_key, "objects": objects}
+
+
+def restore_backup(s3, *, bucket: str, manifest_key: str,
+                   encryption_key: bytes, destination: str | Path) -> dict:
+    manifest_response = s3.get_object(Bucket=bucket, Key=manifest_key)
+    manifest = json.loads(manifest_response["Body"].read().decode("utf-8"))
+    if manifest.get("format") != "ASHUR-B8-R2-MANIFEST-V1":
+        raise ValueError("unsupported backup manifest format")
+    if manifest.get("registry_id") != REGISTRY_ID or manifest.get("baseline_id") != BASELINE_ID:
+        raise ValueError("backup manifest identity mismatch")
+    items = manifest.get("objects")
+    if not isinstance(items, list) or not items:
+        raise ValueError("backup manifest contains no database objects")
+    target_dir = Path(destination)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    restored = []
+    for item in items:
+        name = item.get("database")
+        if name not in DATABASE_NAMES or Path(name).name != name:
+            raise ValueError("unsafe or unknown database name in manifest")
+        object_key = item["key"]
+        response = s3.get_object(Bucket=bucket, Key=object_key)
+        encrypted = response["Body"].read()
+        plaintext = decrypt_backup(encrypted, encryption_key, object_key=object_key)
+        digest = hashlib.sha256(plaintext).hexdigest()
+        if digest != item.get("sha256"):
+            raise ValueError(f"backup SHA-256 mismatch for {name}")
+        _validate_database_bytes(plaintext)
+        output = target_dir / f"{name}.sqlite3"
+        temp = target_dir / f".{name}.sqlite3.restore"
+        temp.write_bytes(plaintext)
+        temp.replace(output)
+        restored.append({"database": name, "path": str(output), "sha256": digest})
+    return {"backup_id": manifest["backup_id"], "restored": restored, "valid": True}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    upload = sub.add_parser("backup")
+    upload.add_argument("--db", action="append", required=True, help="NAME=PATH; repeat for each database")
+    restore = sub.add_parser("restore")
+    restore.add_argument("--manifest-key", required=True)
+    restore.add_argument("--destination", required=True)
+    args = parser.parse_args()
+    bucket = os.environ.get("R2_BUCKET", "")
+    key = load_encryption_key(os.environ.get("ASHUR_BACKUP_ENCRYPTION_KEY", ""))
+    s3 = create_s3_client()
+    if args.command == "backup":
+        databases = {}
+        for entry in args.db:
+            if "=" not in entry:
+                raise SystemExit("--db must use NAME=PATH")
+            name, path = entry.split("=", 1)
+            if name in databases:
+                raise SystemExit(f"duplicate database name: {name}")
+            databases[name] = path
+        result = create_backup(s3, bucket=bucket, databases=databases, encryption_key=key)
+    else:
+        result = restore_backup(
+            s3, bucket=bucket, manifest_key=args.manifest_key,
+            encryption_key=key, destination=args.destination,
+        )
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
