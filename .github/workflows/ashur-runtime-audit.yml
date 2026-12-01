@@ -295,7 +295,9 @@ jobs:
           malformed_trade_rows=conn.execute(
               """SELECT id,strategy_id,entry,exit,qty,fees,pnl,opened_at,closed_at
                  FROM shadow_trades
-                 WHERE entry<=0 OR exit<=0 OR qty<=0 OR fees<0
+                 WHERE entry IS NULL OR exit IS NULL OR qty IS NULL OR fees IS NULL
+                    OR pnl IS NULL OR opened_at IS NULL OR closed_at IS NULL
+                    OR entry<=0 OR exit<=0 OR qty<=0 OR fees<0
                     OR entry!=entry OR exit!=exit OR qty!=qty OR fees!=fees OR pnl!=pnl
                     OR ABS(entry)>1.0e100 OR ABS(exit)>1.0e100 OR ABS(qty)>1.0e100
                     OR ABS(fees)>1.0e100 OR ABS(pnl)>1.0e100
