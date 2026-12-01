@@ -91,7 +91,12 @@ def _finite_returns(series: Mapping[str, float], strategy_id: str) -> dict[str, 
     for timestamp, value in series.items():
         if not isinstance(timestamp, str) or not timestamp.strip():
             raise ValueError(f"{strategy_id} contains an invalid timestamp key")
-        number = float(value)
+        if isinstance(value, bool):
+            raise ValueError(f"{strategy_id} contains a boolean return")
+        try:
+            number = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{strategy_id} contains a non-numeric return") from exc
         if not math.isfinite(number):
             raise ValueError(f"{strategy_id} contains a non-finite return")
         normalized[timestamp] = number
@@ -113,13 +118,17 @@ def summarize_return_correlations(
         raise ValueError("at least two strategy return series are required")
     if isinstance(min_observations, bool) or not isinstance(min_observations, int) or min_observations < 3:
         raise ValueError("min_observations must be an integer >= 3")
+    if isinstance(high_correlation_threshold, bool):
+        raise ValueError("high_correlation_threshold must be numeric, not boolean")
     threshold = float(high_correlation_threshold)
     if not math.isfinite(threshold) or not 0 < threshold <= 1:
         raise ValueError("high_correlation_threshold must be finite and in (0, 1]")
 
     series = {}
     for strategy_id, values in returns_by_strategy.items():
-        key = str(strategy_id).strip()
+        if not isinstance(strategy_id, str):
+            raise ValueError("strategy IDs must be strings")
+        key = strategy_id.strip()
         if not key or key in series:
             raise ValueError("strategy IDs must be unique non-empty strings")
         series[key] = _finite_returns(values, key)
