@@ -3,92 +3,59 @@
 This is an operational runbook, not an instruction to start the experiment. Do not schedule
 B8 or start the 30-day clock until the storage and restore gates below are complete.
 
-## Storage target
+## Storage decision
 
-Use a **private Cloudflare R2 bucket in Standard storage**. The current official R2 free
-allowance is 10 GB-month of Standard storage, 1 million Class A operations and 10 million
-Class B operations per month; internet egress is free. Infrequent Access is not included in
-the free tier. Usage above the allowance is billable, so this is a free-tier target, not a
-hard spending cap. Check current limits before enabling automated backups:
+**Cloudflare R2 is rejected for ASHUR. Do not create a bucket, API token, billing
+configuration, payment method, or subscription.** Its free allowance is usage-based rather
+than a hard spending cap; overages can be billed. This conflicts with the project's
+no-new-paid-services constraint.
 
-- https://developers.cloudflare.com/r2/pricing/
+No alternative external storage provider is approved or configured. Do not substitute
+another cloud service or ask the user to create a new account as part of this stage.
 
-Do not enable public bucket access. Do not add a lifecycle rule that deletes backups before
-a successful restore drill and an agreed retention policy.
+## Current safe operating mode
 
-## Credentials
-
-Create an R2 S3 API token scoped to this one bucket with object read/write permissions only.
-Do not use an account-wide administrator token. Keep the encryption key in a password manager
-and in the CI secret store; losing it makes encrypted backups unrecoverable.
-
-Required environment variables / CI secrets:
-
-- `R2_ENDPOINT_URL`: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`
-- `R2_BUCKET`: private bucket name
-- `R2_ACCESS_KEY_ID`: scoped R2 access key
-- `R2_SECRET_ACCESS_KEY`: scoped R2 secret
-- `ASHUR_BACKUP_ENCRYPTION_KEY`: base64-encoded 32-byte AES-256 key
-
-Generate a new encryption key locally:
-
-```bash
-python -c "import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"
-```
-
-Never put the generated key, R2 credentials, database files, or backup manifests containing
-private operational details into this public repository.
+- The backup utility may be exercised locally against disposable test databases.
+- Local backup files are not an independent off-host backup.
+- Do not treat an ephemeral CI artifact or a copy on the same host as disaster recovery.
+- Do not enable a scheduler or begin the 30-day prospective observation while independent
+  backup and verified restore remain unresolved.
+- Preserve the existing PAPER baseline and all live Paper history unchanged.
 
 ## Required database set
 
-The backup utility refuses partial backup sets. Supply all four isolated databases:
+The backup utility refuses partial backup sets. It expects all four isolated databases:
 
 - `market-capture`
 - `prospective-shadow`
 - `prospective-trades`
 - `paper-observer`
 
-The SQLite online-backup API is used to create a consistent snapshot. Every database is
-integrity-checked, encrypted with AES-256-GCM, and uploaded as a unique immutable object.
-The manifest is authenticated with HMAC-SHA256; every database has a SHA-256 digest.
-The manifest is written last, so a partial upload is not considered a completed backup.
+The SQLite online-backup API creates consistent snapshots. Every database is integrity
+checked, encrypted with AES-256-GCM, and assigned a SHA-256 digest. The manifest is
+authenticated with HMAC-SHA256 and written last, so a partial backup set is not considered
+complete.
 
-## Manual backup command
+## Local backup / restore validation
 
-Run only after the four database paths exist on a persistent host and the bucket/credentials
-have been verified. Replace the example paths with the actual private paths on that host:
+Use disposable database copies only. Never restore over the live Paper worker or its ledger.
+The offline tests cover encryption/authentication, manifest validation, SQLite snapshot
+integrity, and refusal to overwrite a non-empty restore destination.
 
-```bash
-python prospective_backup.py backup \
-  --db market-capture=/secure/ashur/market-capture.sqlite3 \
-  --db prospective-shadow=/secure/ashur/prospective-shadow.sqlite3 \
-  --db prospective-trades=/secure/ashur/prospective-trades.sqlite3 \
-  --db paper-observer=/secure/ashur/paper-observer.sqlite3
-```
+The utility's S3-compatible transport is dormant until a genuinely no-cost, already-approved
+destination exists. Do not add credentials or enable network upload as part of this stage.
 
-The command prints the manifest object key. Save that key with the backup inventory.
+## Readiness status
 
-## Restore drill
-
-Restore to a separate empty directory; never restore over the live Paper worker or its ledger:
-
-```bash
-python prospective_backup.py restore \
-  --manifest-key "ashur-b8/<BACKUP_ID>/manifest.json" \
-  --destination /secure/ashur-restore-drill
-```
-
-A restore is accepted only when manifest authentication, AES-GCM authentication, SHA-256
-checks, and SQLite integrity checks all pass. Then compare row counts and metadata against
-the source stores. Record the backup ID, restore time, and result in the operational audit.
-
-## Current status
-
-- Utility and offline round-trip tests: implemented in the B8 PR.
-- R2 bucket and scoped credentials: not configured/verified by this code change.
+- Backup utility and offline round-trip tests: implemented.
+- Cloudflare R2: explicitly rejected; no bucket, credentials, payment method, or subscription.
+- Other external destination: not approved or configured.
 - Persistent host volume: not selected/verified.
 - Actual off-host upload: not run.
-- Actual restore drill: not run.
+- Independent restore drill: not run.
 - Daily scheduler: intentionally not enabled.
+- 30-day prospective observation: **NOT STARTED**.
 
-The 30-day prospective observation must remain **NOT STARTED** until all these gates pass.
+These are hard release gates, not paperwork. Keep B8 in isolated research-only mode until
+an independent backup/restore path is available without violating the no-new-paid-services
+constraint.
