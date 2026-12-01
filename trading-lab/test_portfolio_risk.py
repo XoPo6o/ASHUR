@@ -1,4 +1,6 @@
+import os
 import sqlite3
+import tempfile
 import unittest
 from datetime import datetime, timezone
 
@@ -28,6 +30,79 @@ class PortfolioRiskTests(unittest.TestCase):
         self.assertAlmostEqual(snapshot["liquidation_value"], expected_liquidation)
         self.assertAlmostEqual(snapshot["equity"], 900.0 + expected_liquidation)
         self.assertAlmostEqual(snapshot["open_risk"], 100.1 - 90.0 * (1 - 0.0005) * (1 - 0.001))
+
+    def test_duplicate_accounts_are_rejected(self):
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "duplicate account strategy_id"):
+            calculate_portfolio_snapshot(
+                accounts=[
+                    {"strategy_id": "A", "symbol": "BTC/USDT", "cash": 500.0},
+                    {"strategy_id": "A", "symbol": "BTC/USDT", "cash": 500.0},
+                ],
+                positions=[],
+                marks={"BTC/USDT": {"price": 90000, "updated_at": now.isoformat()}},
+                now=now,
+            )
+
+    def test_orphan_or_mismatched_open_positions_are_rejected(self):
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        mark = {"price": 90000, "updated_at": now.isoformat()}
+        account = [{"strategy_id": "A", "symbol": "BTC/USDT", "cash": 900.0}]
+        base_position = {
+            "strategy_id": "A", "symbol": "BTC/USDT", "qty": 0.01,
+            "entry": 90000.0, "entry_fee": 0.1, "stop": 85000.0,
+        }
+        with self.assertRaisesRegex(ValueError, "unknown strategy_id"):
+            calculate_portfolio_snapshot(
+                accounts=account,
+                positions=[{**base_position, "strategy_id": "UNKNOWN"}],
+                marks={"BTC/USDT": mark},
+                now=now,
+            )
+        with self.assertRaisesRegex(ValueError, "symbol mismatch"):
+            calculate_portfolio_snapshot(
+                accounts=account,
+                positions=[{**base_position, "symbol": "ETH/USDT"}],
+                marks={"BTC/USDT": mark, "ETH/USDT": mark},
+                now=now,
+            )
+        with self.assertRaisesRegex(ValueError, "duplicate open position"):
+            calculate_portfolio_snapshot(
+                accounts=account,
+                positions=[base_position, base_position],
+                marks={"BTC/USDT": mark},
+                now=now,
+            )
+
+    def test_risk_state_survives_reopen_and_does_not_touch_baseline(self):
+        handle, path = tempfile.mkstemp(suffix=".sqlite")
+        os.close(handle)
+        try:
+            first = sqlite3.connect(path)
+            first.execute("CREATE TABLE paper_baseline (baseline_id TEXT PRIMARY KEY)")
+            first.execute(
+                "INSERT INTO paper_baseline (baseline_id) VALUES (?)",
+                ("ashur-paper-30d-2026-11-25-v2",),
+            )
+            day_one = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+            update_persistent_latches(first, equity=6000, now=day_one)
+            update_persistent_latches(first, equity=5500, now=day_one)
+            first.commit()
+            first.close()
+
+            restarted = sqlite3.connect(path)
+            init_risk_state(restarted)
+            row = restarted.execute(
+                "SELECT hard_latched, peak_equity FROM portfolio_risk_state WHERE singleton_id=1"
+            ).fetchone()
+            baseline = restarted.execute(
+                "SELECT baseline_id FROM paper_baseline"
+            ).fetchone()
+            self.assertEqual(row, (1, 6000.0))
+            self.assertEqual(baseline, ("ashur-paper-30d-2026-11-25-v2",))
+            restarted.close()
+        finally:
+            os.unlink(path)
 
     def test_invalid_long_stop_is_rejected(self):
         now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
