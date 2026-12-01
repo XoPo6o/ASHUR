@@ -103,6 +103,30 @@ def load_frame(capture_db: str | Path, symbol: str, timeframe: str) -> pd.DataFr
     })
 
 
+def completed_trades_before_utc_day(trades: list[dict], current_utc_date) -> list[dict]:
+    """Keep only trades closed before today's UTC boundary.
+
+    Daily records intentionally exclude the incomplete current UTC day; the
+    immutable trade journal must obey the same evidence boundary.
+    """
+    from datetime import date
+    if not isinstance(current_utc_date, date):
+        raise ValueError("current_utc_date must be a UTC date")
+    completed = []
+    for trade in trades:
+        if not isinstance(trade, dict) or not isinstance(trade.get("exit_at"), str):
+            raise ValueError("trade exit_at must be an ISO-8601 UTC timestamp")
+        try:
+            exited_at = datetime.fromisoformat(trade["exit_at"].replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("trade exit_at must be an ISO-8601 UTC timestamp") from exc
+        if exited_at.tzinfo is None or exited_at.utcoffset() != timezone.utc.utcoffset(exited_at):
+            raise ValueError("trade exit_at must be timezone-aware UTC")
+        if exited_at.date() < current_utc_date:
+            completed.append(trade)
+    return completed
+
+
 def persist_record(store: ProspectiveShadowStore, record: dict) -> str:
     """Idempotent at the orchestrator boundary; conflicting retries fail closed."""
     existing = store.get(record["candidate_id"], record["utc_date"])
@@ -209,7 +233,11 @@ def run_cohort(*, capture_db: str, shadow_db: str, trade_db: str,
                         )
                     persist_record(shadow, record)
                     persisted_days += 1
-                for trade in raw_trades:
+                # The trade journal shares the daily-record evidence boundary:
+                # trades closed during today's incomplete UTC day are replayed
+                # again tomorrow, when their exit day is complete.
+                completed_trades = completed_trades_before_utc_day(raw_trades, now.date())
+                for trade in completed_trades:
                     trades_store.append(trade)
                     persisted_trades += 1
                 candidate_results.append({
