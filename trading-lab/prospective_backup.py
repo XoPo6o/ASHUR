@@ -13,6 +13,7 @@ import hmac
 import json
 import os
 from pathlib import Path
+import shutil
 import sqlite3
 import tempfile
 import uuid
@@ -221,16 +222,31 @@ def restore_backup(s3, *, bucket: str, manifest_key: str,
         verified.append((name, plaintext, digest))
 
     target_dir = Path(destination)
-    if target_dir.exists() and (not target_dir.is_dir() or any(target_dir.iterdir())):
-        raise ValueError("restore destination must be a new or empty directory")
-    target_dir.mkdir(parents=True, exist_ok=True)
-    restored = []
-    for name, plaintext, digest in verified:
-        output = target_dir / f"{name}.sqlite3"
-        temp = target_dir / f".{name}.sqlite3.restore"
-        temp.write_bytes(plaintext)
-        temp.replace(output)
-        restored.append({"database": name, "path": str(output), "sha256": digest})
+    # Publish the restore as one directory rename. A crash or disk error while
+    # staging cannot leave a seemingly complete destination with only some DBs.
+    if target_dir.exists() or target_dir.is_symlink():
+        raise ValueError("restore destination must not already exist")
+    target_dir.parent.mkdir(parents=True, exist_ok=True)
+    staging_dir = Path(tempfile.mkdtemp(
+        prefix=f".{target_dir.name}.ashur-restore-", dir=target_dir.parent
+    ))
+    try:
+        restored = []
+        for name, plaintext, digest in verified:
+            output = staging_dir / f"{name}.sqlite3"
+            with output.open("xb") as handle:
+                handle.write(plaintext)
+                handle.flush()
+                os.fsync(handle.fileno())
+            restored.append({
+                "database": name,
+                "path": str(target_dir / output.name),
+                "sha256": digest,
+            })
+        os.replace(staging_dir, target_dir)
+    except Exception:
+        shutil.rmtree(staging_dir, ignore_errors=True)
+        raise
     return {"backup_id": backup_id, "restored": restored, "valid": True}
 
 
