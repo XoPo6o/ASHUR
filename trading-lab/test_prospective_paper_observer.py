@@ -73,7 +73,10 @@ class ProspectivePaperObserverTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             store = PaperObserverStore(Path(temp) / "paper-observer.sqlite3")
             first = store.append(snapshots, trades)
-            second = store.append(snapshots, trades)
+            later_snapshots, later_trades, _ = normalize_status(
+                status_payload(), captured_at_utc="2026-12-01T09:15:00Z"
+            )
+            second = store.append(later_snapshots, later_trades)
             self.assertEqual(first["snapshots_inserted"], 6)
             self.assertEqual(first["trades_inserted"], 6)
             self.assertEqual(second["snapshots_unchanged_retries"], 6)
