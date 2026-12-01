@@ -35,6 +35,15 @@ def load_encryption_key(value: str) -> bytes:
     return key
 
 
+def manifest_authentication_key(encryption_key: bytes) -> bytes:
+    if len(encryption_key) != 32:
+        raise ValueError("AES-256-GCM key must be exactly 32 bytes")
+    # Domain-separate the manifest MAC key from the AES-GCM encryption key.
+    return hmac.new(
+        encryption_key, b"ASHUR-B8-MANIFEST-HMAC-SHA256-V1", hashlib.sha256
+    ).digest()
+
+
 def encrypt_backup(plaintext: bytes, key: bytes, *, object_key: str, nonce: bytes | None = None) -> bytes:
     if len(key) != 32:
         raise ValueError("AES-256-GCM key must be exactly 32 bytes")
@@ -147,7 +156,7 @@ def create_backup(s3, *, bucket: str, databases: dict[str, str | Path],
     manifest_key = f"{prefix}/manifest.json"
     manifest_canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
     manifest["hmac_sha256"] = hmac.new(
-        encryption_key, manifest_canonical, hashlib.sha256
+        manifest_authentication_key(encryption_key), manifest_canonical, hashlib.sha256
     ).hexdigest()
     s3.put_object(
         Bucket=bucket, Key=manifest_key,
@@ -164,7 +173,9 @@ def restore_backup(s3, *, bucket: str, manifest_key: str,
     manifest = json.loads(manifest_response["Body"].read().decode("utf-8"))
     supplied_hmac = manifest.pop("hmac_sha256", None)
     canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
-    expected_hmac = hmac.new(encryption_key, canonical, hashlib.sha256).hexdigest()
+    expected_hmac = hmac.new(
+        manifest_authentication_key(encryption_key), canonical, hashlib.sha256
+    ).hexdigest()
     if not isinstance(supplied_hmac, str) or not hmac.compare_digest(supplied_hmac, expected_hmac):
         raise ValueError("backup manifest authentication failed")
     if manifest.get("format") != "ASHUR-B8-R2-MANIFEST-V1":
