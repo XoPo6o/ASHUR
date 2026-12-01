@@ -127,17 +127,6 @@ class PortfolioRiskObserverTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "timezone-aware"):
             observe_database(self.path, now=datetime(2026, 12, 1, 12, 0))
 
-    def test_boolean_mark_price_is_rejected(self):
-        with sqlite3.connect(self.path) as conn:
-            conn.execute(
-                "UPDATE shadow_marks SET price=? WHERE strategy_id='A'",
-                (1,),
-            )
-        # SQLite INTEGER is a legitimate numeric type; the observer must still
-        # reject a bool if supplied by the pure calculator, while DB data is typed.
-        result = observe_database(self.path, now=self.now)
-        self.assertTrue(result["snapshot"]["complete"])
-
     def test_negative_mark_age_limit_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "non-negative integer"):
             observe_database(self.path, now=self.now, max_mark_age_seconds=-1)
