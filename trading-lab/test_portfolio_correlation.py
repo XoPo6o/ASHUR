@@ -89,6 +89,17 @@ class PortfolioCorrelationTests(unittest.TestCase):
                 "open_risk_by_symbol": {"BTC/USDT": True},
             })
 
+    def test_boolean_returns_and_thresholds_are_rejected(self):
+        values = self.series(range(30))
+        bad = dict(values)
+        bad["2026-01-01"] = True
+        with self.assertRaisesRegex(ValueError, "boolean return"):
+            summarize_return_correlations({"A": bad, "B": values})
+        with self.assertRaisesRegex(ValueError, "not boolean"):
+            summarize_return_correlations(
+                {"A": values, "B": values}, high_correlation_threshold=True
+            )
+
     def test_invalid_threshold_fails(self):
         with self.assertRaisesRegex(ValueError, "high_correlation_threshold"):
             summarize_return_correlations(
