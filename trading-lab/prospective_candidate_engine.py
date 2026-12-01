@@ -85,7 +85,12 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
     day_turnover = 0.0
     day_max_dd = 0.0
     day_exposure_bars = 0
-    warmup = 205
+    start_stamp = pd.Timestamp(observation_start_utc)
+    if start_stamp.tzinfo is None or start_stamp.utcoffset() is None or start_stamp.utcoffset().total_seconds() != 0:
+        raise ValueError("observation_start_utc must be timezone-aware UTC")
+    warmup = max(205, int(x.timestamp.searchsorted(start_stamp, side="left")))
+    if warmup >= len(x):
+        raise ValueError("observation start is outside available closed-candle history")
 
     def close_position(i, raw_price, reason, gap=False):
         nonlocal cash, position, day_fee, day_turnover
