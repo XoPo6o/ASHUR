@@ -13,9 +13,17 @@ from prospective_paper_observer import (
 
 def status_payload():
     accounts = []
-    for index in range(6):
+    strategy_ids = [
+        "BNB_15M_EMA_TREND",
+        "BNB_1H_DONCHIAN_ADX25",
+        "BNB_4H_ADX_TREND",
+        "BNB_4H_KELTNER_ADX",
+        "SOL_4H_DONCHIAN_VOL",
+        "BNB_1D_DONCHIAN55",
+    ]
+    for index, strategy_id in enumerate(strategy_ids):
         accounts.append({
-            "strategy_id": f"paper-strategy-{index}",
+            "strategy_id": strategy_id,
             "equity": 10000.0 + index,
             "net_pnl": float(index),
             "realized_pnl": float(index),
@@ -67,6 +75,13 @@ class ProspectivePaperObserverTests(unittest.TestCase):
         payload = status_payload()
         payload["accounts"].pop()
         with self.assertRaisesRegex(ValueError, "exactly six"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+
+
+    def test_rejects_unknown_strategy_identity_even_when_count_is_six(self):
+        payload = status_payload()
+        payload["accounts"][0]["strategy_id"] = "UNKNOWN_STRATEGY"
+        with self.assertRaisesRegex(ValueError, "strategy identity set mismatch"):
             normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
 
     def test_observer_store_is_retry_safe_and_append_only(self):
