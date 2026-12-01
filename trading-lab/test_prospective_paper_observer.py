@@ -1,10 +1,13 @@
+import base64
+import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
 
 from prospective_paper_observer import (
     PaperObserverStore, normalize_status,
-    BASELINE_ID, REGISTRY_ID,
+    BASELINE_ID, REGISTRY_ID, audit_shadow_database, decode_sqlite_response,
 )
 
 
@@ -82,6 +85,36 @@ class ProspectivePaperObserverTests(unittest.TestCase):
             self.assertEqual(second["snapshots_unchanged_retries"], 6)
             self.assertEqual(second["trades_unchanged_retries"], 6)
             self.assertTrue(store.audit()["valid"])
+
+    def test_read_only_sqlite_trade_count_reconciliation(self):
+        payload = status_payload()
+        with tempfile.TemporaryDirectory() as temp:
+            db_path = Path(temp) / "shadow.db"
+            with sqlite3.connect(db_path) as db:
+                db.execute("CREATE TABLE ashur_meta(key TEXT PRIMARY KEY,value TEXT)")
+                db.execute("INSERT INTO ashur_meta VALUES('paper_baseline_id',?)", (BASELINE_ID,))
+                db.execute("CREATE TABLE shadow_trades(strategy_id TEXT NOT NULL)")
+                for account in payload["accounts"]:
+                    for _ in range(account["trades"]):
+                        db.execute("INSERT INTO shadow_trades VALUES(?)", (account["strategy_id"],))
+            raw = db_path.read_bytes()
+            encoded = json.dumps({"content": base64.b64encode(raw).decode(), "encoding": "base64"}).encode()
+            self.assertEqual(decode_sqlite_response(encoded), raw)
+            result = audit_shadow_database(raw, payload["accounts"])
+            self.assertTrue(result["valid"])
+            self.assertEqual(result["account_trade_count"], result["sqlite_trade_count"])
+
+    def test_sqlite_reconciliation_fails_on_trade_count_mismatch(self):
+        payload = status_payload()
+        with tempfile.TemporaryDirectory() as temp:
+            db_path = Path(temp) / "shadow.db"
+            with sqlite3.connect(db_path) as db:
+                db.execute("CREATE TABLE ashur_meta(key TEXT PRIMARY KEY,value TEXT)")
+                db.execute("INSERT INTO ashur_meta VALUES('paper_baseline_id',?)", (BASELINE_ID,))
+                db.execute("CREATE TABLE shadow_trades(strategy_id TEXT NOT NULL)")
+            result = audit_shadow_database(db_path.read_bytes(), payload["accounts"])
+            self.assertFalse(result["valid"])
+            self.assertEqual(len(result["trade_count_mismatches"]), 5)
 
     def test_conflicting_trade_retry_fails_closed(self):
         snapshots, trades, _ = normalize_status(
