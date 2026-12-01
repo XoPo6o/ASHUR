@@ -118,6 +118,7 @@ class ProspectiveBackupTests(unittest.TestCase):
             manifest_id = ("ashur-private", backup["manifest_key"])
             manifest = json.loads(s3.objects[manifest_id])
             manifest["objects"].pop()
+            manifest.pop("hmac_sha256", None)
             canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
             manifest["hmac_sha256"] = hmac.new(
                 manifest_authentication_key(self.key), canonical, hashlib.sha256
