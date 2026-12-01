@@ -85,17 +85,17 @@ class PortfolioRiskObserverTests(unittest.TestCase):
             )
             conn.execute(
                 "UPDATE shadow_marks SET updated_at=? WHERE strategy_id='A'",
-                ("2026-12-01T13:30:00+02:00",),
+                ("2026-12-01T13:55:00+02:00",),
             )
             conn.execute(
                 "INSERT INTO shadow_marks VALUES (?,?,?)",
-                ("C", 102000, "2026-12-01T11:00:00+00:00"),
+                ("C", 102000, "2026-12-01T11:50:00+00:00"),
             )
         result = observe_database(self.path, now=self.now)
         self.assertTrue(result["snapshot"]["complete"])
         self.assertAlmostEqual(
             result["snapshot"]["liquidation_value"],
-            0.001 * 102000 * (1 - 0.0005) * (1 - 0.001),
+            0.001 * 101000 * (1 - 0.0005) * (1 - 0.001),
         )
 
     def test_missing_one_strategy_mark_fails_closed_for_its_symbol(self):
