@@ -288,6 +288,16 @@ class PortfolioRiskTests(unittest.TestCase):
                 now=now,
             )
 
+    def test_account_identity_must_be_real_nonempty_strings(self):
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "non-empty string"):
+            calculate_portfolio_snapshot(
+                accounts=[{"strategy_id": None, "symbol": "BTC/USDT", "cash": 1000}],
+                positions=[],
+                marks={"BTC/USDT": {"price": 90000, "updated_at": now.isoformat()}},
+                now=now,
+            )
+
     def test_boolean_thresholds_and_latches_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "daily_loss_pct must be numeric"):
             evaluate_latches(
