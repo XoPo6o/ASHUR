@@ -130,6 +130,15 @@ class PortfolioRiskObserverTests(unittest.TestCase):
         self.assertIn("BNB/USDT", result["snapshot"]["missing_or_stale_symbols"])
         self.assertIn(self.strategy_ids[1], result["mark_accounts_missing_or_stale"])
 
+    def test_missing_strategy_account_refuses_partial_portfolio(self):
+        with sqlite3.connect(self.path) as conn:
+            conn.execute(
+                "DELETE FROM shadow_accounts WHERE strategy_id=?",
+                (self.strategy_ids[0],),
+            )
+        with self.assertRaisesRegex(ValueError, "strategy identity set mismatch"):
+            observe_database(self.path, now=self.now)
+
     def test_missing_baseline_refuses_snapshot(self):
         with sqlite3.connect(self.path) as conn:
             conn.execute("DELETE FROM ashur_meta WHERE key='paper_baseline_id'")
