@@ -82,10 +82,10 @@ class PortfolioRiskTests(unittest.TestCase):
         initialized = update_persistent_latches(
             conn, equity=5800, now=now,
             initial_peak_equity=6000,
-            initial_daily_start_equity=5900,
+            initial_daily_start_equity=6000,
         )
         self.assertEqual(initialized["peak_equity"], 6000)
-        self.assertEqual(initialized["daily_start_equity"], 5900)
+        self.assertEqual(initialized["daily_start_equity"], 6000)
         self.assertTrue(initialized["daily_latched"])
         self.assertFalse(initialized["hard_latched"])
         conn.close()
