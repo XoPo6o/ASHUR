@@ -42,7 +42,8 @@ Use disposable database copies only. Never restore over the live Paper worker or
 The offline tests cover encryption/authentication, manifest validation, SQLite snapshot
 integrity, refusal to overwrite any existing restore destination, and atomic publication:
 all four restored databases are staged first and exposed together by one directory rename.
-A failed publish must leave no partial destination behind.
+Database files and directory entries are fsynced around publication for crash durability.
+A failed staging/publish must leave no partial destination behind.
 
 The utility's S3-compatible transport is dormant until a genuinely no-cost, already-approved
 destination exists. Do not add credentials or enable network upload as part of this stage.
@@ -57,6 +58,9 @@ destination exists. Do not add credentials or enable network upload as part of t
 - Independent restore drill: not run.
 - Daily scheduler: intentionally not enabled.
 - 30-day prospective observation: **NOT STARTED**.
+
+Trade-journal validation is fail-closed: timestamps must be UTC and chronological, metrics
+must be finite, and zero-fee simulations remain valid. Regression tests cover these cases.
 
 These are hard release gates, not paperwork. Keep B8 in isolated research-only mode until
 an independent backup/restore path is available without violating the no-new-paid-services
