@@ -29,6 +29,7 @@ TIMEFRAMES = ("15m", "1h")
 COHORT = "B8-PROSPECTIVE-48-RESEARCH-ONLY"
 CANDIDATE_VERSION = "b8-candidate-engine-v1"
 INITIAL_WARMUP_BARS = 205
+EXPECTED_CANDIDATE_COUNT = 48
 FEE_RATE = 0.001
 SLIPPAGE_RATE = 0.0005
 
@@ -128,6 +129,12 @@ def run_cohort(*, capture_db: str, shadow_db: str, trade_db: str,
     if now.tzinfo is None or now.utcoffset() != timezone.utc.utcoffset(now):
         raise ValueError("now must be timezone-aware UTC")
     now_ms = int(now.timestamp() * 1000)
+    configured_candidate_count = len(CANDIDATES) * len(SYMBOLS) * len(TIMEFRAMES)
+    if configured_candidate_count != EXPECTED_CANDIDATE_COUNT:
+        raise RuntimeError(
+            f"frozen B8 cohort must contain exactly {EXPECTED_CANDIDATE_COUNT} candidates; "
+            f"configured={configured_candidate_count}"
+        )
 
     capture = MarketCaptureStore(capture_db)
     shadow = ProspectiveShadowStore(
@@ -201,7 +208,7 @@ def run_cohort(*, capture_db: str, shadow_db: str, trade_db: str,
         "observation_start_utc": observation_start.isoformat(),
         "capture": capture_results,
         "candidate_count": len(candidate_results),
-        "expected_candidate_count": len(CANDIDATES) * len(SYMBOLS) * len(TIMEFRAMES),
+        "expected_candidate_count": EXPECTED_CANDIDATE_COUNT,
         "candidate_runs": candidate_results,
         "daily_records_processed": persisted_days,
         "raw_trades_processed": persisted_trades,
