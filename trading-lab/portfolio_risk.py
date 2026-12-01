@@ -34,6 +34,8 @@ def _validated_limits(limits: Mapping[str, float] | None = None) -> dict[str, fl
         "daily_loss_pct", "max_drawdown_pct",
         "max_open_risk_pct", "max_symbol_risk_pct",
     ):
+        if isinstance(cfg[key], bool):
+            raise ValueError(f"{key} must be numeric, not boolean")
         value = float(cfg[key])
         if not math.isfinite(value) or not 0 <= value <= 100:
             raise ValueError(f"{key} must be finite and between 0 and 100")
@@ -45,16 +47,33 @@ def _validated_limits(limits: Mapping[str, float] | None = None) -> dict[str, fl
 
 
 def _finite_positive(value: Any, field: str) -> float:
-    number = float(value)
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be numeric, not boolean")
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{field} must be numeric") from exc
     if not math.isfinite(number) or number <= 0:
         raise ValueError(f"{field} must be finite and positive")
+    return number
+
+
+def _finite_nonnegative(value: Any, field: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be numeric, not boolean")
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{field} must be numeric") from exc
+    if not math.isfinite(number) or number < 0:
+        raise ValueError(f"{field} must be finite and non-negative")
     return number
 
 
 def _utc_datetime(value: datetime | str) -> datetime:
     if isinstance(value, str):
         value = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    if value.tzinfo is None:
+    if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError("timestamp must be timezone-aware")
     return value.astimezone(timezone.utc)
 
@@ -71,6 +90,8 @@ def calculate_portfolio_snapshot(
 ) -> dict[str, Any]:
     """Value all accounts at conservative net liquidation marks; fail closed on stale marks."""
     now_utc = _utc_datetime(now)
+    if isinstance(fee_rate, bool) or isinstance(slippage_rate, bool):
+        raise ValueError("fee and slippage rates must be numeric, not boolean")
     fee_rate = float(fee_rate)
     slippage_rate = float(slippage_rate)
     if not (0 <= fee_rate < 1 and 0 <= slippage_rate < 1):
@@ -92,9 +113,7 @@ def calculate_portfolio_snapshot(
             raise ValueError("every account must have a non-empty strategy_id and symbol")
         if strategy_id in accounts_by_id:
             raise ValueError(f"duplicate account strategy_id: {strategy_id}")
-        cash = float(account["cash"])
-        if not math.isfinite(cash) or cash < 0:
-            raise ValueError("account cash must be finite and non-negative")
+        cash = _finite_nonnegative(account["cash"], "account cash")
         cash_total += cash
         accounts_by_id[strategy_id] = symbol
         symbols.add(symbol)
@@ -144,9 +163,7 @@ def calculate_portfolio_snapshot(
         net_liquidation = qty * mark_price * (1 - slippage_rate) * (1 - fee_rate)
         liquidation_value += net_liquidation
 
-        entry_fee = float(position.get("entry_fee", 0.0))
-        if not math.isfinite(entry_fee) or entry_fee < 0:
-            raise ValueError(f"{symbol} entry_fee must be finite and non-negative")
+        entry_fee = _finite_nonnegative(position.get("entry_fee", 0.0), f"{symbol} entry_fee")
         entry_cost = qty * entry + entry_fee
         stop_liquidation = qty * stop * (1 - slippage_rate) * (1 - fee_rate)
         stop_risk = max(0.0, entry_cost - stop_liquidation)
@@ -162,8 +179,9 @@ def calculate_portfolio_snapshot(
 
     missing_marks = sorted(set(missing_marks))
     equity = cash_total + liquidation_value
-    if not math.isfinite(equity) or equity <= 0:
-        raise ValueError("portfolio equity must be finite and positive")
+    if (not math.isfinite(equity) or equity <= 0 or not math.isfinite(open_risk_total)
+            or any(not math.isfinite(value) for value in risk_by_symbol.values())):
+        raise ValueError("portfolio equity and open risk must be finite and equity positive")
     return {
         "as_of": now_utc.isoformat(),
         "complete": not missing_marks,
@@ -186,10 +204,8 @@ def evaluate_entry_risk(
 ) -> dict[str, Any]:
     """Check portfolio-wide and same-symbol stop-risk caps for one proposed entry."""
     cfg = _validated_limits(limits)
-    proposed = float(proposed_stop_risk)
-    if not math.isfinite(proposed) or proposed < 0:
-        raise ValueError("proposed_stop_risk must be finite and non-negative")
-    if not snapshot.get("complete"):
+    proposed = _finite_nonnegative(proposed_stop_risk, "proposed_stop_risk")
+    if snapshot.get("complete") is not True:
         return {
             "allowed": False,
             "reason": "INCOMPLETE_OR_STALE_PORTFOLIO_MARKS",
@@ -197,13 +213,10 @@ def evaluate_entry_risk(
             "symbol_risk_after": None,
         }
     equity = _finite_positive(snapshot["equity"], "portfolio equity")
-    current_total = float(snapshot["open_risk"])
-    current_symbol = float(snapshot["open_risk_by_symbol"].get(symbol, 0.0))
-    if (
-        not math.isfinite(current_total) or current_total < 0
-        or not math.isfinite(current_symbol) or current_symbol < 0
-    ):
-        raise ValueError("snapshot open risk values must be finite and non-negative")
+    current_total = _finite_nonnegative(snapshot["open_risk"], "snapshot open risk")
+    current_symbol = _finite_nonnegative(
+        snapshot["open_risk_by_symbol"].get(symbol, 0.0), "snapshot symbol open risk"
+    )
     total_after = current_total + proposed
     symbol_after = current_symbol + proposed
     total_pct = total_after / equity * 100
@@ -233,6 +246,8 @@ def evaluate_latches(
     limits: Mapping[str, float] | None = None,
 ) -> dict[str, Any]:
     """Pure daily-loss and high-watermark drawdown evaluation."""
+    if not isinstance(daily_latched, bool) or not isinstance(hard_latched, bool):
+        raise ValueError("latch states must be booleans")
     cfg = _validated_limits(limits)
     equity = _finite_positive(equity, "equity")
     daily_start_equity = _finite_positive(daily_start_equity, "daily_start_equity")
