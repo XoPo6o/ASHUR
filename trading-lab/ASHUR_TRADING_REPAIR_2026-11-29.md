@@ -100,12 +100,12 @@ This section supersedes earlier interim research status where the same stages ha
 |---|---|---|---|
 | B1 | Financial forensics | PR #22: SQLite integrity and six-account cash/equity/P&L/fee reconciliation; duplicate closed-trade groups, orphan trades and malformed rows all zero in the latest recorded audit | DONE — Draft, not deployed |
 | B2 | Qualification Guard | PR #20: fail-closed qualification gate; 35/35 regression tests | IMPLEMENTED — Draft, not deployed |
-| B3 | Execution model | PR #24: execution model and parser/model regression suites passed (12/12 and 17/17) | IMPLEMENTED — calibration against approved real execution data remains open |
+| B3 | Execution model | PR #24: strict input validation; execution model 13/13 and combined L2/parser + execution suite 19/19 tests passed | IMPLEMENTED — live L2 capture and calibration against approved execution data remain open |
 | B4 | Startup watchdog | PR #23: startup-state classifier and 7/7 tests; no automatic restart | IMPLEMENTED — Draft, not deployed |
 | B5 | Statistical validation | PR #25: full registered 54-candidate report completed successfully in Actions run #141 | DONE — diagnostic only; Draft |
 | B6 | ASHUR vs «Федя» parity | PR #26: six Freqtrade strategy classes load; candle-level entry/exit parity 3/3 tests | DONE — signal parity only; no matched P&L claim |
-| B7 | Portfolio risk guard | PR #21: isolated risk valuation/latches; 15/15 tests | PROTOTYPE — historical high-watermark reconstruction, execution buffer, correlation buckets and concurrency tests remain open |
-| B8 | Prospective walk-forward | PR #27 protocol + PR #28 orchestrator/observer/backup; B8 CI run #84 passed 34/34 tests, including atomic/fsynced restore publication and strict simulated-trade validation | IN PROGRESS — not operationally ready |
+| B7 | Portfolio risk guard | PR #21: strict numeric/state validation, high-watermark rollover correction, exact-six read-only observer and overlapping bucket diagnostics; 43/43 tests passed | PROTOTYPE — actual historical high-watermark reconstruction, calibrated stop-gap buffer, bucket thresholds and worker-level concurrency/authorization tests remain open |
+| B8 | Prospective walk-forward | PR #27 protocol + PR #28 orchestrator/observer/backup; expanded B8 CI run #130 passed after semantic audits, replay timing guard and post-replay verification | CODE HARDENED — not operationally ready; persistent volume, independent free backup destination, real restore drill and scheduler remain blocked |
 | B9–B10 | Final independent review / release qualification | No external independent approvals or release authorization recorded | NOT STARTED |
 
 ### B5 full 54-candidate historical diagnostic
@@ -119,6 +119,16 @@ Source: Actions run #141, artifact `b5_statistical_validation.json`; period 2026
 - The historical holdout is contaminated for final selection. PBO and DSR remain diagnostics, not profitability probabilities or approval criteria.
 - All 15m cross-asset candidates were negative in this sample.
 - Exact-live BNB 15m EMA test result: 477 trades, -51.83% net return, PF 0.387, max drawdown 52.28%. This is a severe historical risk finding, not a live-worker result or a parameter-change authorization.
+
+### B7/B3 verification update — 2026-12-01
+
+- B7 PR #21 now rejects boolean/malformed numeric inputs, malformed account identities, corrupted persistent latch flags, changed risk configuration, out-of-order state timestamps and non-canonical dates.
+- Reconstructed UTC day-start equity now raises the high-watermark if it is higher than the last observed peak, preventing understated drawdown after a missed midnight snapshot.
+- The read-only B7 observer requires the exact six frozen strategy IDs and exact baseline, checks SQLite integrity and refuses partial account sets.
+- Added overlapping broad-crypto / major-crypto / alt-L1 concentration diagnostics. These are descriptive only; bucket limits and enforcement are not approved.
+- B7 workflow run #85 passed 43/43 tests on Python 3.12.
+- B3 PR #24 now rejects boolean numeric parameters and invalid timestamp/retCode types in the execution model and L2 parser. Execution suite passed 13/13; combined parser + execution suite passed 19/19.
+- B3 remains uncalibrated: the prior GitHub-hosted public L2 request returned HTTP 403; no live snapshots or account-specific fee/slippage observations exist. Running capture on the existing PAPER host requires separate command/deployment approval.
 
 ### B8 hardening and operational boundary
 
