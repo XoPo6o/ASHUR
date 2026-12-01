@@ -159,7 +159,7 @@ jobs:
 
           path="/tmp/ashur_shadow_readonly.db"
           db_bytes=Path(path).read_bytes()
-          if not db_bytes.startswith(b"SQLite format 3\\x00"):
+          if not db_bytes.startswith(b"SQLite format 3\x00"):
               print("DB_AUDIT_RESULT=UNAVAILABLE downloaded_file_is_not_sqlite bytes="+str(len(db_bytes)))
               raise SystemExit(0)
           print("DB_DOWNLOAD_BYTES="+str(len(db_bytes)))
