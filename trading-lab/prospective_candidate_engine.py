@@ -78,6 +78,7 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
     daily = []
     trades = []
     current_day = None
+    day_bar_count = 0
     day_start_cash = cash
     day_fee = 0.0
     day_closed_start = 0
@@ -134,12 +135,12 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
                 "closed_trades": len(trades)-day_closed_start,
                 "wins": sum(t["net_pnl_usdt"] > 0 for t in trades[day_closed_start:]),
                 "losses": sum(t["net_pnl_usdt"] < 0 for t in trades[day_closed_start:]),
-                "exposure_pct": 100.0 * day_exposure_bars / max(1, i-day_closed_start),
+                "exposure_pct": 100.0 * day_exposure_bars / max(1, day_bar_count),
                 "turnover_usdt": day_turnover,
                 "max_intraday_drawdown_pct": day_max_dd,
                 "mark_freshness": "FRESH",
                 "reconciliation_status": "RECONCILED",
-                "candle_count": int((x.timestamp.dt.date.astype(str) == current_day).sum()),
+                "candle_count": day_bar_count,
                 "gap_count": 0,
                 "status": "VALID",
             })
@@ -151,7 +152,9 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
             day_turnover = 0.0
             day_max_dd = 0.0
             day_exposure_bars = 0
+            day_bar_count = 0
 
+        day_bar_count += 1
         if position:
             reason, exit_price = None, None
             if float(bar.open) <= position["stop"]:
@@ -217,11 +220,11 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
             "closed_trades": len(trades)-day_closed_start,
             "wins": sum(t["net_pnl_usdt"]>0 for t in trades[day_closed_start:]),
             "losses": sum(t["net_pnl_usdt"]<0 for t in trades[day_closed_start:]),
-            "exposure_pct": 100.0*day_exposure_bars/max(1,len(x)),
+            "exposure_pct": 100.0*day_exposure_bars/max(1,day_bar_count),
             "turnover_usdt": day_turnover,
             "max_intraday_drawdown_pct": day_max_dd,
             "mark_freshness":"FRESH","reconciliation_status":"RECONCILED",
-            "candle_count":int((x.timestamp.dt.date.astype(str)==current_day).sum()),
+            "candle_count":day_bar_count,
             "gap_count":0,"status":"VALID",
         })
     return daily, trades
