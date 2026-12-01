@@ -23,7 +23,10 @@ class ProspectiveRecordAdapterTests(unittest.TestCase):
             source_commit="a"*40,
         )
         self.assertGreater(len(records),0)
-        self.assertTrue(all(r["status"]=="VALID" for r in records))
+        self.assertEqual(records[0]["status"], "INVALID_DATA")
+        self.assertEqual(records[0]["data_quality_reason"], "PARTIAL_UTC_DAY")
+        self.assertEqual(records[-1]["status"], "INVALID_DATA")
+        self.assertTrue(all(r["status"]=="VALID" for r in records[1:-1]))
         self.assertTrue(all(abs(r["net_pnl_usdt"]-(r["ending_equity_usdt"]-r["starting_equity_usdt"]))<=0.01 for r in records))
 
     def test_invalid_source_sha_fails_closed(self):
