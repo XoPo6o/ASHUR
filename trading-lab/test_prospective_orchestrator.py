@@ -36,11 +36,11 @@ class ProspectiveOrchestratorTests(unittest.TestCase):
         capture, shadow, trades = Mock(), Mock(), Mock()
         capture.audit.return_value = {"valid": False}
         trades.audit.return_value = {"valid": True}
-        shadow.integrity_check.return_value = "ok"
+        shadow.audit_integrity.return_value = {"valid": True}
         with self.assertRaisesRegex(RuntimeError, "market-capture preflight"):
             audit_stores_before_replay(capture, shadow, trades)
         trades.audit.assert_called_once()
-        shadow.integrity_check.assert_called_once()
+        shadow.audit_integrity.assert_called_once()
 
     def test_store_preflight_rejects_corrupt_trade_journal(self):
         capture, shadow, trades = Mock(), Mock(), Mock()
@@ -54,7 +54,7 @@ class ProspectiveOrchestratorTests(unittest.TestCase):
         capture, shadow, trades = Mock(), Mock(), Mock()
         capture.audit.return_value = {"valid": True}
         trades.audit.return_value = {"valid": True}
-        shadow.integrity_check.return_value = "database disk image is malformed"
+        shadow.audit_integrity.return_value = {"valid": False, "errors": ["record hash mismatch"]}
         with self.assertRaisesRegex(RuntimeError, "prospective-shadow preflight"):
             audit_stores_before_replay(capture, shadow, trades)
 
