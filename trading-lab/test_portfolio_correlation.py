@@ -83,7 +83,7 @@ class PortfolioCorrelationTests(unittest.TestCase):
         self.assertEqual(result["buckets"], {})
 
     def test_invalid_bucket_risk_fails_closed(self):
-        with self.assertRaisesRegex(ValueError, "not numeric, not boolean"):
+        with self.assertRaisesRegex(ValueError, "must be numeric, not boolean"):
             summarize_correlation_bucket_risk({
                 "complete": True, "equity": 1000,
                 "open_risk_by_symbol": {"BTC/USDT": True},
