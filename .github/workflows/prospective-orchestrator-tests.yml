@@ -68,5 +68,6 @@ jobs:
           python -m unittest -v
           test_prospective_orchestrator.py
           test_prospective_paper_observer.py
+          test_prospective_market_capture.py
           test_prospective_backup.py test_prospective_trade_store.py
           test_prospective_shadow_store.py
