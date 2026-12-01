@@ -64,7 +64,7 @@ def prepare_candidate_frame(ohlcv: pd.DataFrame) -> pd.DataFrame:
 
 
 def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
-                 *, fee_rate: float = lab.FEE_RATE,
+                 *, observation_start_utc: str, fee_rate: float = lab.FEE_RATE,
                  slippage_rate: float = lab.SLIPPAGE_RATE) -> tuple[list[dict], list[dict]]:
     if candidate not in CANDIDATES:
         raise ValueError(f"unknown candidate: {candidate}")
