@@ -9,15 +9,6 @@ on:
       - "trading-lab/research_live_six.py"
       - "trading-lab/strategy_lab_v3.py"
       - ".github/workflows/fast-candidate-research.yml"
-  pull_request:
-    branches:
-      - ashur-live-shadow
-    paths:
-      - "trading-lab/research_fast_candidates.py"
-      - "trading-lab/research_live_six.py"
-      - "trading-lab/strategy_lab_v3.py"
-      - ".github/workflows/fast-candidate-research.yml"
-
 permissions:
   contents: read
 
