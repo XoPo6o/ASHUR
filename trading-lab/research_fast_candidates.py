@@ -126,9 +126,10 @@ def research_candidate(x, symbol, timeframe, candidate_name, signal_name):
             for days in (30, 90, 180)
         },
         "splits": {
-            name: {k: v for k, v in metrics.items() if k != "trades_detail"}
+            name: {k: v for k, v in metrics.items() if k not in ("trades_detail", "equity_curve")}
             for name, metrics in splits.items()
         },
+        "test_equity_curve": test["equity_curve"],
         "test_trade_regimes": common.summarize_trade_regimes(test["trades_detail"]),
         "cost_stress_test": stress,
         "rolling_60d_oos": common.rolling_60d_tests(x, signal_name, timeframe),
