@@ -44,7 +44,7 @@ class ProspectiveCandidateEngineTests(unittest.TestCase):
     def test_unknown_candidate_fails_closed(self):
         frame=prepare_candidate_frame(sample_frame())
         with self.assertRaisesRegex(ValueError,"unknown candidate"):
-            replay_daily(frame,"NOT_REGISTERED","BTC/USDT","15m")
+            replay_daily(frame,"NOT_REGISTERED","BTC/USDT","15m",observation_start_utc="2024-01-03T04:00:00Z")
 
     def test_duplicate_timestamps_rejected(self):
         frame=sample_frame()
