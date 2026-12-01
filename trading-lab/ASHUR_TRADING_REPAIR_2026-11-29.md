@@ -127,7 +127,8 @@ Source: Actions run #141, artifact `b5_statistical_validation.json`; period 2026
 - Backup restore now stages all four databases and publishes them with one atomic directory rename, fsyncs database files and directory entries, and refuses existing destinations. Failure-injection and durability tests cover these guarantees.
 - The isolated simulated-trade journal validates UTC timestamp chronology and finite numeric metrics, rejects booleans/non-finite values, and correctly permits zero-fee test models. CI now explicitly compiles and runs this test suite.
 - The orchestrator now audits the existing market-capture, simulated-trade and prospective-shadow stores before replay begins; corrupt pre-existing storage fails closed before any new immutable results are appended. Three regression tests cover each preflight failure.
-- Latest B8 Actions run #84 passed 34/34 tests on Python 3.12; companion orchestrator workflow #83 also passed. PR #28 remains Draft.
+- Expanded B8 semantic integrity audits: market candles are checked for hashes, identity, OHLCV validity, closed status and continuity; shadow records and simulated trades are checked for hashes, schema and row identity; Paper observer snapshots/trades are checked for hashes and identities. Paper financial fields reject booleans/non-finite values and invalid trade counts. Metadata rows are immutable.
+- Latest B8 Actions run #84 passed 34/34 tests on Python 3.12; companion orchestrator workflow #83 also passed. New expanded regression run is pending verification. PR #28 remains Draft.
 - Cloudflare R2 is rejected. No bucket, credentials, payment method, or subscription is to be created.
 - No persistent host volume is evidenced by the current repository configuration; this does not prove the provider has no persistent storage.
 - No already-approved independent no-cost backup destination, actual off-host upload, restore drill, or scheduler is available/verified.
