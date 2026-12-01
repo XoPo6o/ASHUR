@@ -87,3 +87,12 @@ the engine cannot reuse that candle's already-passed open for a new entry.
 These are hard release gates, not paperwork. Keep B8 in isolated research-only mode until
 an independent backup/restore path is available without violating the no-new-paid-services
 constraint.
+
+
+## Additional replay and backup integrity checks — 2026-12-01
+
+- Backup preflight now validates the identity of each database, not merely SQLite integrity and table presence. It checks the exact B8 registry and frozen baseline; the shadow store must also carry the exact cohort `B8-PROSPECTIVE-48-RESEARCH-ONLY` and schema version 1.
+- A detailed review found and corrected a cohort-label mismatch that would have rejected the real orchestrator shadow database at backup time. Regression coverage now verifies both a valid frozen cohort and rejection of a substituted cohort.
+- The trade journal now follows the same completed-UTC-day boundary as daily records. Trades whose exit timestamp falls on the current incomplete UTC day are not persisted yet; they are replayed and journaled after that day closes. Naive or non-UTC exit timestamps fail closed.
+- Candidate replay uses explicit pandas timedelta units to avoid a NumPy deprecation warning.
+- Latest verified B8 run before the final two small follow-up commits: Actions run #46643651346, Python 3.12 compile PASS and 72/72 tests PASS. The newer commits require their own final CI result before this stage can be considered fully code-verified.
