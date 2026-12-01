@@ -132,7 +132,7 @@ def research_candidate(x, symbol, timeframe, candidate_name, signal_name):
         "test_equity_curve": test["equity_curve"],
         "test_trade_regimes": common.summarize_trade_regimes(test["trades_detail"]),
         "cost_stress_test": stress,
-        "rolling_60d_oos": common.rolling_60d_tests(x, signal_name, timeframe),
+        "rolling_60d_diagnostics": common.rolling_60d_diagnostics(x, signal_name, timeframe),
         "test_trades_detail": test["trades_detail"],
         "research_limits": [
             "Historical candles use Binance public data mirror.",
@@ -140,7 +140,7 @@ def research_candidate(x, symbol, timeframe, candidate_name, signal_name):
             "Fees and slippage are included; 2x and 3x cost stress tests are reported.",
             "Stop/target replay uses timeframe OHLC and assumes stop first if both barriers are touched.",
             "News veto and live intrabar protection gates are not modeled.",
-            "Rolling 60-day windows are independent flat-start tests, not a compounded portfolio.",
+            "Rolling 60-day windows are retrospective overlapping flat-start diagnostics, not independent OOS validation or candidate-selection evidence.",
             "These candidates are research-only and are not enabled in the live worker.",
         ],
     }
@@ -167,7 +167,7 @@ def main():
                     "signals_30d": result["signal_frequency"]["last_30d"]["signals"],
                     "signals_90d": result["signal_frequency"]["last_90d"]["signals"],
                     "signals_180d": result["signal_frequency"]["last_180d"]["signals"],
-                    "positive_60d_windows": result["rolling_60d_oos"]["positive_windows"],
+                    "positive_60d_windows": result["rolling_60d_diagnostics"]["positive_windows"],
                 }, ensure_ascii=False))
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -224,8 +224,8 @@ def main():
                 "signals_180d": result["signal_frequency"]["last_180d"]["signals"],
                 "stress_2x_return_pct": result["cost_stress_test"]["2x"]["return_pct"],
                 "stress_3x_return_pct": result["cost_stress_test"]["3x"]["return_pct"],
-                "positive_60d_windows": result["rolling_60d_oos"]["positive_windows"],
-                "rolling_window_count": result["rolling_60d_oos"]["window_count"],
+                "positive_60d_windows": result["rolling_60d_diagnostics"]["positive_windows"],
+                "rolling_window_count": result["rolling_60d_diagnostics"]["window_count"],
             })
     print(f"CROSS_ASSET_CANDIDATE_RESEARCH_COMPLETE combinations={len(results)} json={json_path} csv={csv_path}")
 
