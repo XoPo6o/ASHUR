@@ -11,7 +11,7 @@ class StatisticalValidationReportTests(unittest.TestCase):
         rng = np.random.default_rng(77)
         dates = pd.date_range("2025-01-01", periods=periods, freq="D", tz="UTC")
         results = []
-        for index, strategy_id in enumerate(("S_A", "S_B", "S_C")):
+        for index, strategy_id in enumerate(("S_A", "S_B", "S_C", "S_D", "S_E", "S_F")):
             returns = rng.normal(0.0004 * (index + 1), 0.008, periods)
             equity = 6000 * np.cumprod(1 + returns)
             points = [
@@ -24,7 +24,7 @@ class StatisticalValidationReportTests(unittest.TestCase):
     def test_report_aligns_daily_curves_and_calculates_all_diagnostics(self):
         report = build_report(self.make_payload(), trials=54)
         self.assertEqual(report["daily_return_observations"], 119)
-        self.assertEqual(len(report["strategies"]), 3)
+        self.assertEqual(len(report["strategies"]), 6)
         self.assertEqual(report["dsr_trial_assumption"]["trials_used"], 54)
         self.assertGreaterEqual(report["cscv_pbo"]["pbo"], 0.0)
         self.assertLessEqual(report["cscv_pbo"]["pbo"], 1.0)
