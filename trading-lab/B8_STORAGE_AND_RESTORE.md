@@ -68,6 +68,18 @@ discovering historical corruption only after immutable results have already been
 Trade-journal validation is fail-closed: timestamps must be UTC and chronological, metrics
 must be finite, and zero-fee simulations remain valid. Regression tests cover these cases.
 
+Before replay, the orchestrator now audits all existing research stores. Market-capture audit
+checks SQLite integrity, pinned metadata, row hashes, OHLCV semantics, timeframe alignment,
+closed-candle status, and continuity. The prospective-shadow audit verifies SQLite integrity,
+store identity, each record hash, record schema, and row identity. The simulated-trade audit
+verifies SQLite integrity, store identity, each trade hash, schema, UTC chronology, and finite
+metrics. Any failure stops replay before new immutable records are appended.
+
+The read-only Paper observer rejects boolean/non-finite financial values and invalid trade
+counts in the live status payload. Its separate observer database audit verifies metadata,
+row hashes, and payload identities. Metadata identity rows are protected by immutable
+triggers in the capture, trade, and observer stores.
+
 These are hard release gates, not paperwork. Keep B8 in isolated research-only mode until
 an independent backup/restore path is available without violating the no-new-paid-services
 constraint.
