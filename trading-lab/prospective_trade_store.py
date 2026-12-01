@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
 from pathlib import Path
 import sqlite3
 
@@ -38,14 +39,39 @@ class ProspectiveTradeStore:
         missing=required-set(trade)
         if missing:
             raise ValueError(f"missing trade fields: {sorted(missing)}")
-        for key in ("entry_at","exit_at","entry_signal_at"):
-            value=datetime.fromisoformat(str(trade[key]).replace("Z","+00:00"))
-            if value.tzinfo is None or value.utcoffset()!=timezone.utc.utcoffset(value):
+        for key in ("candidate_id", "symbol", "timeframe", "reason"):
+            if not isinstance(trade[key], str) or not trade[key].strip():
+                raise ValueError(f"{key} must be a non-empty string")
+        timestamps = {}
+        for key in ("entry_at", "exit_at", "entry_signal_at"):
+            if not isinstance(trade[key], str):
+                raise ValueError(f"{key} must be an ISO-8601 string")
+            try:
+                value = datetime.fromisoformat(trade[key].replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError(f"{key} must be a valid ISO-8601 timestamp") from exc
+            if value.tzinfo is None or value.utcoffset() != timezone.utc.utcoffset(value):
                 raise ValueError(f"{key} must be timezone-aware UTC")
-        for key in ("entry_fill","exit_fill","qty","fees_usdt"):
-            value=float(trade[key])
-            if not __import__("math").isfinite(value) or value <= 0:
-                raise ValueError(f"{key} must be finite and positive")
+            timestamps[key] = value
+        if timestamps["exit_at"] < timestamps["entry_at"]:
+            raise ValueError("exit_at cannot precede entry_at")
+        if timestamps["entry_signal_at"] > timestamps["entry_at"]:
+            raise ValueError("entry_signal_at cannot follow entry_at")
+        for key in ("entry_fill", "exit_fill", "qty", "fees_usdt", "net_pnl_usdt"):
+            raw = trade[key]
+            if isinstance(raw, bool):
+                raise ValueError(f"{key} must be numeric, not boolean")
+            try:
+                value = float(raw)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"{key} must be numeric") from exc
+            if not math.isfinite(value):
+                raise ValueError(f"{key} must be finite")
+            if key == "fees_usdt":
+                if value < 0:
+                    raise ValueError("fees_usdt must be non-negative")
+            elif key != "net_pnl_usdt" and value <= 0:
+                raise ValueError(f"{key} must be positive")
         canonical=json.dumps(trade,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
         digest=hashlib.sha256(canonical.encode()).hexdigest()
         key = (trade["candidate_id"], trade["entry_at"], trade["exit_at"])
