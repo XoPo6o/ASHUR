@@ -197,7 +197,6 @@ class ProspectivePaperObserverTests(unittest.TestCase):
             store = PaperObserverStore(path)
             store.append(snapshots, trades)
             with sqlite3.connect(path) as db:
-                db.execute("DROP TRIGGER metadata_no_update")
                 db.execute("UPDATE metadata SET value='wrong' WHERE key='baseline_id'")
             self.assertFalse(store.audit()["valid"])
             self.assertFalse(store.audit()["metadata_valid"])
