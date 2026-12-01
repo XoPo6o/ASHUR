@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import sqlite3
 import tempfile
+import uuid
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -111,7 +112,7 @@ def create_backup(s3, *, bucket: str, databases: dict[str, str | Path],
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() != timezone.utc.utcoffset(now):
         raise ValueError("backup timestamp must be timezone-aware UTC")
-    backup_id = now.strftime("%Y%m%dT%H%M%SZ")
+    backup_id = now.strftime("%Y%m%dT%H%M%S%fZ") + "-" + uuid.uuid4().hex[:8]
     prefix = f"ashur-b8/{backup_id}"
     objects = []
     for name, source_path in sorted(databases.items()):
@@ -170,30 +171,56 @@ def restore_backup(s3, *, bucket: str, manifest_key: str,
         raise ValueError("unsupported backup manifest format")
     if manifest.get("registry_id") != REGISTRY_ID or manifest.get("baseline_id") != BASELINE_ID:
         raise ValueError("backup manifest identity mismatch")
+    backup_id = manifest.get("backup_id")
+    if not isinstance(backup_id, str) or not backup_id or "/" in backup_id or "\\\\" in backup_id:
+        raise ValueError("invalid backup ID")
+    expected_prefix = f"ashur-b8/{backup_id}/"
+    if manifest_key != expected_prefix + "manifest.json":
+        raise ValueError("manifest key does not match backup ID")
     items = manifest.get("objects")
-    if not isinstance(items, list) or not items:
-        raise ValueError("backup manifest contains no database objects")
-    target_dir = Path(destination)
-    target_dir.mkdir(parents=True, exist_ok=True)
-    restored = []
+    if not isinstance(items, list) or len(items) != len(DATABASE_NAMES):
+        raise ValueError("backup manifest must contain exactly four database objects")
+    names = [item.get("database") if isinstance(item, dict) else None for item in items]
+    if set(names) != DATABASE_NAMES or len(set(names)) != len(names):
+        raise ValueError("backup manifest database set is incomplete or duplicated")
+
+    # Validate and decrypt every object before creating or writing the destination.
+    verified = []
     for item in items:
-        name = item.get("database")
-        if name not in DATABASE_NAMES or Path(name).name != name:
-            raise ValueError("unsafe or unknown database name in manifest")
-        object_key = item["key"]
+        name = item["database"]
+        expected_key = f"{expected_prefix}{name}.sqlite3.aesgcm"
+        object_key = item.get("key")
+        if object_key != expected_key:
+            raise ValueError(f"unexpected object key for {name}")
+        expected_digest = item.get("sha256")
+        if not isinstance(expected_digest, str) or len(expected_digest) != 64 or any(
+            char not in "0123456789abcdef" for char in expected_digest
+        ):
+            raise ValueError(f"invalid SHA-256 metadata for {name}")
+        expected_size = item.get("size_bytes")
+        if not isinstance(expected_size, int) or expected_size < 0:
+            raise ValueError(f"invalid size metadata for {name}")
         response = s3.get_object(Bucket=bucket, Key=object_key)
         encrypted = response["Body"].read()
         plaintext = decrypt_backup(encrypted, encryption_key, object_key=object_key)
         digest = hashlib.sha256(plaintext).hexdigest()
-        if digest != item.get("sha256"):
-            raise ValueError(f"backup SHA-256 mismatch for {name}")
+        if digest != expected_digest or len(plaintext) != expected_size:
+            raise ValueError(f"backup integrity metadata mismatch for {name}")
         _validate_database_bytes(plaintext)
+        verified.append((name, plaintext, digest))
+
+    target_dir = Path(destination)
+    if target_dir.exists() and (not target_dir.is_dir() or any(target_dir.iterdir())):
+        raise ValueError("restore destination must be a new or empty directory")
+    target_dir.mkdir(parents=True, exist_ok=True)
+    restored = []
+    for name, plaintext, digest in verified:
         output = target_dir / f"{name}.sqlite3"
         temp = target_dir / f".{name}.sqlite3.restore"
         temp.write_bytes(plaintext)
         temp.replace(output)
         restored.append({"database": name, "path": str(output), "sha256": digest})
-    return {"backup_id": manifest["backup_id"], "restored": restored, "valid": True}
+    return {"backup_id": backup_id, "restored": restored, "valid": True}
 
 
 def main() -> None:
