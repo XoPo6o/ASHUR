@@ -159,7 +159,7 @@ def deflated_sharpe_ratio(
         "sharpe_sampling_std": sr_std,
         "dsr_z_score": z_score,
         "dsr_probability": probability,
-        "interpretation": "probability that true Sharpe exceeds zero after trial adjustment; not a strategy approval",
+        "interpretation": "model-based probability that observed Sharpe exceeds the selection-adjusted expected-maximum benchmark; not the probability that true Sharpe is positive and not a strategy approval",
     }
 
 
