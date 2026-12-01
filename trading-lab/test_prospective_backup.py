@@ -13,6 +13,7 @@ from unittest.mock import patch
 from prospective_backup import (
     DATABASE_NAMES, create_backup, decrypt_backup, encrypt_backup,
     restore_backup, snapshot_sqlite, manifest_authentication_key,
+    REGISTRY_ID, BASELINE_ID,
 )
 
 
@@ -25,6 +26,27 @@ class FakeS3:
 
     def get_object(self, *, Bucket, Key):
         return {"Body": io.BytesIO(self.objects[(Bucket, Key)])}
+
+
+def create_valid_store(path, name, sample_value=None):
+    metadata_table = "store_metadata" if name == "prospective-shadow" else "metadata"
+    tables = {
+        "market-capture": ("candles",),
+        "prospective-shadow": ("daily_records",),
+        "prospective-trades": ("trades",),
+        "paper-observer": ("account_snapshots", "paper_trades"),
+    }
+    values = {"registry_id": REGISTRY_ID, "baseline_id": BASELINE_ID}
+    if name == "prospective-shadow":
+        values.update({"schema_version": "1", "cohort": "research-only"})
+    with sqlite3.connect(path) as db:
+        db.execute(f"CREATE TABLE {metadata_table}(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
+        db.executemany(f"INSERT INTO {metadata_table} VALUES (?,?)", sorted(values.items()))
+        for table in tables[name]:
+            db.execute(f"CREATE TABLE {table}(placeholder TEXT)")
+        if sample_value is not None:
+            db.execute("CREATE TABLE sample(value TEXT)")
+            db.execute("INSERT INTO sample VALUES(?)", (sample_value,))
 
 
 class ProspectiveBackupTests(unittest.TestCase):
@@ -54,9 +76,7 @@ class ProspectiveBackupTests(unittest.TestCase):
             sources = {}
             for name in sorted(DATABASE_NAMES):
                 path = Path(temp) / f"{name}.sqlite3"
-                with sqlite3.connect(path) as db:
-                    db.execute("CREATE TABLE sample(value TEXT)")
-                    db.execute("INSERT INTO sample VALUES(?)", (name,))
+                create_valid_store(path, name, sample_value=name)
                 sources[name] = path
             s3 = FakeS3()
             backup = create_backup(
@@ -82,8 +102,7 @@ class ProspectiveBackupTests(unittest.TestCase):
             sources = {}
             for name in sorted(DATABASE_NAMES):
                 path = Path(temp) / f"{name}.sqlite3"
-                with sqlite3.connect(path):
-                    pass
+                create_valid_store(path, name)
                 sources[name] = path
             s3 = FakeS3()
             backup = create_backup(
@@ -108,8 +127,7 @@ class ProspectiveBackupTests(unittest.TestCase):
             sources = {}
             for name in sorted(DATABASE_NAMES):
                 path = Path(temp) / f"{name}.sqlite3"
-                with sqlite3.connect(path):
-                    pass
+                create_valid_store(path, name)
                 sources[name] = path
             s3 = FakeS3()
             backup = create_backup(
@@ -139,8 +157,7 @@ class ProspectiveBackupTests(unittest.TestCase):
             sources = {}
             for name in sorted(DATABASE_NAMES):
                 path = Path(temp) / f"{name}.sqlite3"
-                with sqlite3.connect(path):
-                    pass
+                create_valid_store(path, name)
                 sources[name] = path
             s3 = FakeS3()
             backup = create_backup(
@@ -166,8 +183,7 @@ class ProspectiveBackupTests(unittest.TestCase):
             sources = {}
             for name in sorted(DATABASE_NAMES):
                 path = Path(temp) / f"{name}.sqlite3"
-                with sqlite3.connect(path):
-                    pass
+                create_valid_store(path, name)
                 sources[name] = path
             s3 = FakeS3()
             backup = create_backup(
@@ -191,8 +207,7 @@ class ProspectiveBackupTests(unittest.TestCase):
             sources = {}
             for name in sorted(DATABASE_NAMES):
                 path = Path(temp) / f"{name}.sqlite3"
-                with sqlite3.connect(path):
-                    pass
+                create_valid_store(path, name)
                 sources[name] = path
             s3 = FakeS3()
             backup = create_backup(
@@ -215,8 +230,7 @@ class ProspectiveBackupTests(unittest.TestCase):
             sources = {}
             for name in sorted(DATABASE_NAMES):
                 path = Path(temp) / f"{name}.sqlite3"
-                with sqlite3.connect(path):
-                    pass
+                create_valid_store(path, name)
                 sources[name] = path
             s3 = FakeS3()
             backup = create_backup(
@@ -238,8 +252,7 @@ class ProspectiveBackupTests(unittest.TestCase):
             sources = {}
             for name in sorted(DATABASE_NAMES):
                 path = Path(temp) / f"{name}.sqlite3"
-                with sqlite3.connect(path):
-                    pass
+                create_valid_store(path, name)
                 sources[name] = path
             s3 = FakeS3()
             fixed = datetime(2026, 12, 1, tzinfo=timezone.utc)
