@@ -72,6 +72,31 @@ class ProspectiveBackupTests(unittest.TestCase):
                     value = db.execute("SELECT value FROM sample").fetchone()[0]
                 self.assertEqual(value, item["database"])
 
+    def test_manifest_tampering_is_detected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                with sqlite3.connect(path):
+                    pass
+                sources[name] = path
+            s3 = FakeS3()
+            backup = create_backup(
+                s3, bucket="ashur-private", databases=sources,
+                encryption_key=self.key,
+                now=datetime(2026, 12, 1, tzinfo=timezone.utc),
+            )
+            object_id = ("ashur-private", backup["manifest_key"])
+            import json
+            manifest = json.loads(s3.objects[object_id])
+            manifest["baseline_id"] = "tampered"
+            s3.objects[object_id] = json.dumps(manifest).encode()
+            with self.assertRaisesRegex(ValueError, "manifest authentication failed"):
+                restore_backup(
+                    s3, bucket="ashur-private", manifest_key=backup["manifest_key"],
+                    encryption_key=self.key, destination=Path(temp) / "restore",
+                )
+
     def test_backup_refuses_partial_database_set(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "one.sqlite3"
