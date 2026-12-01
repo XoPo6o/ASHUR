@@ -1,0 +1,33 @@
+name: ASHUR Bybit Spot L2 capture validation
+
+on:
+  pull_request:
+    branches: [ashur-live-shadow]
+    paths:
+      - "trading-lab/bybit_l2_capture.py"
+      - "trading-lab/test_bybit_l2_capture.py"
+      - ".github/workflows/bybit-l2-capture-tests.yml"
+  push:
+    branches: [profit-engineering/execution-model]
+    paths:
+      - "trading-lab/bybit_l2_capture.py"
+      - "trading-lab/test_bybit_l2_capture.py"
+      - ".github/workflows/bybit-l2-capture-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  l2-capture-parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile collector and execution model
+        run: python -m py_compile trading-lab/bybit_l2_capture.py trading-lab/execution_model.py
+      - name: Run offline parser tests (no network/API keys)
+        working-directory: trading-lab
+        run: python -m unittest -v test_bybit_l2_capture.py test_execution_model.py
