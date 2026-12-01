@@ -128,3 +128,10 @@ This is an isolated diagnostic tool. It is not imported by the worker and has no
 6. Enable enforcement only in a separate reviewed change after explicit approval; deploy only after CI and rollback plan pass.
 
 No live orders, leverage, or real capital are permitted in any phase of this work.
+
+
+### Entry-risk snapshot reconciliation — 2026-12-01
+
+The second-pass review found that a caller-supplied snapshot could claim a low portfolio `open_risk` while reporting a larger or malformed per-symbol risk map. Since entry checks use both aggregate and symbol-level caps, trusting these fields independently could understate exposure. `evaluate_entry_risk` now validates every symbol and amount and requires the sum of per-symbol risk to reconcile to the aggregate before evaluating an entry. The isolated test fixture was corrected to represent a reconciled portfolio, and new regression tests reject inconsistent totals and boolean risk values in any symbol.
+
+Latest workflow: [#46644334217](https://github.com/XoPo6o/ASHUR/actions/runs/46644334217) — Python 3.12 compile PASS, 47/47 tests PASS. This remains prototype code only; it is not wired into the Worker.
