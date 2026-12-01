@@ -182,7 +182,8 @@ class ProspectiveBackupTests(unittest.TestCase):
         self.assertEqual(len(derived), 32)
         self.assertNotEqual(derived, self.key)
         self.assertEqual(derived, manifest_authentication_key(self.key))
-\n    def test_backup_refuses_partial_database_set(self):
+
+    def test_backup_refuses_partial_database_set(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "one.sqlite3"
             with sqlite3.connect(path):
