@@ -28,6 +28,12 @@ def prepare_candidate_frame(ohlcv: pd.DataFrame, timeframe: str) -> pd.DataFrame
     x["timestamp"] = pd.to_datetime(x["timestamp"], utc=True, errors="raise")
     if x["timestamp"].duplicated().any() or not x["timestamp"].is_monotonic_increasing:
         raise ValueError("timestamps must be unique and increasing")
+    interval_ms = {"15m": 900_000, "1h": 3_600_000}.get(timeframe)
+    if interval_ms is None:
+        raise ValueError("unsupported candidate timeframe")
+    expected = pd.Timedelta(milliseconds=interval_ms)
+    if not x["timestamp"].diff().dropna().eq(expected).all():
+        raise ValueError("OHLCV candle gap or irregular interval")
     for col in ("open", "high", "low", "close", "volume"):
         x[col] = pd.to_numeric(x[col], errors="raise")
         if not x[col].map(math.isfinite).all():
