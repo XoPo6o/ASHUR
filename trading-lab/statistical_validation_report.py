@@ -16,10 +16,30 @@ from statistical_validation import (
 )
 
 
-def build_report(payload: dict, *, trials: int = 54) -> dict:
+def build_report(
+    payload: dict,
+    *,
+    trials: int = 54,
+    candidate_payload: dict | None = None,
+) -> dict:
     results = payload.get("results")
-    if not isinstance(results, list) or len(results) < 2:
-        raise ValueError("research input must contain at least two strategy results")
+    if not isinstance(results, list) or len(results) != 6:
+        raise ValueError("exact-live-six input must contain exactly six strategy results")
+    results = list(results)
+    full_universe = candidate_payload is not None
+    if full_universe:
+        candidates = candidate_payload.get("results")
+        if not isinstance(candidates, list) or len(candidates) != 48:
+            raise ValueError("cross-asset candidate input must contain exactly 48 results")
+        for candidate in candidates:
+            candidate = dict(candidate)
+            symbol = str(candidate.get("symbol", "")).replace("/", "")
+            candidate["strategy_id"] = (
+                f"{candidate.get('candidate', 'UNKNOWN')}_{symbol}_{candidate.get('timeframe', 'UNKNOWN')}"
+            )
+            results.append(candidate)
+    if len(results) != (54 if full_universe else 6):
+        raise ValueError("unexpected candidate universe size")
 
     daily_equities = {}
     source_ranges = {}
@@ -92,7 +112,10 @@ def build_report(payload: dict, *, trials: int = 54) -> dict:
 
     return {
         "schema_version": 1,
-        "analysis": "exact_live_six_held_out_test_daily_mark_to_market",
+        "analysis": (
+            "registered_54_candidate_held_out_test_daily_mark_to_market"
+            if full_universe else "exact_live_six_held_out_test_daily_mark_to_market"
+        ),
         "period_start_utc": dates[0].isoformat(),
         "period_end_utc": dates[-1].isoformat(),
         "daily_return_observations": int(len(daily_returns)),
@@ -101,8 +124,15 @@ def build_report(payload: dict, *, trials: int = 54) -> dict:
         "strategies": strategy_stats,
         "cscv_pbo": {
             **pbo,
-            "candidate_universe": "six exact-live strategies only",
-            "limitation": "Exploratory subset PBO; not the full 48+ candidate research universe. Do not use as final strategy approval.",
+            "candidate_universe": (
+                "48 cross-asset candidates plus six exact-live strategies (54 total)"
+                if full_universe else "six exact-live strategies only"
+            ),
+            "limitation": (
+                "Full registered 54-candidate universe, but earlier unregistered experiments may still be missing; not final approval."
+                if full_universe else
+                "Exploratory subset PBO; not the full 48+ candidate research universe. Do not use as final strategy approval."
+            ),
         },
         "dsr_trial_assumption": {
             "trials_used": trials,
@@ -123,12 +153,17 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", default="research-output/live_six_research.json")
     parser.add_argument("--output", default="research-output/b5_statistical_validation.json")
+    parser.add_argument("--candidate-input", default=None)
     parser.add_argument("--trials", type=int, default=54)
     args = parser.parse_args()
     if args.trials < 1:
         parser.error("--trials must be >=1")
     payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    report = build_report(payload, trials=args.trials)
+    candidate_payload = (
+        json.loads(Path(args.candidate_input).read_text(encoding="utf-8"))
+        if args.candidate_input else None
+    )
+    report = build_report(payload, trials=args.trials, candidate_payload=candidate_payload)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
@@ -138,6 +173,7 @@ def main() -> None:
         "period_end_utc": report["period_end_utc"],
         "daily_observations": report["daily_return_observations"],
         "strategies": len(report["strategies"]),
+        "candidate_universe": report["cscv_pbo"]["candidate_universe"],
         "cscv_pbo": report["cscv_pbo"]["pbo"],
         "output": str(output),
     }, ensure_ascii=False))
