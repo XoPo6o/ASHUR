@@ -53,33 +53,99 @@ class StatisticalValidationReportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_report(payload)
 
-    def test_full_54_candidate_universe_runs_cscv(self):
+    def make_registry_inputs(self):
         live = self.make_payload()
+        live_ids = [item["strategy_id"] for item in live["results"]]
+        symbols = ["BTC/USDT", "ETH/USDT", "BNB/USDT", "SOL/USDT"]
+        timeframes = ["15m", "1h"]
+        hypotheses = [
+            "EMA20_RECLAIM_TREND", "EMA_PULLBACK_RSI40", "TRIPLE_HORIZON_MOMENTUM",
+            "DONCHIAN20_ADX_VOLUME", "KELTNER_BREAKOUT_ADX", "SUPERTREND_10_3",
+        ]
+        protocol = {
+            "symbols_cross_asset": symbols,
+            "timeframes_cross_asset": timeframes,
+            "chronological_splits": {"train": 0.6, "validation": 0.2, "held_out_test": 0.2},
+            "initial_equity_usdt": 10000.0,
+            "risk_per_trade_fraction": 0.005,
+            "max_notional_fraction": 0.95,
+            "atr_stop_multiple": 3.0,
+            "reward_risk_multiple": 4.0,
+            "fee_rate_each_side": 0.001,
+            "slippage_rate_each_side": 0.0005,
+        }
+        registry = {
+            "status": "FROZEN_RESEARCH_REGISTRY",
+            "known_trial_count": 54,
+            "cross_asset_trial_count": 48,
+            "common_protocol": protocol,
+            "cross_asset_hypotheses": [{"name": name} for name in hypotheses],
+            "live_paper_strategies": [{"strategy_id": sid} for sid in live_ids],
+        }
+        shared_config = {
+            "train_validation_test": [0.6, 0.2, 0.2],
+            "risk_per_trade": 0.005,
+            "max_notional_fraction": 0.95,
+            "stop_atr_multiple": 3.0,
+            "target_r_multiple": 4.0,
+            "fee_each_side": 0.001,
+            "slippage_each_side": 0.0005,
+        }
+        live["config"] = {
+            **shared_config,
+            "starting_equity_per_strategy_usdt": 10000.0,
+            "strategies": live_ids,
+        }
         rng = np.random.default_rng(91)
         dates = pd.date_range("2025-01-01", periods=120, freq="D", tz="UTC")
         candidates = []
-        for i in range(48):
-            returns = rng.normal(0.0001, 0.009, 120)
-            equity = 6000 * np.cumprod(1 + returns)
-            candidates.append({
-                "candidate": f"HYP_{i}",
-                "symbol": ("BTC/USDT", "ETH/USDT", "BNB/USDT", "SOL/USDT")[i % 4],
-                "timeframe": ("15m", "1h")[i % 2],
-                "test_equity_curve": [
-                    {"timestamp": date.isoformat(), "equity_usdt": float(value)}
-                    for date, value in zip(dates, equity)
-                ],
-            })
-        report = build_report(live, candidate_payload={"results": candidates}, trials=54)
+        for hypothesis in hypotheses:
+            for symbol in symbols:
+                for timeframe in timeframes:
+                    returns = rng.normal(0.0001, 0.009, 120)
+                    equity = 10000 * np.cumprod(1 + returns)
+                    candidates.append({
+                        "candidate": hypothesis,
+                        "symbol": symbol,
+                        "timeframe": timeframe,
+                        "test_equity_curve": [
+                            {"timestamp": date.isoformat(), "equity_usdt": float(value)}
+                            for date, value in zip(dates, equity)
+                        ],
+                    })
+        candidate_payload = {
+            "config": {
+                **shared_config,
+                "starting_equity_per_candidate_usdt": 10000.0,
+                "symbols": symbols,
+                "timeframes": timeframes,
+                "candidates": hypotheses,
+            },
+            "results": candidates,
+        }
+        return live, candidate_payload, registry
+
+    def test_full_54_candidate_universe_runs_cscv(self):
+        live, candidates, registry = self.make_registry_inputs()
+        report = build_report(
+            live, candidate_payload=candidates, registry_payload=registry, trials=54
+        )
         self.assertEqual(len(report["strategies"]), 54)
         self.assertEqual(report["cscv_pbo"]["strategies"], 54)
         self.assertEqual(report["cscv_pbo"]["candidate_universe"],
                          "48 cross-asset candidates plus six exact-live strategies (54 total)")
 
     def test_full_universe_rejects_incomplete_candidate_registry(self):
-        live = self.make_payload()
+        live, candidates, registry = self.make_registry_inputs()
+        candidates["results"].pop()
         with self.assertRaises(ValueError):
-            build_report(live, candidate_payload={"results": []})
+            build_report(live, candidate_payload=candidates, registry_payload=registry)
+
+    def test_full_universe_rejects_protocol_mismatch(self):
+        live, candidates, registry = self.make_registry_inputs()
+        candidates["config"]["fee_each_side"] = 0.002
+        with self.assertRaises(ValueError):
+            build_report(live, candidate_payload=candidates, registry_payload=registry)
 
 
 if __name__ == "__main__":
