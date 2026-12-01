@@ -305,5 +305,24 @@ class ProspectiveBackupTests(unittest.TestCase):
             self.assertFalse(any(key.endswith("/manifest.json") for _, key in s3.objects))
 
 
+    def test_backup_rejects_wrong_shadow_cohort(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                create_valid_store(path, name)
+                sources[name] = path
+            with sqlite3.connect(sources["prospective-shadow"]) as db:
+                db.execute("UPDATE store_metadata SET value='OTHER-COHORT' WHERE key='cohort'")
+            s3 = FakeS3()
+            with self.assertRaisesRegex(ValueError, "identity mismatch"):
+                create_backup(
+                    s3, bucket="ashur-private", databases=sources,
+                    encryption_key=self.key,
+                    now=datetime(2026, 12, 1, tzinfo=timezone.utc),
+                )
+            self.assertFalse(any(key.endswith("/manifest.json") for _, key in s3.objects))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
