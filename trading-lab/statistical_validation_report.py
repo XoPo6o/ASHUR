@@ -1,4 +1,4 @@
-"""Build B5 diagnostics from exact-live-six held-out test equity curves."""
+"""Build B5 diagnostics from aligned held-out equity curves for six or 54 candidates."""
 from __future__ import annotations
 
 import argparse
