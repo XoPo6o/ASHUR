@@ -1,0 +1,97 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from prospective_paper_observer import (
+    PaperObserverStore, normalize_status,
+    BASELINE_ID, REGISTRY_ID,
+)
+
+
+def status_payload():
+    accounts = []
+    for index in range(6):
+        accounts.append({
+            "strategy_id": f"paper-strategy-{index}",
+            "equity": 10000.0 + index,
+            "net_pnl": float(index),
+            "realized_pnl": float(index),
+            "unrealized_pnl": 0.0,
+            "trades": index,
+            "fees": 0.1 * index,
+            "last_price": 100.0,
+            "position": None,
+            "protection_status": "OK",
+            "recent_trades_30d": [{
+                "id": f"trade-{index}",
+                "entry": 100.0,
+                "exit": 101.0,
+                "net_pnl": 1.0,
+                "fees": 0.2,
+                "reason": "SIGNAL",
+                "opened_at": "2026-11-30T01:00:00Z",
+                "closed_at": "2026-11-30T02:00:00Z",
+            }],
+        })
+    return {
+        "mode": "PAPER_ONLY",
+        "updated_at": "2026-12-01T09:00:00Z",
+        "experiment": {"baseline_id": BASELINE_ID},
+        "worker_health": {"all_strategies_ok": True, "error_count": 0},
+        "accounts": accounts,
+    }
+
+
+class ProspectivePaperObserverTests(unittest.TestCase):
+    def test_normalizes_exactly_six_paper_accounts(self):
+        snapshots, trades, health = normalize_status(
+            status_payload(), captured_at_utc="2026-12-01T09:05:00Z"
+        )
+        self.assertEqual(len(snapshots), 6)
+        self.assertEqual(len(trades), 6)
+        self.assertEqual(health["account_count"], 6)
+        self.assertEqual(snapshots[0]["registry_id"], REGISTRY_ID)
+
+    def test_rejects_wrong_mode_baseline_or_account_count(self):
+        payload = status_payload()
+        payload["mode"] = "LIVE"
+        with self.assertRaisesRegex(ValueError, "non-PAPER_ONLY"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+        payload = status_payload()
+        payload["experiment"]["baseline_id"] = "wrong"
+        with self.assertRaisesRegex(ValueError, "baseline ID"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+        payload = status_payload()
+        payload["accounts"].pop()
+        with self.assertRaisesRegex(ValueError, "exactly six"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+
+    def test_observer_store_is_retry_safe_and_append_only(self):
+        snapshots, trades, _ = normalize_status(
+            status_payload(), captured_at_utc="2026-12-01T09:05:00Z"
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            store = PaperObserverStore(Path(temp) / "paper-observer.sqlite3")
+            first = store.append(snapshots, trades)
+            second = store.append(snapshots, trades)
+            self.assertEqual(first["snapshots_inserted"], 6)
+            self.assertEqual(first["trades_inserted"], 6)
+            self.assertEqual(second["snapshots_unchanged_retries"], 6)
+            self.assertEqual(second["trades_unchanged_retries"], 6)
+            self.assertTrue(store.audit()["valid"])
+
+    def test_conflicting_trade_retry_fails_closed(self):
+        snapshots, trades, _ = normalize_status(
+            status_payload(), captured_at_utc="2026-12-01T09:05:00Z"
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            store = PaperObserverStore(Path(temp) / "paper-observer.sqlite3")
+            store.append(snapshots, trades)
+            changed = dict(trades[0])
+            changed["net_pnl"] = 99.0
+            with self.assertRaisesRegex(ValueError, "conflicting Paper trade"):
+                store.append([], [changed])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
