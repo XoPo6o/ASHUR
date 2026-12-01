@@ -98,6 +98,42 @@ def _validate_database_bytes(payload: bytes) -> None:
         raise RuntimeError(f"restored SQLite integrity check failed: {result}")
 
 
+def _validate_database_identity(name: str, payload: bytes) -> None:
+    """Reject a valid SQLite file that is not the expected B8 store."""
+    expected_tables = {
+        "market-capture": {"metadata", "candles"},
+        "prospective-shadow": {"store_metadata", "daily_records"},
+        "prospective-trades": {"metadata", "trades"},
+        "paper-observer": {"metadata", "account_snapshots", "paper_trades"},
+    }
+    metadata_table = "store_metadata" if name == "prospective-shadow" else "metadata"
+    expected_metadata = {
+        "registry_id": REGISTRY_ID,
+        "baseline_id": BASELINE_ID,
+    }
+    if name == "prospective-shadow":
+        expected_metadata.update({"schema_version": "1", "cohort": "research-only"})
+    if name not in expected_tables:
+        raise ValueError(f"unknown B8 database name: {name}")
+    with tempfile.NamedTemporaryFile(prefix="ashur-identity-check-", suffix=".sqlite3") as handle:
+        handle.write(payload)
+        handle.flush()
+        with sqlite3.connect(f"file:{handle.name}?mode=ro", uri=True) as db:
+            tables = {
+                row[0] for row in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                )
+            }
+            if not expected_tables[name].issubset(tables):
+                raise ValueError(f"{name} database is missing required B8 tables")
+            try:
+                metadata = dict(db.execute(f"SELECT key,value FROM {metadata_table}"))
+            except sqlite3.Error as exc:
+                raise ValueError(f"{name} database metadata is unreadable") from exc
+    if metadata != expected_metadata:
+        raise ValueError(f"{name} database identity mismatch")
+
+
 def create_s3_client():
     import boto3
     required = ("ASHUR_BACKUP_ENDPOINT_URL", "ASHUR_BACKUP_ACCESS_KEY_ID", "ASHUR_BACKUP_SECRET_ACCESS_KEY")
@@ -127,6 +163,7 @@ def create_backup(s3, *, bucket: str, databases: dict[str, str | Path],
     objects = []
     for name, source_path in sorted(databases.items()):
         plaintext = snapshot_sqlite(source_path)
+        _validate_database_identity(name, plaintext)
         digest = hashlib.sha256(plaintext).hexdigest()
         object_key = f"{prefix}/{name}.sqlite3.aesgcm"
         encrypted = encrypt_backup(plaintext, encryption_key, object_key=object_key)
