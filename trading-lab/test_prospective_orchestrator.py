@@ -2,12 +2,20 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from prospective_orchestrator import parse_utc_midnight, persist_record
+from prospective_orchestrator import (\n    EXPECTED_CANDIDATE_COUNT, TIMEFRAMES, parse_utc_midnight, persist_record,\n)\nfrom prospective_candidate_engine import CANDIDATES\nfrom prospective_market_capture import SYMBOLS
 from prospective_shadow_store import ProspectiveShadowStore
 from test_prospective_record_validator import sample
 
 
 class ProspectiveOrchestratorTests(unittest.TestCase):
+    def test_frozen_research_cohort_contains_exactly_48_candidates(self):
+        self.assertEqual(len(CANDIDATES), 6)
+        self.assertEqual(len(SYMBOLS), 4)
+        self.assertEqual(len(TIMEFRAMES), 2)
+        self.assertEqual(len(CANDIDATES) * len(SYMBOLS) * len(TIMEFRAMES),
+                         EXPECTED_CANDIDATE_COUNT)
+        self.assertEqual(EXPECTED_CANDIDATE_COUNT, 48)
+
     def test_observation_start_must_be_utc_midnight(self):
         self.assertEqual(
             parse_utc_midnight("2026-12-02T00:00:00Z").isoformat(),
