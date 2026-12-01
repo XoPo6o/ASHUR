@@ -95,4 +95,6 @@ constraint.
 - A detailed review found and corrected a cohort-label mismatch that would have rejected the real orchestrator shadow database at backup time. Regression coverage now verifies both a valid frozen cohort and rejection of a substituted cohort.
 - The trade journal now follows the same completed-UTC-day boundary as daily records. Trades whose exit timestamp falls on the current incomplete UTC day are not persisted yet; they are replayed and journaled after that day closes. Naive or non-UTC exit timestamps fail closed.
 - Candidate replay uses explicit pandas timedelta units to avoid a NumPy deprecation warning.
-- Latest verified B8 run before the final two small follow-up commits: Actions run #46643651346, Python 3.12 compile PASS and 72/72 tests PASS. The newer commits require their own final CI result before this stage can be considered fully code-verified.
+- Restore now repeats the exact database-identity check after decrypting each object, before any restore destination is created. This rejects a valid but mislabelled SQLite file even if its encrypted object and authenticated manifest are internally consistent. A regression test re-signs a deliberately substituted object and verifies restore fails before publishing anything.
+
+- Latest B8 Actions run #46644032584: Python 3.12 compile PASS, 73/73 tests PASS; no candidate-engine timedelta deprecation warnings.
