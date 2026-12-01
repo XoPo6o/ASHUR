@@ -5,6 +5,8 @@ on:
     branches:
       - profit-engineering/statistical-validation
     paths:
+      - "trading-lab/research_registry.json"
+      - "trading-lab/test_research_registry.py"
       - "trading-lab/statistical_validation.py"
       - "trading-lab/statistical_validation_report.py"
       - "trading-lab/test_statistical_validation.py"
@@ -42,7 +44,7 @@ jobs:
         run: python -m pip install "numpy<3" "pandas<3"
       - name: Compile B5 module and tests
         working-directory: trading-lab
-        run: python -m py_compile statistical_validation.py statistical_validation_report.py test_statistical_validation.py test_statistical_validation_report.py
+        run: python -m py_compile statistical_validation.py statistical_validation_report.py test_statistical_validation.py test_statistical_validation_report.py test_research_registry.py
       - name: Run deterministic B5 tests
         working-directory: trading-lab
-        run: python -m unittest -v test_statistical_validation.py test_statistical_validation_report.py
+        run: python -m unittest -v test_statistical_validation.py test_statistical_validation_report.py test_research_registry.py
