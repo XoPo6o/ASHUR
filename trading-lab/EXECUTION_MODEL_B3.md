@@ -33,6 +33,18 @@ The fixed fee assumption matches Bybit's published VIP 0 crypto-spot base rate o
 
 No automatic retry, order submission, leverage, or live exchange connection exists.
 
+## Public L2 capture utility
+
+`bybit_l2_capture.py` fetches public Bybit V5 Spot order-book snapshots for BTCUSDT and ETHUSDT without credentials. It validates response code, symbol, timestamp freshness, level ordering and crossed books, then appends one JSON object per snapshot to an NDJSON file. It stores raw visible bid/ask levels, update/sequence IDs, capture time, book time, best prices, mid and quoted spread.
+
+Example local PAPER research command:
+
+```bash
+python trading-lab/bybit_l2_capture.py --symbols BTCUSDT ETHUSDT --limit 50 --output trading-lab/research-output/bybit_spot_l2.ndjson
+```
+
+The collector does not send orders. Its parser has offline fixture tests; CI does not call Bybit or require API credentials. The next operational step is to run the collector on an approved schedule and retain the snapshots independently of Git commits.
+
 ## Limitations still open
 
 1. A single REST snapshot is not a queue-position or latency model. It cannot establish what would have filled after network delay.
