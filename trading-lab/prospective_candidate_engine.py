@@ -134,6 +134,7 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
 
     for i in range(warmup, len(x)):
         bar, prev = x.iloc[i], x.iloc[i-1]
+        was_flat_at_open = position is None
         bar_close = bar["timestamp"] + pd.Timedelta(milliseconds=interval_ms)
         bar_day = (bar_close - pd.Timedelta(nanoseconds=1)).date().isoformat()
         if current_day is None:
@@ -204,7 +205,9 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
                 reason, exit_price = "SIGNAL", float(bar.open)
             if reason:
                 close_position(i, exit_price, reason)
-        if position is None and bool(prev[entry_col]):
+        # Entries are decided at this bar's open. If an existing position is
+        # stopped/targeted intrabar, do not retroactively re-enter at that same open.
+        if was_flat_at_open and position is None and bool(prev[entry_col]):
             atr = float(prev.atr) if pd.notna(prev.atr) else float("nan")
             raw_entry = float(bar.open)
             entry_fill = raw_entry * (1 + slippage_rate)
