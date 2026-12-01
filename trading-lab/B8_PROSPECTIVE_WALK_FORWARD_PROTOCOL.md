@@ -87,6 +87,24 @@ Each candidate/day record must contain:
 
 Retain raw trade rows and daily marks. Summary-only artifacts are insufficient for forensic reconciliation.
 
+## 7.1. Automated daily-record validation
+
+The isolated branch includes `prospective_record_validator.py` and deterministic tests. The validator checks:
+- immutable registry/candidate/source identifiers and UTC timestamps;
+- finite, non-negative financial and count fields;
+- daily P&L reconciliation against ending minus starting equity;
+- fresh marks, zero candle gaps, and reconciled records before a day can be labeled VALID;
+- exactly one record for every expected candidate/UTC-day pair, with no missing days or duplicates.
+
+Run the checks with:
+
+```bash
+cd trading-lab
+python -m unittest -v test_prospective_record_validator.py
+```
+
+The validator does not collect market data, execute simulated trades, or persist records. It is a quality gate for a future capture runner, not a substitute for one.
+
 ## 8. Promotion decision
 
 At the end of the first 30 days, classify each candidate:
