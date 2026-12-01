@@ -1,4 +1,5 @@
 import tempfile
+from datetime import date
 import unittest
 from pathlib import Path
 from unittest.mock import Mock
@@ -64,7 +65,7 @@ class ProspectiveOrchestratorTests(unittest.TestCase):
             {"exit_at": "2026-12-02T00:00:00+00:00", "candidate_id": "today"},
             {"exit_at": "2026-12-02T11:30:00Z", "candidate_id": "today-later"},
         ]
-        completed = completed_trades_before_utc_day(trades, __import__("datetime").date(2026, 12, 2))
+        completed = completed_trades_before_utc_day(trades, date(2026, 12, 2))
         self.assertEqual([trade["candidate_id"] for trade in completed], ["old"])
 
     def test_trade_journal_rejects_naive_or_non_utc_exit_timestamp(self):
