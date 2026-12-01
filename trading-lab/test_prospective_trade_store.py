@@ -41,6 +41,42 @@ class ProspectiveTradeStoreTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "conflicting trade"):
                 store.append(conflicting)
 
+
+    def test_zero_fee_model_is_valid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=ProspectiveTradeStore(Path(tmp)/"trades.sqlite",registry_id="R",baseline_id="B")
+            trade = sample()
+            trade["fees_usdt"] = 0.0
+            self.assertEqual(len(store.append(trade)), 64)
+
+    def test_rejects_trade_with_exit_before_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=ProspectiveTradeStore(Path(tmp)/"trades.sqlite",registry_id="R",baseline_id="B")
+            trade = sample()
+            trade["exit_at"] = "2026-12-01T01:00:00+00:00"
+            with self.assertRaisesRegex(ValueError, "exit_at cannot precede entry_at"):
+                store.append(trade)
+
+    def test_rejects_signal_timestamp_after_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=ProspectiveTradeStore(Path(tmp)/"trades.sqlite",registry_id="R",baseline_id="B")
+            trade = sample()
+            trade["entry_signal_at"] = "2026-12-01T01:30:00+00:00"
+            with self.assertRaisesRegex(ValueError, "cannot follow entry_at"):
+                store.append(trade)
+
+    def test_rejects_boolean_and_nonfinite_trade_metrics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=ProspectiveTradeStore(Path(tmp)/"trades.sqlite",registry_id="R",baseline_id="B")
+            trade = sample()
+            trade["net_pnl_usdt"] = float("inf")
+            with self.assertRaisesRegex(ValueError, "net_pnl_usdt must be finite"):
+                store.append(trade)
+            trade = sample()
+            trade["qty"] = True
+            with self.assertRaisesRegex(ValueError, "qty must be numeric, not boolean"):
+                store.append(trade)
+
     def test_append_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/"trades.sqlite"
