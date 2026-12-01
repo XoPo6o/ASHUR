@@ -16,7 +16,7 @@ class ProspectiveRecordAdapterTests(unittest.TestCase):
             "close":close,"volume":1000+np.arange(n)%37,
         })
         x=prepare_candidate_frame(frame)
-        daily,trades=replay_daily(x,"EMA20_RECLAIM_TREND","BTC/USDT","15m")
+        daily,trades=replay_daily(x,"EMA20_RECLAIM_TREND","BTC/USDT","15m",observation_start_utc="2024-01-03T04:00:00Z")
         records=adapt_daily_records(
             daily,trades,candidate_id="EMA20_RECLAIM_TREND_BTCUSDT_15m",
             symbol="BTC/USDT",timeframe="15m",candidate_version="v1",
