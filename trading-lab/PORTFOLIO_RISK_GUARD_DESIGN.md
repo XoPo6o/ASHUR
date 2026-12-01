@@ -107,6 +107,8 @@ The adapter deliberately does not initialize or update `portfolio_risk_state`, d
 - Persistent latch state is validated on every update: canonical UTC date, finite positive equity fields, 0/1 latch flags, consistent hard-latch timestamp, monotonic update time, and unchanged persisted risk configuration. Corrupt or silently changed state fails closed.
 - Reconstructed UTC day-start equity is included in the high-watermark. This prevents missed midnight snapshots from understating drawdown when the day starts above the previously observed peak.
 - Conservative overlapping descriptive risk buckets report broad crypto-market, major-crypto, and alt-L1 concentration. They do not net exposures or authorize entries; bucket limits remain unapproved and unenforced.
+- Correlation diagnostics reject boolean/non-numeric returns and thresholds, non-string strategy IDs, malformed risk inputs, and invalid bucket definitions. The B7 workflow now runs correlation tests on push as well as pull requests.
+- Additional fail-closed checks: malformed mark rows are treated as missing/stale; future-dated persisted risk-state dates are rejected; entry-risk symbol must be a non-empty string.
 
 Example against a copied database only:
 
