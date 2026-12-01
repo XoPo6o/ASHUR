@@ -1,0 +1,31 @@
+name: ASHUR SillyDev watchdog state tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/ashur-sillydev-watchdog.yml"
+      - ".github/workflows/sillydev-watchdog-tests.yml"
+      - "scripts/sillydev_watchdog_state.sh"
+      - "scripts/test_sillydev_watchdog_state.sh"
+  push:
+    branches: [profit-engineering/startup-watchdog]
+    paths:
+      - ".github/workflows/ashur-sillydev-watchdog.yml"
+      - ".github/workflows/sillydev-watchdog-tests.yml"
+      - "scripts/sillydev_watchdog_state.sh"
+      - "scripts/test_sillydev_watchdog_state.sh"
+
+permissions:
+  contents: read
+
+jobs:
+  watchdog-state-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate shell syntax
+        run: bash -n scripts/sillydev_watchdog_state.sh scripts/test_sillydev_watchdog_state.sh
+      - name: Run watchdog state truth table
+        run: bash scripts/test_sillydev_watchdog_state.sh
