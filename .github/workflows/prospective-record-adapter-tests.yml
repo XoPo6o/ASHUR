@@ -1,0 +1,35 @@
+name: ASHUR prospective record adapter tests
+
+on:
+  pull_request:
+    branches: [profit-engineering/statistical-validation]
+    paths:
+      - "trading-lab/prospective_record_adapter.py"
+      - "trading-lab/test_prospective_record_adapter.py"
+      - ".github/workflows/prospective-record-adapter-tests.yml"
+  push:
+    branches: [profit-engineering/prospective-walk-forward]
+    paths:
+      - "trading-lab/prospective_record_adapter.py"
+      - "trading-lab/test_prospective_record_adapter.py"
+      - ".github/workflows/prospective-record-adapter-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  record-adapter-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "numpy<3" "pandas<3"
+      - name: Compile
+        working-directory: trading-lab
+        run: python -m py_compile prospective_record_adapter.py test_prospective_record_adapter.py
+      - name: Test strict record compatibility
+        working-directory: trading-lab
+        run: python -m unittest -v test_prospective_record_adapter.py
