@@ -9,6 +9,7 @@ import argparse
 import base64
 from datetime import datetime, timezone
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -143,6 +144,10 @@ def create_backup(s3, *, bucket: str, databases: dict[str, str | Path],
         "objects": objects,
     }
     manifest_key = f"{prefix}/manifest.json"
+    manifest_canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+    manifest["hmac_sha256"] = hmac.new(
+        encryption_key, manifest_canonical, hashlib.sha256
+    ).hexdigest()
     s3.put_object(
         Bucket=bucket, Key=manifest_key,
         Body=json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode(),
@@ -156,6 +161,11 @@ def restore_backup(s3, *, bucket: str, manifest_key: str,
                    encryption_key: bytes, destination: str | Path) -> dict:
     manifest_response = s3.get_object(Bucket=bucket, Key=manifest_key)
     manifest = json.loads(manifest_response["Body"].read().decode("utf-8"))
+    supplied_hmac = manifest.pop("hmac_sha256", None)
+    canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+    expected_hmac = hmac.new(encryption_key, canonical, hashlib.sha256).hexdigest()
+    if not isinstance(supplied_hmac, str) or not hmac.compare_digest(supplied_hmac, expected_hmac):
+        raise ValueError("backup manifest authentication failed")
     if manifest.get("format") != "ASHUR-B8-R2-MANIFEST-V1":
         raise ValueError("unsupported backup manifest format")
     if manifest.get("registry_id") != REGISTRY_ID or manifest.get("baseline_id") != BASELINE_ID:
