@@ -112,7 +112,7 @@ def _validate_database_identity(name: str, payload: bytes) -> None:
         "baseline_id": BASELINE_ID,
     }
     if name == "prospective-shadow":
-        expected_metadata.update({"schema_version": "1", "cohort": "research-only"})
+        expected_metadata.update({"schema_version": "1", "cohort": "B8-PROSPECTIVE-48-RESEARCH-ONLY"})
     if name not in expected_tables:
         raise ValueError(f"unknown B8 database name: {name}")
     with tempfile.NamedTemporaryFile(prefix="ashur-identity-check-", suffix=".sqlite3") as handle:
