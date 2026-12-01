@@ -187,6 +187,42 @@ class ProspectivePaperObserverTests(unittest.TestCase):
             self.assertFalse(result["valid"])
             self.assertEqual(len(result["trade_count_mismatches"]), 5)
 
+    def test_observer_audit_rejects_metadata_tampering(self):
+        snapshots, trades, _ = normalize_status(
+            status_payload(), captured_at_utc="2026-12-01T09:05:00Z"
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "observer.sqlite3"
+            store = PaperObserverStore(path)
+            store.append(snapshots, trades)
+            with sqlite3.connect(path) as db:
+                db.execute("DROP TRIGGER metadata_no_update")
+                db.execute("UPDATE metadata SET value='wrong' WHERE key='baseline_id'")
+            self.assertFalse(store.audit()["valid"])
+            self.assertFalse(store.audit()["metadata_valid"])
+
+    def test_observer_audit_rejects_rehashed_wrong_identity(self):
+        snapshots, trades, _ = normalize_status(
+            status_payload(), captured_at_utc="2026-12-01T09:05:00Z"
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "observer.sqlite3"
+            store = PaperObserverStore(path)
+            store.append(snapshots, trades)
+            changed = dict(snapshots[0])
+            changed["baseline_id"] = "wrong-baseline"
+            raw = canonical_json(changed)
+            digest = hashlib.sha256(raw.encode()).hexdigest()
+            with sqlite3.connect(path) as db:
+                db.execute("DROP TRIGGER account_snapshots_no_update")
+                db.execute(
+                    "UPDATE account_snapshots SET snapshot_json=?,snapshot_sha256=? WHERE strategy_id=?",
+                    (raw, digest, snapshots[0]["strategy_id"]),
+                )
+            result = store.audit()
+            self.assertFalse(result["valid"])
+            self.assertTrue(result["snapshot_errors"])
+
     def test_conflicting_trade_retry_fails_closed(self):
         snapshots, trades, _ = normalize_status(
             status_payload(), captured_at_utc="2026-12-01T09:05:00Z"
