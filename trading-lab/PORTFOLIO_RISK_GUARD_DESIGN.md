@@ -38,7 +38,7 @@ Use a dedicated SQLite table, for example `portfolio_risk_state`, with:
 - max-drawdown latch, trigger timestamp and reason;
 - manual re-arm audit metadata.
 
-State must survive process and host restarts. First initialization must receive two independently reconstructed values from the preserved PAPER history: (1) the experiment high-watermark from its baseline/history, and (2) the current UTC day's opening equity. The implementation must refuse first initialization if either value is absent; it must never silently substitute the current equity, because doing so could erase pre-existing drawdown. Never reset, rebase, or overwrite the 30-day experiment baseline as a side effect of risk-guard initialization.
+State must survive process and host restarts. First initialization must receive two independently reconstructed values from the preserved PAPER history: (1) the experiment high-watermark from its baseline/history, and (2) the current UTC day's opening equity. On every later UTC date rollover, the caller must also provide that new day's opening equity reconstructed from persisted history; the guard must refuse the rollover update if it is absent. It must never silently substitute the current snapshot equity for a day-start value, because a delayed worker heartbeat could otherwise erase a loss accumulated since midnight. Never reset, rebase, or overwrite the 30-day experiment baseline as a side effect of risk-guard initialization.
 
 Use a transaction around state updates and entry authorization. Unknown/corrupt state must fail closed for new entries.
 
