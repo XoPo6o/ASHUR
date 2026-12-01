@@ -43,6 +43,12 @@ class ProspectiveRecordValidatorTests(unittest.TestCase):
     def test_valid_record_passes(self):
         self.assertEqual(validate_daily_record(sample())["status"], "VALID")
 
+    def test_baseline_identity_is_required(self):
+        record = sample()
+        del record["baseline_id"]
+        with self.assertRaisesRegex(ValueError, "baseline_id"):
+            validate_daily_record(record)
+
     def test_pnl_must_reconcile(self):
         with self.assertRaisesRegex(ValueError, "does not reconcile"):
             validate_daily_record(sample(net_pnl_usdt=13.0))
