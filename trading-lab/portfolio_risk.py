@@ -345,6 +345,8 @@ def update_persistent_latches(
     else:
         try:
             stored_date = datetime.fromisoformat(row["utc_date"]).date().isoformat()
+            if row["utc_date"] != stored_date:
+                raise ValueError("stored UTC date is not canonical YYYY-MM-DD")
             stored_daily_start = _finite_positive(row["daily_start_equity"], "stored daily_start_equity")
             stored_peak = _finite_positive(row["peak_equity"], "stored peak_equity")
             stored_last_equity = _finite_positive(row["last_equity"], "stored last_equity")
@@ -362,6 +364,8 @@ def update_persistent_latches(
                 raise ValueError("risk-state update timestamp is ahead of the requested evaluation")
             if row["hard_latch_at"] is not None:
                 _utc_datetime(row["hard_latch_at"])
+            if bool(stored_hard_latched) != (row["hard_latch_at"] is not None):
+                raise ValueError("hard-latch flag and trigger timestamp disagree")
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
             raise ValueError(f"corrupt or incompatible portfolio risk state: {exc}") from exc
         daily_start = stored_daily_start
