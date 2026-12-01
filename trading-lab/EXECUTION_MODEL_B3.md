@@ -43,7 +43,7 @@ Example local PAPER research command:
 python trading-lab/bybit_l2_capture.py --symbols BTCUSDT ETHUSDT --limit 50 --output trading-lab/research-output/bybit_spot_l2.ndjson
 ```
 
-The collector does not send orders. Its parser has offline fixture tests; CI does not call Bybit or require API credentials. The next operational step is to run the collector on an approved schedule and retain the snapshots independently of Git commits.
+The collector does not send orders. Its parser has offline fixture tests; CI does not call Bybit or require API credentials. A one-time GitHub-hosted runner smoke request returned HTTP 403 for both BTCUSDT and ETHUSDT, so no live snapshot artifact was produced. Bybit's integration guide states that requests from US and Mainland China IPs are restricted; the exact runner egress location/cause was not independently confirmed. Do not retry rapidly or treat this as a parser failure. The next operational step is to run the collector from an approved non-restricted host/network and retain snapshots independently of Git commits.
 
 ## Limitations still open
 
