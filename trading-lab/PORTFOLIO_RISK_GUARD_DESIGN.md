@@ -94,6 +94,20 @@ Initial correlation buckets should be conservative and documented; do not rely o
 - Manual re-arm is audited and cannot silently reset the baseline or high-watermark.
 - Legacy database migration is idempotent and preserves trades, balances, baseline ID and all prior state.
 
+## 8.1. Read-only observer adapter (implemented, not deployed)
+
+The isolated branch now includes `portfolio_risk_observer.py`. It opens a copied PAPER SQLite database with SQLite `mode=ro`, verifies the baseline ID, reconstructs accounts/positions/marks, and calls the pure snapshot calculator. It fails closed when any strategy mark for a symbol is missing or stale.
+
+The adapter deliberately does not initialize or update `portfolio_risk_state`, does not infer daily-start equity or the experiment high-watermark from the current snapshot, and does not return entry authorization. It reports historical latches as `NOT_EVALUATED` until their baselines are independently reconstructed from preserved history. Its tests verify read-only behavior, baseline preservation, missing/stale mark handling, and refusal when the baseline ID is absent.
+
+Example against a copied database only:
+
+```bash
+python trading-lab/portfolio_risk_observer.py --db /path/to/copied/ashur_shadow.sqlite3
+```
+
+This is an isolated diagnostic tool. It is not imported by the worker and has not been run against the live server database. No observe-only seven-day period has started.
+
 ## 8. Rollout
 
 1. Implement pure calculation helpers and schema migration on an isolated branch.
