@@ -15,7 +15,7 @@ B5 adds deterministic statistical diagnostics for candidate return series. It do
 ## Implemented diagnostics
 
 1. **Circular moving-block bootstrap** — confidence intervals for mean return and annualized Sharpe; resamples contiguous circular blocks to preserve some short-range serial dependence. The block length and seed are recorded.
-2. **Deflated Sharpe Ratio (DSR)** — adjusts the observed per-period Sharpe for the number of trials and non-normal skew/kurtosis. The returned probability is a statistical diagnostic, not an approval threshold.
+2. **Deflated Sharpe Ratio (DSR)** — adjusts the observed per-period Sharpe for the number of trials and non-normal skew/kurtosis. The report shows sensitivity at 1, 6 and 54 trials: no selection adjustment, the six-strategy live subset, and the registered 54-candidate minimum. Because candidates are correlated, 54 is not a measured effective independent trial count. The DSR probability is a model-based probability that observed Sharpe exceeds the selection-adjusted expected-maximum benchmark; it is not the probability that true Sharpe is positive and not an approval threshold.
 3. **Combinatorially Symmetric Cross-Validation (CSCV/PBO)** — splits the chronological series into (2S) contiguous blocks, chooses the best in-sample candidate for each unique partition, and measures how often its out-of-sample rank falls below the median.
 
 ## Important limitations
