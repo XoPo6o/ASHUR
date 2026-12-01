@@ -10,6 +10,74 @@ import math
 from typing import Mapping, Sequence
 
 
+DEFAULT_CORRELATION_BUCKETS = {
+    # Overlapping buckets are intentional: every spot asset shares broad crypto
+    # market risk, while BNB/SOL also share a higher-beta alt-L1 concentration.
+    "CRYPTO_MARKET": ("BTC/USDT", "ETH/USDT", "BNB/USDT", "SOL/USDT"),
+    "MAJOR_CRYPTO": ("BTC/USDT", "ETH/USDT"),
+    "ALT_L1": ("BNB/USDT", "SOL/USDT"),
+}
+
+
+def summarize_correlation_bucket_risk(
+    snapshot: Mapping,
+    *,
+    buckets: Mapping[str, Sequence[str]] = DEFAULT_CORRELATION_BUCKETS,
+) -> dict:
+    """Report overlapping conservative bucket risk without netting or authorizing."""
+    if snapshot.get("complete") is not True:
+        return {
+            "status": "INCOMPLETE_PORTFOLIO",
+            "buckets": {},
+            "unmapped_symbols": [],
+            "warning": "Incomplete marks prevent reliable bucket-risk aggregation.",
+        }
+    equity = snapshot.get("equity")
+    if isinstance(equity, bool):
+        raise ValueError("portfolio equity must be numeric, not boolean")
+    equity = float(equity)
+    if not math.isfinite(equity) or equity <= 0:
+        raise ValueError("portfolio equity must be finite and positive")
+    risk_by_symbol = snapshot.get("open_risk_by_symbol")
+    if not isinstance(risk_by_symbol, Mapping):
+        raise ValueError("open_risk_by_symbol must be a mapping")
+    normalized_risk = {}
+    for symbol, raw_risk in risk_by_symbol.items():
+        if not isinstance(symbol, str) or not symbol.strip():
+            raise ValueError("risk symbol must be a non-empty string")
+        if isinstance(raw_risk, bool):
+            raise ValueError(f"{symbol} risk must be numeric, not boolean")
+        risk = float(raw_risk)
+        if not math.isfinite(risk) or risk < 0:
+            raise ValueError(f"{symbol} risk must be finite and non-negative")
+        normalized_risk[symbol] = risk
+    output = {}
+    covered = set()
+    for bucket, symbols in buckets.items():
+        if not isinstance(bucket, str) or not bucket.strip() or not symbols:
+            raise ValueError("bucket names and symbol lists must be non-empty")
+        if len(set(symbols)) != len(symbols) or any(
+            not isinstance(symbol, str) or not symbol.strip() for symbol in symbols
+        ):
+            raise ValueError(f"invalid or duplicate symbols in bucket {bucket}")
+        covered.update(symbols)
+        risk = sum(normalized_risk.get(symbol, 0.0) for symbol in symbols)
+        output[bucket] = {
+            "symbols": list(symbols),
+            "open_stop_risk": risk,
+            "equity_pct": risk / equity * 100,
+        }
+    return {
+        "status": "COMPLETE",
+        "buckets": output,
+        "unmapped_symbols": sorted(set(normalized_risk) - covered),
+        "warning": (
+            "Buckets overlap intentionally and are descriptive concentration views. "
+            "Do not net exposures or treat these diagnostics as entry authorization."
+        ),
+    }
+
+
 def _finite_returns(series: Mapping[str, float], strategy_id: str) -> dict[str, float]:
     if not isinstance(series, Mapping) or not series:
         raise ValueError(f"{strategy_id} returns must be a non-empty timestamp mapping")
