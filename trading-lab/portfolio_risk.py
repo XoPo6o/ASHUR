@@ -84,12 +84,20 @@ def calculate_portfolio_snapshot(
 
     cash_total = 0.0
     symbols = set()
+    accounts_by_id: dict[str, str] = {}
     for account in accounts:
+        strategy_id = str(account.get("strategy_id", "")).strip()
+        symbol = str(account.get("symbol", "")).strip()
+        if not strategy_id or not symbol:
+            raise ValueError("every account must have a non-empty strategy_id and symbol")
+        if strategy_id in accounts_by_id:
+            raise ValueError(f"duplicate account strategy_id: {strategy_id}")
         cash = float(account["cash"])
         if not math.isfinite(cash) or cash < 0:
             raise ValueError("account cash must be finite and non-negative")
         cash_total += cash
-        symbols.add(str(account["symbol"]))
+        accounts_by_id[strategy_id] = symbol
+        symbols.add(symbol)
 
     missing_marks = []
     mark_prices: dict[str, float] = {}
@@ -110,8 +118,20 @@ def calculate_portfolio_snapshot(
     open_risk_total = 0.0
     risk_by_symbol: dict[str, float] = {}
     position_values = []
+    seen_position_strategies: set[str] = set()
     for position in positions:
-        symbol = str(position["symbol"])
+        strategy_id = str(position.get("strategy_id", "")).strip()
+        symbol = str(position.get("symbol", "")).strip()
+        if not strategy_id or strategy_id not in accounts_by_id:
+            raise ValueError(f"open position references unknown strategy_id: {strategy_id or '<empty>'}")
+        if strategy_id in seen_position_strategies:
+            raise ValueError(f"duplicate open position for strategy_id: {strategy_id}")
+        seen_position_strategies.add(strategy_id)
+        if accounts_by_id[strategy_id] != symbol:
+            raise ValueError(
+                f"open position symbol mismatch for {strategy_id}: "
+                f"account={accounts_by_id[strategy_id]}, position={symbol}"
+            )
         if symbol not in mark_prices:
             missing_marks.append(symbol)
             continue
@@ -133,7 +153,7 @@ def calculate_portfolio_snapshot(
         open_risk_total += stop_risk
         risk_by_symbol[symbol] = risk_by_symbol.get(symbol, 0.0) + stop_risk
         position_values.append({
-            "strategy_id": str(position["strategy_id"]),
+            "strategy_id": strategy_id,
             "symbol": symbol,
             "mark": mark_price,
             "net_liquidation_value": net_liquidation,
