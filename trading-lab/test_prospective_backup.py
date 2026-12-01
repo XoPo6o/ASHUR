@@ -285,5 +285,25 @@ class ProspectiveBackupTests(unittest.TestCase):
                 )
 
 
+    def test_backup_rejects_database_with_wrong_baseline_identity(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                create_valid_store(path, name)
+                sources[name] = path
+            wrong_path = sources["prospective-trades"]
+            with sqlite3.connect(wrong_path) as db:
+                db.execute("UPDATE metadata SET value='wrong-baseline' WHERE key='baseline_id'")
+            s3 = FakeS3()
+            with self.assertRaisesRegex(ValueError, "identity mismatch"):
+                create_backup(
+                    s3, bucket="ashur-private", databases=sources,
+                    encryption_key=self.key,
+                    now=datetime(2026, 12, 1, tzinfo=timezone.utc),
+                )
+            self.assertFalse(any(key.endswith("/manifest.json") for _, key in s3.objects))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
