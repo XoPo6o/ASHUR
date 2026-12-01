@@ -77,6 +77,9 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
     previous_daily_equity = cash
     daily = []
     trades = []
+    interval_ms = {"15m": 900_000, "1h": 3_600_000}.get(timeframe)
+    if interval_ms is None:
+        raise ValueError("candidate engine supports only frozen 15m and 1h cross-asset timeframes")
     current_day = None
     day_bar_count = 0
     day_start_cash = cash
@@ -119,7 +122,8 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
 
     for i in range(warmup, len(x)):
         bar, prev = x.iloc[i], x.iloc[i-1]
-        bar_day = bar["timestamp"].date().isoformat()
+        bar_close = bar["timestamp"] + pd.Timedelta(milliseconds=interval_ms)
+        bar_day = (bar_close - pd.Timedelta(nanoseconds=1)).date().isoformat()
         if current_day is None:
             current_day = bar_day
             day_start_cash = previous_daily_equity
@@ -194,7 +198,7 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
                     position = {
                         "qty":qty,"entry_fill":entry_fill,"entry_fee":entry_fee,
                         "entry_cost":entry_cost,"entry_i":i,"entry_at":bar.timestamp.isoformat(),
-                        "signal_at":prev.timestamp.isoformat(),"stop":stop,
+                        "signal_at":bar.timestamp.isoformat(),"stop":stop,
                         "target":entry_fill+lab.REWARD_RISK*stop_distance,
                     }
                     day_fee += entry_fee
