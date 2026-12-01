@@ -104,8 +104,8 @@ This section supersedes earlier interim research status where the same stages ha
 | B4 | Startup watchdog | PR #23: startup-state classifier and 7/7 tests; no automatic restart | IMPLEMENTED — Draft, not deployed |
 | B5 | Statistical validation | PR #25: full registered 54-candidate report completed successfully in Actions run #141 | DONE — diagnostic only; Draft |
 | B6 | ASHUR vs «Федя» parity | PR #26: six Freqtrade strategy classes load; candle-level entry/exit parity 3/3 tests | DONE — signal parity only; no matched P&L claim |
-| B7 | Portfolio risk guard | PR #21: strict numeric/state validation, high-watermark rollover correction, exact-six read-only observer and overlapping bucket diagnostics; 43/43 tests passed | PROTOTYPE — actual historical high-watermark reconstruction, calibrated stop-gap buffer, bucket thresholds and worker-level concurrency/authorization tests remain open |
-| B8 | Prospective walk-forward | PR #27 protocol + PR #28 orchestrator/observer/backup; expanded B8 CI run #130 passed after semantic audits, replay timing guard and post-replay verification | CODE HARDENED — not operationally ready; persistent volume, independent free backup destination, real restore drill and scheduler remain blocked |
+| B7 | Portfolio risk guard | PR #21: strict numeric/state validation, high-watermark rollover correction, exact-six read-only observer and overlapping bucket diagnostics; 45/45 tests passed | PROTOTYPE — actual historical high-watermark reconstruction, calibrated stop-gap buffer, bucket thresholds and worker-level concurrency/authorization tests remain open |
+| B8 | Prospective walk-forward | PR #27 protocol + PR #28 orchestrator/observer/backup; expanded B8 CI run #46643651346 passed 72/72 tests after backup identity and replay timing safeguards | CODE HARDENED — not operationally ready; persistent volume, independent free backup destination, real restore drill and scheduler remain blocked |
 | B9–B10 | Final independent review / release qualification | No external independent approvals or release authorization recorded | NOT STARTED |
 
 ### B5 full 54-candidate historical diagnostic
@@ -152,3 +152,15 @@ Source: Actions run #141, artifact `b5_statistical_validation.json`; period 2026
 - Existing baseline `ashur-paper-30d-2026-11-25-v2` remains unchanged.
 - No exchange orders, leverage, real capital, baseline reset, balance mutation, or strategy promotion.
 - The next valid work is to finish the B8 regression review and B7/B3 blockers, obtain actual independent reviews, and satisfy persistent-storage plus no-cost independent backup/restore gates. Only then may the untouched prospective observation be considered.
+
+
+### B8 detailed code review — 2026-12-01
+
+A deeper review after the expanded CI pass identified two correctness gaps that unit tests had not previously covered:
+
+1. The backup identity validator used a generic shadow-cohort label instead of the orchestrator's frozen `B8-PROSPECTIVE-48-RESEARCH-ONLY` identifier. That would have rejected the actual prospective shadow database at backup time. The validator and backup fixtures now use the exact frozen cohort; a negative test rejects a substituted cohort.
+2. The orchestrator excluded the current incomplete UTC day from daily records but still appended trades closed during that day to the immutable trade journal. The journal now persists only trades with a completed UTC exit day. Same-day exits are replayed and appended after the day closes; naive/non-UTC timestamps fail closed. Two regression tests cover this boundary.
+
+The candidate engine's pandas Timedelta construction was also made explicit to remove a NumPy deprecation warning. Actions run #46643651346 on commit `ace51f0fd841ea708ac297175ab0b009a8915d09` passed Python 3.12 compilation and 72/72 tests with no candidate-engine timedelta deprecation warnings. Two newer follow-up commits (cohort-negative test and documentation) still need final CI verification.
+
+The B8 code review is not an operational signoff: persistent host storage, an approved no-cost independent backup destination, real off-host restore, and scheduling remain unresolved. B9 independent review and B10 release qualification have not started.
