@@ -13,6 +13,14 @@ class PortfolioRiskObserverTests(unittest.TestCase):
         import os
         os.close(handle)
         self.now = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+        self.strategy_ids = [
+            "BNB_15M_EMA_TREND",
+            "BNB_1H_DONCHIAN_ADX25",
+            "BNB_4H_ADX_TREND",
+            "BNB_4H_KELTNER_ADX",
+            "SOL_4H_DONCHIAN_VOL",
+            "BNB_1D_DONCHIAN55",
+        ]
         with sqlite3.connect(self.path) as conn:
             conn.executescript("""
                 CREATE TABLE ashur_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -33,17 +41,23 @@ class PortfolioRiskObserverTests(unittest.TestCase):
                     ('paper_baseline_id','ashur-paper-30d-2026-11-25-v2');
                 INSERT INTO ashur_meta VALUES
                     ('paper_baseline_at','2026-11-25T00:00:00+00:00');
-                INSERT INTO shadow_accounts VALUES
-                    ('A','BTC/USDT',900,1000);
-                INSERT INTO shadow_accounts VALUES
-                    ('B','ETH/USDT',1000,1000);
-                INSERT INTO shadow_positions VALUES
-                    ('A','BTC/USDT',0.001,100000,0.1,95000);
-                INSERT INTO shadow_marks VALUES
-                    ('A',101000,'2026-12-01T11:59:00+00:00');
-                INSERT INTO shadow_marks VALUES
-                    ('B',3000,'2026-12-01T11:59:00+00:00');
             """)
+            for index, strategy_id in enumerate(self.strategy_ids):
+                symbol = "SOL/USDT" if strategy_id == "SOL_4H_DONCHIAN_VOL" else "BNB/USDT"
+                cash = 900.0 if index == 0 else 1000.0
+                conn.execute(
+                    "INSERT INTO shadow_accounts VALUES (?,?,?,?)",
+                    (strategy_id, symbol, cash, 1000.0),
+                )
+                mark = 3000.0 if symbol == "SOL/USDT" else 101000.0
+                conn.execute(
+                    "INSERT INTO shadow_marks VALUES (?,?,?)",
+                    (strategy_id, mark, "2026-12-01T11:59:00+00:00"),
+                )
+            conn.execute(
+                "INSERT INTO shadow_positions VALUES (?,?,?,?,?,?)",
+                (self.strategy_ids[0], "BNB/USDT", 0.001, 100000.0, 0.1, 95000.0),
+            )
 
     def tearDown(self):
         Path(self.path).unlink(missing_ok=True)
@@ -62,7 +76,7 @@ class PortfolioRiskObserverTests(unittest.TestCase):
         self.assertEqual(result["mode"], "READ_ONLY")
         self.assertEqual(result["baseline_id"], "ashur-paper-30d-2026-11-25-v2")
         self.assertTrue(result["snapshot"]["complete"])
-        self.assertAlmostEqual(result["snapshot"]["cash"], 1900.0)
+        self.assertAlmostEqual(result["snapshot"]["cash"], 5900.0)
         self.assertEqual(result["historical_latches"]["status"], "NOT_EVALUATED")
         self.assertEqual(result["entry_authorization"], "NOT_PROVIDED")
         self.assertEqual(result["database_mutations"], 0)
@@ -80,17 +94,14 @@ class PortfolioRiskObserverTests(unittest.TestCase):
     def test_latest_mark_is_selected_by_normalized_utc_time(self):
         with sqlite3.connect(self.path) as conn:
             conn.execute(
-                "INSERT INTO shadow_accounts VALUES (?,?,?,?)",
-                ("C", "BTC/USDT", 500, 500),
+                "UPDATE shadow_marks SET updated_at=? WHERE strategy_id=?",
+                ("2026-12-01T13:55:00+02:00", self.strategy_ids[0]),
             )
-            conn.execute(
-                "UPDATE shadow_marks SET updated_at=? WHERE strategy_id='A'",
-                ("2026-12-01T13:55:00+02:00",),
-            )
-            conn.execute(
-                "INSERT INTO shadow_marks VALUES (?,?,?)",
-                ("C", 102000, "2026-12-01T11:50:00+00:00"),
-            )
+            for strategy_id in self.strategy_ids[1:4] + self.strategy_ids[5:6]:
+                conn.execute(
+                    "UPDATE shadow_marks SET updated_at=? WHERE strategy_id=?",
+                    ("2026-12-01T11:50:00+00:00", strategy_id),
+                )
         result = observe_database(self.path, now=self.now)
         self.assertTrue(result["snapshot"]["complete"])
         self.assertAlmostEqual(
@@ -100,22 +111,22 @@ class PortfolioRiskObserverTests(unittest.TestCase):
 
     def test_missing_one_strategy_mark_fails_closed_for_its_symbol(self):
         with sqlite3.connect(self.path) as conn:
-            conn.execute("DELETE FROM shadow_marks WHERE strategy_id='A'")
+            conn.execute("DELETE FROM shadow_marks WHERE strategy_id=?", (self.strategy_ids[0],))
         result = observe_database(self.path, now=self.now)
         self.assertFalse(result["snapshot"]["complete"])
         self.assertIn("BTC/USDT", result["snapshot"]["missing_or_stale_symbols"])
-        self.assertIn("A", result["mark_accounts_missing_or_stale"])
+        self.assertIn(self.strategy_ids[0], result["mark_accounts_missing_or_stale"])
 
     def test_stale_mark_is_reported_and_not_used(self):
         with sqlite3.connect(self.path) as conn:
             conn.execute(
-                "UPDATE shadow_marks SET updated_at=? WHERE strategy_id='B'",
-                ("2026-12-01T11:00:00+00:00",),
+                "UPDATE shadow_marks SET updated_at=? WHERE strategy_id=?",
+                ("2026-12-01T11:00:00+00:00", self.strategy_ids[1]),
             )
         result = observe_database(self.path, now=self.now)
         self.assertFalse(result["snapshot"]["complete"])
-        self.assertIn("ETH/USDT", result["snapshot"]["missing_or_stale_symbols"])
-        self.assertIn("B", result["mark_accounts_missing_or_stale"])
+        self.assertIn("BNB/USDT", result["snapshot"]["missing_or_stale_symbols"])
+        self.assertIn(self.strategy_ids[1], result["mark_accounts_missing_or_stale"])
 
     def test_missing_baseline_refuses_snapshot(self):
         with sqlite3.connect(self.path) as conn:
