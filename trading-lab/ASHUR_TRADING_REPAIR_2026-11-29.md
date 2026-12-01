@@ -86,3 +86,54 @@ The repair branch now deduplicates NEWS_VETO records by strategy + closed candle
 
 ## Post-deploy verification
 Added a read-only SillyDev runtime audit triggered only after a successful `ASHUR checks and Silly Development deploy` workflow. It verifies deployed commit parity, server state, PAPER_ONLY mode, unchanged 30-day baseline, worker/protection health, SQLite integrity, check cadence, trade ledger consistency, news-veto outcomes, and reports per-strategy signal-diagnostic coverage. It performs GET/read operations only; it does not restart or mutate the server.
+
+
+---
+
+## Profit Engineering 2.0 — verified status update (2026-12-01)
+
+This section supersedes earlier interim research status where the same stages have since completed. It does not authorize merging, deployment, strategy promotion, or a new PAPER baseline.
+
+### Stage ledger
+
+| Stage | Scope | Current evidence | Status |
+|---|---|---|---|
+| B1 | Financial forensics | PR #22: SQLite integrity and six-account cash/equity/P&L/fee reconciliation; duplicate closed-trade groups, orphan trades and malformed rows all zero in the latest recorded audit | DONE — Draft, not deployed |
+| B2 | Qualification Guard | PR #20: fail-closed qualification gate; 35/35 regression tests | IMPLEMENTED — Draft, not deployed |
+| B3 | Execution model | PR #24: execution model and parser/model regression suites passed (12/12 and 17/17) | IMPLEMENTED — calibration against approved real execution data remains open |
+| B4 | Startup watchdog | PR #23: startup-state classifier and 7/7 tests; no automatic restart | IMPLEMENTED — Draft, not deployed |
+| B5 | Statistical validation | PR #25: full registered 54-candidate report completed successfully in Actions run #141 | DONE — diagnostic only; Draft |
+| B6 | ASHUR vs «Федя» parity | PR #26: six Freqtrade strategy classes load; candle-level entry/exit parity 3/3 tests | DONE — signal parity only; no matched P&L claim |
+| B7 | Portfolio risk guard | PR #21: isolated risk valuation/latches; 15/15 tests | PROTOTYPE — historical high-watermark reconstruction, execution buffer, correlation buckets and concurrency tests remain open |
+| B8 | Prospective walk-forward | PR #27 protocol + PR #28 orchestrator/observer/backup; latest CI run #66 is expected to validate the orphan-trade hardening | IN PROGRESS — not operationally ready |
+| B9–B10 | Final independent review / release qualification | No external independent approvals or release authorization recorded | NOT STARTED |
+
+### B5 full 54-candidate historical diagnostic
+
+Source: Actions run #141, artifact `b5_statistical_validation.json`; period 2026-04-26 through 2026-11-30, 218 synchronized daily observations.
+
+- CSCV/PBO: 11.43% across 35 partitions.
+- 9 of 54 candidates had positive historical net total return; 45 were negative.
+- No candidate's 95% moving-block bootstrap mean-return confidence interval had a positive lower bound at all tested block lengths (3, 5 and 10 days).
+- Highest historical result: `KELTNER_BREAKOUT_ADX_SOLUSDT_1h`, +7.13% net total return, annualized Sharpe 2.33, DSR 55.83% under the 54-trial assumption. Its bootstrap confidence intervals still cross zero.
+- The historical holdout is contaminated for final selection. PBO and DSR remain diagnostics, not profitability probabilities or approval criteria.
+- All 15m cross-asset candidates were negative in this sample.
+- Exact-live BNB 15m EMA test result: 477 trades, -51.83% net return, PF 0.387, max drawdown 52.28%. This is a severe historical risk finding, not a live-worker result or a parameter-change authorization.
+
+### B8 hardening and operational boundary
+
+- Fixed the malformed literal-newline import in the orchestrator tests; compilation and 22/22 B8 tests passed.
+- The read-only Paper observer now rejects orphan SQLite trade rows whose strategy ID is not in the exact six-account status payload; a dedicated regression test was added.
+- Backup transport configuration is provider-neutral (`ASHUR_BACKUP_*`). No R2-specific configuration remains.
+- Cloudflare R2 is rejected. No bucket, credentials, payment method, or subscription is to be created.
+- No persistent host volume is evidenced by the current repository configuration; this does not prove the provider has no persistent storage.
+- No already-approved independent no-cost backup destination, actual off-host upload, restore drill, or scheduler is available/verified.
+- Therefore the 30-day prospective observation remains **NOT STARTED**. Do not start it from an ephemeral GitHub Actions workspace or a non-independent local copy.
+
+### Global release boundary
+
+- All Profit Engineering PRs remain Draft; none of these research/prototype changes are merged into the deployed worker.
+- Deployed Paper worker remains unchanged; the recorded server commit is `6131938`.
+- Existing baseline `ashur-paper-30d-2026-11-25-v2` remains unchanged.
+- No exchange orders, leverage, real capital, baseline reset, balance mutation, or strategy promotion.
+- The next valid work is to finish the B8 regression review and B7/B3 blockers, obtain actual independent reviews, and satisfy persistent-storage plus no-cost independent backup/restore gates. Only then may the untouched prospective observation be considered.
