@@ -122,6 +122,44 @@ class ProspectiveBackupTests(unittest.TestCase):
                 )
 
 
+    def test_restore_rejects_valid_sqlite_with_wrong_store_identity(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                create_valid_store(path, name)
+                sources[name] = path
+            s3 = FakeS3()
+            backup = create_backup(
+                s3, bucket="ashur-private", databases=sources,
+                encryption_key=self.key,
+                now=datetime(2026, 12, 1, tzinfo=timezone.utc),
+            )
+            manifest_id = ("ashur-private", backup["manifest_key"])
+            manifest = json.loads(s3.objects[manifest_id])
+            shadow_item = next(x for x in manifest["objects"] if x["database"] == "prospective-shadow")
+            wrong_payload = snapshot_sqlite(sources["market-capture"])
+            shadow_item["sha256"] = hashlib.sha256(wrong_payload).hexdigest()
+            shadow_item["size_bytes"] = len(wrong_payload)
+            s3.objects[("ashur-private", shadow_item["key"])] = encrypt_backup(
+                wrong_payload, self.key, object_key=shadow_item["key"]
+            )
+            manifest.pop("hmac_sha256", None)
+            canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+            manifest["hmac_sha256"] = hmac.new(
+                manifest_authentication_key(self.key), canonical, hashlib.sha256
+            ).hexdigest()
+            s3.objects[manifest_id] = json.dumps(
+                manifest, sort_keys=True, separators=(",", ":")
+            ).encode()
+            destination = Path(temp) / "restore"
+            with self.assertRaisesRegex(ValueError, "missing required B8 tables"):
+                restore_backup(
+                    s3, bucket="ashur-private", manifest_key=backup["manifest_key"],
+                    encryption_key=self.key, destination=destination,
+                )
+            self.assertFalse(destination.exists())
+
     def test_restore_rejects_incomplete_or_duplicate_manifest_before_writing(self):
         with tempfile.TemporaryDirectory() as temp:
             sources = {}
