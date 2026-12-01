@@ -48,7 +48,16 @@ class ProspectiveTradeStore:
                 raise ValueError(f"{key} must be finite and positive")
         canonical=json.dumps(trade,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
         digest=hashlib.sha256(canonical.encode()).hexdigest()
+        key = (trade["candidate_id"], trade["entry_at"], trade["exit_at"])
         with sqlite3.connect(self.path) as db:
+            existing = db.execute(
+                "SELECT trade_json,trade_sha256 FROM trades WHERE candidate_id=? AND entry_at=? AND exit_at=?",
+                key,
+            ).fetchone()
+            if existing:
+                if existing == (canonical, digest):
+                    return digest
+                raise ValueError(f"conflicting trade already stored: {key}")
             db.execute("INSERT INTO trades VALUES (?,?,?,?,?,?)",(
                 trade["candidate_id"],trade["entry_at"],trade["exit_at"],canonical,digest,
                 datetime.now(timezone.utc).isoformat()))
