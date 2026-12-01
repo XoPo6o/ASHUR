@@ -96,9 +96,9 @@ def observe_database(
             if age < 0 or age > max_mark_age_seconds:
                 stale_or_missing_accounts.append(account["strategy_id"])
                 continue
-            valid.append(mark)
+            valid.append((updated_at.astimezone(timezone.utc), mark))
         if len(valid) == len(symbol_accounts):
-            newest = max(valid, key=lambda row: row["updated_at"])
+            _, newest = max(valid, key=lambda item: item[0])
             marks[symbol] = {
                 "price": float(newest["price"]),
                 "updated_at": newest["updated_at"],
