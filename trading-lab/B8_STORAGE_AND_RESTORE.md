@@ -79,6 +79,10 @@ The read-only Paper observer rejects boolean/non-finite financial values and inv
 counts in the live status payload. Its separate observer database audit verifies metadata,
 row hashes, and payload identities. Metadata identity rows are protected by immutable
 triggers in the capture, trade, and observer stores.
+The orchestrator repeats the semantic audit after replay and refuses a successful result if
+any of the three research stores has become invalid during the run. Candidate replay also
+prevents a same-candle retroactive re-entry: if a position exits on an intrabar stop/target,
+the engine cannot reuse that candle's already-passed open for a new entry.
 
 These are hard release gates, not paperwork. Keep B8 in isolated research-only mode until
 an independent backup/restore path is available without violating the no-new-paid-services
