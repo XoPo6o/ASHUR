@@ -86,7 +86,9 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
     interval_ms = {"15m": 900_000, "1h": 3_600_000}.get(timeframe)
     if interval_ms is None:
         raise ValueError("candidate engine supports only frozen 15m and 1h cross-asset timeframes")
+    expected_bars_per_day = 86_400_000 // interval_ms
     current_day = None
+    day_first_candle_open = None
     day_bar_count = 0
     day_start_cash = cash
     day_fee = 0.0
@@ -136,6 +138,7 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
         bar_day = (bar_close - pd.Timedelta(nanoseconds=1)).date().isoformat()
         if current_day is None:
             current_day = bar_day
+            day_first_candle_open = bar["timestamp"]
             day_start_cash = previous_daily_equity
             day_closed_start = len(trades)
         if bar_day != current_day:
@@ -161,10 +164,22 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
                 "reconciliation_status": "RECONCILED",
                 "candle_count": day_bar_count,
                 "gap_count": 0,
-                "status": "VALID",
+                "status": (
+                    "VALID"
+                    if day_first_candle_open == pd.Timestamp(current_day, tz="UTC")
+                    and day_bar_count == expected_bars_per_day
+                    else "INVALID_DATA"
+                ),
+                "data_quality_reason": (
+                    None
+                    if day_first_candle_open == pd.Timestamp(current_day, tz="UTC")
+                    and day_bar_count == expected_bars_per_day
+                    else "PARTIAL_UTC_DAY"
+                ),
             })
             previous_daily_equity = mark
             current_day = bar_day
+            day_first_candle_open = bar["timestamp"]
             day_start_cash = mark
             day_fee = 0.0
             day_closed_start = len(trades)
@@ -245,6 +260,18 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
             "max_intraday_drawdown_pct": day_max_dd,
             "mark_freshness":"FRESH","reconciliation_status":"RECONCILED",
             "candle_count":day_bar_count,
-            "gap_count":0,"status":"VALID",
+            "gap_count":0,
+            "status": (
+                "VALID"
+                if day_first_candle_open == pd.Timestamp(current_day, tz="UTC")
+                and day_bar_count == expected_bars_per_day
+                else "INVALID_DATA"
+            ),
+            "data_quality_reason": (
+                None
+                if day_first_candle_open == pd.Timestamp(current_day, tz="UTC")
+                and day_bar_count == expected_bars_per_day
+                else "PARTIAL_UTC_DAY"
+            ),
         })
     return daily, trades
