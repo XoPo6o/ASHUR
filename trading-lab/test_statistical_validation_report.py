@@ -24,6 +24,9 @@ class StatisticalValidationReportTests(unittest.TestCase):
     def test_report_aligns_daily_curves_and_calculates_all_diagnostics(self):
         report = build_report(self.make_payload(), trials=54)
         self.assertEqual(report["daily_return_observations"], 119)
+        self.assertEqual(report["historical_holdout_status"], "CONTAMINATED_FOR_FINAL_SELECTION")
+        self.assertEqual(report["selection_eligibility"], "DIAGNOSTIC_ONLY")
+        self.assertFalse(report["promotion_eligible"])
         self.assertEqual(len(report["strategies"]), 6)
         self.assertEqual(report["dsr_trial_assumption"]["trials_used"], 54)
         self.assertEqual(
