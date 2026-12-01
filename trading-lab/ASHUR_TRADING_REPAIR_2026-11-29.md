@@ -105,7 +105,7 @@ This section supersedes earlier interim research status where the same stages ha
 | B5 | Statistical validation | PR #25: full registered 54-candidate report completed successfully in Actions run #141 | DONE — diagnostic only; Draft |
 | B6 | ASHUR vs «Федя» parity | PR #26: six Freqtrade strategy classes load; candle-level entry/exit parity 3/3 tests | DONE — signal parity only; no matched P&L claim |
 | B7 | Portfolio risk guard | PR #21: strict numeric/state validation, high-watermark rollover correction, exact-six read-only observer and overlapping bucket diagnostics; 45/45 tests passed | PROTOTYPE — actual historical high-watermark reconstruction, calibrated stop-gap buffer, bucket thresholds and worker-level concurrency/authorization tests remain open |
-| B8 | Prospective walk-forward | PR #27 protocol + PR #28 orchestrator/observer/backup; expanded B8 CI run #46643651346 passed 72/72 tests after backup identity and replay timing safeguards | CODE HARDENED — not operationally ready; persistent volume, independent free backup destination, real restore drill and scheduler remain blocked |
+| B8 | Prospective walk-forward | PR #27 protocol + PR #28 orchestrator/observer/backup; expanded B8 CI run #46644032584 passed 73/73 tests after backup identity, restore identity and replay timing safeguards | CODE HARDENED — not operationally ready; persistent volume, independent free backup destination, real restore drill and scheduler remain blocked |
 | B9–B10 | Final independent review / release qualification | No external independent approvals or release authorization recorded | NOT STARTED |
 
 ### B5 full 54-candidate historical diagnostic
@@ -164,3 +164,10 @@ A deeper review after the expanded CI pass identified two correctness gaps that 
 The candidate engine's pandas Timedelta construction was also made explicit to remove a NumPy deprecation warning. Actions run #46643651346 on commit `ace51f0fd841ea708ac297175ab0b009a8915d09` passed Python 3.12 compilation and 72/72 tests with no candidate-engine timedelta deprecation warnings. Two newer follow-up commits (cohort-negative test and documentation) still need final CI verification.
 
 The B8 code review is not an operational signoff: persistent host storage, an approved no-cost independent backup destination, real off-host restore, and scheduling remain unresolved. B9 independent review and B10 release qualification have not started.
+
+
+### B8 restore-side identity verification — 2026-12-01
+
+The restore path now repeats the full database identity check after decryption and SQLite integrity validation, before staging any output. This prevents a correctly encrypted, checksum-consistent, HMAC-authenticated manifest from restoring a valid SQLite file under the wrong B8 database role. A regression test substitutes a different valid B8 database, updates the digest and manifest authentication, and confirms restore rejects it without publishing a destination.
+
+Latest code verification: [Actions run #46644032584](https://github.com/XoPo6o/ASHUR/actions/runs/46644032584) — Python 3.12 compile PASS, 73/73 tests PASS, no candidate-engine timedelta deprecation warnings. PR #28 remains Draft and unmerged.
