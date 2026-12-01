@@ -98,8 +98,8 @@ class PortfolioRiskTests(unittest.TestCase):
             baseline = restarted.execute(
                 "SELECT baseline_id FROM paper_baseline"
             ).fetchone()
-            self.assertEqual(row, (1, 6000.0))
-            self.assertEqual(baseline, ("ashur-paper-30d-2026-11-25-v2",))
+            self.assertEqual(tuple(row), (1, 6000.0))
+            self.assertEqual(tuple(baseline), ("ashur-paper-30d-2026-11-25-v2",))
             restarted.close()
         finally:
             os.unlink(path)
