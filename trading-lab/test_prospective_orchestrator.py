@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 from prospective_orchestrator import (
     EXPECTED_CANDIDATE_COUNT, TIMEFRAMES, audit_stores_before_replay,
-    parse_utc_midnight, persist_record,
+    completed_trades_before_utc_day, parse_utc_midnight, persist_record,
 )
 from prospective_candidate_engine import CANDIDATES
 from prospective_market_capture import SYMBOLS
@@ -57,6 +57,23 @@ class ProspectiveOrchestratorTests(unittest.TestCase):
         shadow.audit_integrity.return_value = {"valid": False, "errors": ["record hash mismatch"]}
         with self.assertRaisesRegex(RuntimeError, "prospective-shadow preflight"):
             audit_stores_before_replay(capture, shadow, trades)
+
+    def test_current_utc_day_trades_are_not_persisted_as_closed_evidence(self):
+        trades = [
+            {"exit_at": "2026-12-01T23:59:59+00:00", "candidate_id": "old"},
+            {"exit_at": "2026-12-02T00:00:00+00:00", "candidate_id": "today"},
+            {"exit_at": "2026-12-02T11:30:00Z", "candidate_id": "today-later"},
+        ]
+        completed = completed_trades_before_utc_day(trades, __import__("datetime").date(2026, 12, 2))
+        self.assertEqual([trade["candidate_id"] for trade in completed], ["old"])
+
+    def test_trade_journal_rejects_naive_or_non_utc_exit_timestamp(self):
+        for stamp in ("2026-12-01T23:59:59", "2026-12-02T01:00:00+01:00"):
+            with self.subTest(stamp=stamp):
+                with self.assertRaisesRegex(ValueError, "timezone-aware UTC"):
+                    completed_trades_before_utc_day(
+                        [{"exit_at": stamp}], __import__("datetime").date(2026, 12, 2)
+                    )
 
     def test_daily_record_retry_is_idempotent(self):
         with tempfile.TemporaryDirectory() as temp:
