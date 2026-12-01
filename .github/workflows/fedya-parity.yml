@@ -1,4 +1,4 @@
-name: ASHUR vs Fedya Keltner signal parity
+name: ASHUR vs Fedya six-strategy signal parity
 
 on:
   push:
@@ -8,6 +8,8 @@ on:
       - "trading-lab/freqtrade/**"
       - "trading-lab/test_fedya_keltner_parity.py"
       - "trading-lab/strategy_lab_v3.py"
+      - "trading-lab/live_shadow_worker.py"
+      - "trading-lab/news_intelligence.py"
       - ".github/workflows/fedya-parity.yml"
   pull_request:
     branches:
@@ -40,7 +42,7 @@ jobs:
         run: python -m pip install "numpy<3" "pandas<3"
       - name: Compile Freqtrade adapter and parity helper
         working-directory: trading-lab
-        run: python -m py_compile freqtrade/user_data/strategies/ashur_keltner_signals.py freqtrade/user_data/strategies/AshurBnb4hKeltnerParity.py test_fedya_keltner_parity.py
-      - name: Compare candle-level entry and exit flags with ASHUR
+        run: python -m py_compile freqtrade/user_data/strategies/ashur_keltner_signals.py freqtrade/user_data/strategies/AshurBnb4hKeltnerParity.py test_fedya_keltner_parity.py live_shadow_worker.py news_intelligence.py
+      - name: Compare all six candle-level entry and exit flags with ASHUR
         working-directory: trading-lab
         run: python -m unittest -v test_fedya_keltner_parity.py
