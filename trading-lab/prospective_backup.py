@@ -1,4 +1,4 @@
-"""Encrypted, append-only Cloudflare R2/S3-compatible backup and restore for B8.
+"""Encrypted, append-only S3-compatible backup and restore utility for B8. The transport is dormant until an already-approved no-cost destination exists.
 
 No network action occurs on import. Upload/restore only runs through explicit CLI
 invocation after credentials are supplied. Backups are client-side AES-256-GCM encrypted.
@@ -19,7 +19,7 @@ import uuid
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-MAGIC = b"ASHUR-R2-BACKUP-V1\x00"
+MAGIC = b"ASHUR-S3-BACKUP-V1\x00"
 REGISTRY_ID = "ASHUR-PROFIT-ENGINEERING-2026-12-01"
 BASELINE_ID = "ashur-paper-30d-2026-11-25-v2"
 DATABASE_NAMES = {"market-capture", "prospective-shadow", "prospective-trades", "paper-observer"}
@@ -99,10 +99,10 @@ def _validate_database_bytes(payload: bytes) -> None:
 
 def create_s3_client():
     import boto3
-    required = ("R2_ENDPOINT_URL", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
+    required = ("ASHUR_BACKUP_ENDPOINT_URL", "ASHUR_BACKUP_ACCESS_KEY_ID", "ASHUR_BACKUP_SECRET_ACCESS_KEY")
     missing = [name for name in required if not os.environ.get(name)]
     if missing:
-        raise ValueError("missing R2 environment variables: " + ", ".join(missing))
+        raise ValueError("missing backup transport environment variables: " + ", ".join(missing))
     return boto3.client(
         "s3",
         endpoint_url=os.environ["R2_ENDPOINT_URL"],
@@ -115,7 +115,7 @@ def create_s3_client():
 def create_backup(s3, *, bucket: str, databases: dict[str, str | Path],
                   encryption_key: bytes, now: datetime | None = None) -> dict:
     if not bucket:
-        raise ValueError("R2 bucket name is required")
+        raise ValueError("backup bucket name is required")
     if set(databases) != DATABASE_NAMES:
         raise ValueError(f"backup must include all four databases: {sorted(DATABASE_NAMES)}")
     now = now or datetime.now(timezone.utc)
@@ -145,7 +145,7 @@ def create_backup(s3, *, bucket: str, databases: dict[str, str | Path],
             "sha256": digest, "size_bytes": len(plaintext),
         })
     manifest = {
-        "format": "ASHUR-B8-R2-MANIFEST-V1",
+        "format": "ASHUR-B8-S3-MANIFEST-V1",
         "registry_id": REGISTRY_ID,
         "baseline_id": BASELINE_ID,
         "backup_id": backup_id,
@@ -243,7 +243,7 @@ def main() -> None:
     restore.add_argument("--manifest-key", required=True)
     restore.add_argument("--destination", required=True)
     args = parser.parse_args()
-    bucket = os.environ.get("R2_BUCKET", "")
+    bucket = os.environ.get("ASHUR_BACKUP_BUCKET", "")
     key = load_encryption_key(os.environ.get("ASHUR_BACKUP_ENCRYPTION_KEY", ""))
     s3 = create_s3_client()
     if args.command == "backup":
