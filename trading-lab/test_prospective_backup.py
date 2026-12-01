@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 from prospective_backup import (
     DATABASE_NAMES, create_backup, decrypt_backup, encrypt_backup,
@@ -150,12 +151,60 @@ class ProspectiveBackupTests(unittest.TestCase):
             destination.mkdir()
             sentinel = destination / "keep.txt"
             sentinel.write_text("do not overwrite")
-            with self.assertRaisesRegex(ValueError, "new or empty"):
+            with self.assertRaisesRegex(ValueError, "must not already exist"):
                 restore_backup(
                     s3, bucket="ashur-private", manifest_key=backup["manifest_key"],
                     encryption_key=self.key, destination=destination,
                 )
             self.assertEqual(sentinel.read_text(), "do not overwrite")
+
+
+    def test_restore_publishes_all_databases_atomically(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                with sqlite3.connect(path):
+                    pass
+                sources[name] = path
+            s3 = FakeS3()
+            backup = create_backup(
+                s3, bucket="ashur-private", databases=sources,
+                encryption_key=self.key,
+                now=datetime(2026, 12, 1, tzinfo=timezone.utc),
+            )
+            destination = Path(temp) / "atomic-restore"
+            with patch("prospective_backup.os.replace", side_effect=OSError("simulated publish failure")):
+                with self.assertRaisesRegex(OSError, "simulated publish failure"):
+                    restore_backup(
+                        s3, bucket="ashur-private", manifest_key=backup["manifest_key"],
+                        encryption_key=self.key, destination=destination,
+                    )
+            self.assertFalse(destination.exists())
+            self.assertEqual(list(Path(temp).glob(".atomic-restore.ashur-restore-*")), [])
+
+    def test_restore_refuses_existing_empty_destination(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                with sqlite3.connect(path):
+                    pass
+                sources[name] = path
+            s3 = FakeS3()
+            backup = create_backup(
+                s3, bucket="ashur-private", databases=sources,
+                encryption_key=self.key,
+                now=datetime(2026, 12, 1, tzinfo=timezone.utc),
+            )
+            destination = Path(temp) / "restore"
+            destination.mkdir()
+            with self.assertRaisesRegex(ValueError, "must not already exist"):
+                restore_backup(
+                    s3, bucket="ashur-private", manifest_key=backup["manifest_key"],
+                    encryption_key=self.key, destination=destination,
+                )
+            self.assertEqual(list(destination.iterdir()), [])
 
     def test_backup_ids_are_unique_for_same_timestamp(self):
         with tempfile.TemporaryDirectory() as temp:
