@@ -8,12 +8,16 @@ on:
       - "trading-lab/test_portfolio_risk.py"
       - "trading-lab/portfolio_correlation.py"
       - "trading-lab/test_portfolio_correlation.py"
+      - "trading-lab/portfolio_risk_observer.py"
+      - "trading-lab/test_portfolio_risk_observer.py"
       - ".github/workflows/portfolio-risk-tests.yml"
   push:
     branches: [profit-engineering/portfolio-risk-design]
     paths:
       - "trading-lab/portfolio_risk.py"
       - "trading-lab/test_portfolio_risk.py"
+      - "trading-lab/portfolio_risk_observer.py"
+      - "trading-lab/test_portfolio_risk_observer.py"
       - ".github/workflows/portfolio-risk-tests.yml"
 
 permissions:
@@ -31,7 +35,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile portfolio risk module
-        run: python -m py_compile trading-lab/portfolio_risk.py trading-lab/test_portfolio_risk.py trading-lab/portfolio_correlation.py trading-lab/test_portfolio_correlation.py
+        run: python -m py_compile trading-lab/portfolio_risk.py trading-lab/test_portfolio_risk.py trading-lab/portfolio_correlation.py trading-lab/test_portfolio_correlation.py trading-lab/portfolio_risk_observer.py trading-lab/test_portfolio_risk_observer.py
       - name: Run deterministic portfolio risk tests
         working-directory: trading-lab
-        run: python -m unittest -v test_portfolio_risk.py test_portfolio_correlation.py
+        run: python -m unittest -v test_portfolio_risk.py test_portfolio_correlation.py test_portfolio_risk_observer.py
