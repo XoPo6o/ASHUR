@@ -77,6 +77,27 @@ class PortfolioRiskObserverTests(unittest.TestCase):
         self.assertEqual(before, after)
         self.assertEqual(cash_before, cash_after)
 
+    def test_latest_mark_is_selected_by_normalized_utc_time(self):
+        with sqlite3.connect(self.path) as conn:
+            conn.execute(
+                "INSERT INTO shadow_accounts VALUES (?,?,?,?)",
+                ("C", "BTC/USDT", 500, 500),
+            )
+            conn.execute(
+                "UPDATE shadow_marks SET updated_at=? WHERE strategy_id='A'",
+                ("2026-12-01T12:00:00+02:00",),
+            )
+            conn.execute(
+                "INSERT INTO shadow_marks VALUES (?,?,?)",
+                ("C", 102000, "2026-12-01T11:00:00+00:00"),
+            )
+        result = observe_database(self.path, now=self.now)
+        self.assertTrue(result["snapshot"]["complete"])
+        self.assertAlmostEqual(
+            result["snapshot"]["liquidation_value"],
+            0.001 * 102000 * (1 - 0.0005) * (1 - 0.001),
+        )
+
     def test_missing_one_strategy_mark_fails_closed_for_its_symbol(self):
         with sqlite3.connect(self.path) as conn:
             conn.execute("DELETE FROM shadow_marks WHERE strategy_id='A'")
