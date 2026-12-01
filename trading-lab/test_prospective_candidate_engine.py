@@ -1,0 +1,57 @@
+import unittest
+import pandas as pd
+import numpy as np
+
+from prospective_candidate_engine import prepare_candidate_frame, replay_daily, CANDIDATES
+
+
+def sample_frame(n=800):
+    # Deterministic trending OHLCV data to exercise indicators without network access.
+    close = 100 + np.arange(n)*0.08 + np.sin(np.arange(n)/8)*1.2
+    timestamps = pd.date_range("2024-01-01", periods=n, freq="15min", tz="UTC")
+    return pd.DataFrame({
+        "timestamp":timestamps,
+        "open":close-0.03,
+        "high":close+0.35,
+        "low":close-0.35,
+        "close":close,
+        "volume":1000+np.arange(n)%37,
+    })
+
+
+class ProspectiveCandidateEngineTests(unittest.TestCase):
+    def test_all_six_hypotheses_are_registered(self):
+        self.assertEqual(len(CANDIDATES), 6)
+
+    def test_preparation_builds_boolean_signals(self):
+        frame=prepare_candidate_frame(sample_frame())
+        for name in CANDIDATES.values():
+            entry, exit_=__import__("strategy_lab_v3").STRATEGIES[name]
+            self.assertEqual(str(frame[entry].dtype), "bool")
+            self.assertEqual(str(frame[exit_].dtype), "bool")
+
+    def test_replay_outputs_reconciled_daily_marks_and_trades(self):
+        frame=prepare_candidate_frame(sample_frame())
+        daily,trades=replay_daily(frame,"EMA20_RECLAIM_TREND","BTC/USDT","15m")
+        self.assertGreater(len(daily),0)
+        for row in daily:
+            self.assertAlmostEqual(row["net_pnl_usdt"],
+                                   row["ending_equity_usdt"]-row["starting_equity_usdt"],places=6)
+            self.assertEqual(row["status"],"VALID")
+            self.assertEqual(row["gap_count"],0)
+        self.assertIsInstance(trades,list)
+
+    def test_unknown_candidate_fails_closed(self):
+        frame=prepare_candidate_frame(sample_frame())
+        with self.assertRaisesRegex(ValueError,"unknown candidate"):
+            replay_daily(frame,"NOT_REGISTERED","BTC/USDT","15m")
+
+    def test_duplicate_timestamps_rejected(self):
+        frame=sample_frame()
+        frame.loc[1,"timestamp"]=frame.loc[0,"timestamp"]
+        with self.assertRaisesRegex(ValueError,"unique and increasing"):
+            prepare_candidate_frame(frame)
+
+
+if __name__=="__main__":
+    unittest.main(verbosity=2)
