@@ -100,6 +100,14 @@ The isolated branch now includes `portfolio_risk_observer.py`. It opens a copied
 
 The adapter deliberately does not initialize or update `portfolio_risk_state`, does not infer daily-start equity or the experiment high-watermark from the current snapshot, and does not return entry authorization. It reports historical latches as `NOT_EVALUATED` until their baselines are independently reconstructed from preserved history. Its tests verify read-only behavior, baseline preservation, missing/stale mark handling, and refusal when the baseline ID is absent.
 
+### Observer identity and integrity hardening — 2026-12-01
+- The observer now requires the exact six frozen Paper strategy IDs and exact baseline ID; a partial or substituted portfolio cannot produce a seemingly complete snapshot.
+- It runs SQLite `PRAGMA integrity_check` before reading risk data, rejects invalid UTC offsets, and validates mark-age limits before comparison.
+- Portfolio calculations reject boolean numeric inputs, non-finite values, malformed account identities, invalid latch-state types, and post-entry risk overflow.
+- Persistent latch state is validated on every update: canonical UTC date, finite positive equity fields, 0/1 latch flags, consistent hard-latch timestamp, monotonic update time, and unchanged persisted risk configuration. Corrupt or silently changed state fails closed.
+- Reconstructed UTC day-start equity is included in the high-watermark. This prevents missed midnight snapshots from understating drawdown when the day starts above the previously observed peak.
+- Conservative overlapping descriptive risk buckets report broad crypto-market, major-crypto, and alt-L1 concentration. They do not net exposures or authorize entries; bucket limits remain unapproved and unenforced.
+
 Example against a copied database only:
 
 ```bash
