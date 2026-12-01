@@ -46,10 +46,12 @@ jobs:
       - name: Load all six strategies in the official Freqtrade runtime
         run: |
           output=$(docker run --rm \
-            -v "$GITHUB_WORKSPACE/trading-lab/freqtrade/user_data/strategies:/freqtrade/user_data/strategies:ro" \
+            -v "$GITHUB_WORKSPACE/trading-lab/freqtrade/user_data/strategies:/tmp/ashur-strategies:ro" \
             freqtradeorg/freqtrade:stable \
-            list-strategies --strategy-path /freqtrade/user_data/strategies --no-color)
+            list-strategies --strategy-path /tmp/ashur-strategies --no-color)
           echo "$output"
+          echo "$output" | grep -q "DUPLICATE NAME" && exit 1
+          echo "$output" | grep -q "LOAD FAILED" && exit 1
           for strategy in \
             AshurBnb4hKeltnerParity \
             AshurBnb4hAdxTrendParity \
