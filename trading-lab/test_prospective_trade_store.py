@@ -23,12 +23,23 @@ class ProspectiveTradeStoreTests(unittest.TestCase):
             self.assertTrue(store.audit()["valid"])
             self.assertEqual(store.audit()["trade_count"],1)
 
-    def test_duplicate_trade_rejected(self):
+    def test_identical_trade_retry_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=ProspectiveTradeStore(Path(tmp)/"trades.sqlite",registry_id="R",baseline_id="B")
+            trade = sample()
+            first = store.append(trade)
+            second = store.append(trade)
+            self.assertEqual(first, second)
+            self.assertEqual(store.audit()["trade_count"], 1)
+
+    def test_conflicting_duplicate_trade_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             store=ProspectiveTradeStore(Path(tmp)/"trades.sqlite",registry_id="R",baseline_id="B")
             store.append(sample())
-            with self.assertRaises(sqlite3.IntegrityError):
-                store.append(sample())
+            conflicting = sample()
+            conflicting["net_pnl_usdt"] = 99.0
+            with self.assertRaisesRegex(ValueError, "conflicting trade"):
+                store.append(conflicting)
 
     def test_append_only(self):
         with tempfile.TemporaryDirectory() as tmp:
