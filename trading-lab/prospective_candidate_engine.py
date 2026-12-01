@@ -20,7 +20,7 @@ CANDIDATES = {
 }
 
 
-def prepare_candidate_frame(ohlcv: pd.DataFrame) -> pd.DataFrame:
+def prepare_candidate_frame(ohlcv: pd.DataFrame, timeframe: str) -> pd.DataFrame:
     required = {"timestamp", "open", "high", "low", "close", "volume"}
     if not required.issubset(ohlcv.columns):
         raise ValueError(f"missing OHLCV fields: {sorted(required - set(ohlcv.columns))}")
