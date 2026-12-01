@@ -29,9 +29,13 @@ class AshurBnb4hKeltnerParity(IStrategy):
         return add_ashur_keltner_indicators(dataframe)
 
     def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
-        dataframe.loc[dataframe["ashur_enter_long"] == 1, ["enter_long", "enter_tag"]] = (1, "ashur_keltner")
+        mask = dataframe["ashur_enter_long"] == 1
+        dataframe.loc[mask, "enter_long"] = 1
+        dataframe.loc[mask, "enter_tag"] = "ashur_keltner"
         return dataframe
 
     def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
-        dataframe.loc[dataframe["ashur_exit_long"] == 1, ["exit_long", "exit_tag"]] = (1, "ashur_keltner")
+        mask = dataframe["ashur_exit_long"] == 1
+        dataframe.loc[mask, "exit_long"] = 1
+        dataframe.loc[mask, "exit_tag"] = "ashur_keltner"
         return dataframe
