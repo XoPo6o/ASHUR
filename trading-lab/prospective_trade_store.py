@@ -20,6 +20,8 @@ class ProspectiveTradeStore:
             db.execute("PRAGMA journal_mode=WAL")
             db.execute("PRAGMA synchronous=FULL")
             db.execute("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY,value TEXT NOT NULL)")
+            db.execute("CREATE TRIGGER IF NOT EXISTS metadata_no_update BEFORE UPDATE ON metadata BEGIN SELECT RAISE(ABORT,'metadata is immutable'); END")
+            db.execute("CREATE TRIGGER IF NOT EXISTS metadata_no_delete BEFORE DELETE ON metadata BEGIN SELECT RAISE(ABORT,'metadata is immutable'); END")
             db.execute("""CREATE TABLE IF NOT EXISTS trades (
                 candidate_id TEXT NOT NULL, entry_at TEXT NOT NULL, exit_at TEXT NOT NULL,
                 trade_json TEXT NOT NULL, trade_sha256 TEXT NOT NULL, created_at_utc TEXT NOT NULL,
