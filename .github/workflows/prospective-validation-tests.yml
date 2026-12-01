@@ -1,0 +1,34 @@
+name: ASHUR prospective record validation
+
+on:
+  pull_request:
+    branches: [profit-engineering/statistical-validation]
+    paths:
+      - "trading-lab/prospective_record_validator.py"
+      - "trading-lab/test_prospective_record_validator.py"
+      - ".github/workflows/prospective-validation-tests.yml"
+  push:
+    branches: [profit-engineering/prospective-walk-forward]
+    paths:
+      - "trading-lab/prospective_record_validator.py"
+      - "trading-lab/test_prospective_record_validator.py"
+      - ".github/workflows/prospective-validation-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  prospective-record-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile validator and tests
+        working-directory: trading-lab
+        run: python -m py_compile prospective_record_validator.py test_prospective_record_validator.py
+      - name: Run prospective record tests
+        working-directory: trading-lab
+        run: python -m unittest -v test_prospective_record_validator.py
