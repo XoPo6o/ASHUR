@@ -335,6 +335,29 @@ class PortfolioRiskTests(unittest.TestCase):
                 limits={"max_open_risk_percent": 1.0},
             )
 
+    def test_malformed_mark_is_treated_as_missing_and_fails_closed(self):
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        result = calculate_portfolio_snapshot(
+            accounts=[{"strategy_id": "A", "symbol": "BTC/USDT", "cash": 1000}],
+            positions=[],
+            marks={"BTC/USDT": {"price": 90000}},
+            now=now,
+        )
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["missing_or_stale_symbols"], ["BTC/USDT"])
+
+    def test_future_persisted_utc_date_fails_closed(self):
+        conn = sqlite3.connect(":memory:")
+        today = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        update_persistent_latches(
+            conn, equity=6000, now=today,
+            initial_peak_equity=6000, initial_daily_start_equity=6000,
+        )
+        conn.execute("UPDATE portfolio_risk_state SET utc_date='2026-12-01'")
+        with self.assertRaisesRegex(ValueError, "ahead of the requested evaluation"):
+            update_persistent_latches(conn, equity=6000, now=today)
+        conn.close()
+
     def test_boolean_financial_inputs_are_rejected(self):
         now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
         with self.assertRaisesRegex(ValueError, "account cash must be numeric, not boolean"):
