@@ -38,6 +38,28 @@ jobs:
           API="https://sillydev.co.uk/panel/api/client"
           AUTH=(-H "Authorization: Bearer $SILLYDEV_API_KEY" -H "Accept: application/json")
 
+          classify_server_state() {
+            local state="$1"
+            local booting="$2"
+            case "$state:$booting" in
+              running:*) echo "RUNNING" ;;
+              offline:false) echo "OFFLINE" ;;
+              starting:true) echo "BOOTING" ;;
+              starting:false) echo "STUCK_STARTING" ;;
+              *:true) echo "BOOTING" ;;
+              *) echo "UNKNOWN" ;;
+            esac
+          }
+
+          # Local truth-table regression checks; no provider calls or power actions.
+          [[ "$(classify_server_state running false)" == "RUNNING" ]]
+          [[ "$(classify_server_state offline false)" == "OFFLINE" ]]
+          [[ "$(classify_server_state starting true)" == "BOOTING" ]]
+          [[ "$(classify_server_state starting false)" == "STUCK_STARTING" ]]
+          [[ "$(classify_server_state unknown true)" == "BOOTING" ]]
+          [[ "$(classify_server_state unknown false)" == "UNKNOWN" ]]
+          echo "WATCHDOG_STATE_CLASSIFIER_TESTS=6/6 PASS"
+
           curl --fail-with-body --silent --show-error \
             "$API/servers/$SILLYDEV_SERVER_ID/resources" \
             "${AUTH[@]}" > /tmp/resources.json
@@ -53,7 +75,10 @@ jobs:
           STATE=$(python -c 'import json; print(json.load(open("/tmp/resources.json"))["attributes"].get("current_state","unknown"))')
           BOOTING=$(python -c 'import json; print(str(json.load(open("/tmp/resources.json"))["attributes"].get("is_booting",False)).lower())')
 
-          if [[ "$STATE" == "offline" && "$BOOTING" != "true" ]]; then
+          STATE_CLASS=$(classify_server_state "$STATE" "$BOOTING")
+          echo "SERVER_STATE_CLASS=$STATE_CLASS"
+
+          if [[ "$STATE_CLASS" == "OFFLINE" ]]; then
             echo "Server is offline. Sending one start signal."
             CODE=$(curl --silent --show-error --output /tmp/power.json --write-out "%{http_code}" \
               -X POST "$API/servers/$SILLYDEV_SERVER_ID/power" \
@@ -68,7 +93,7 @@ jobs:
             exit 0
           fi
 
-          if [[ "$STATE" == "running" ]]; then
+          if [[ "$STATE_CLASS" == "RUNNING" ]]; then
             echo "Server is already running. No power action taken."
             CODE=$(curl --silent --show-error --output /tmp/status.json --write-out "%{http_code}" --get \
               --data-urlencode "file=/.local/share/ashur/ashur_shadow_status.json" \
@@ -107,13 +132,13 @@ jobs:
             exit 0
           fi
 
-          if [[ "$STATE" == "starting" && "$BOOTING" != "true" ]]; then
+          if [[ "$STATE_CLASS" == "STUCK_STARTING" ]]; then
             echo "::error::SERVER_STARTING_STUCK is_booting=false. The provider reports 'starting' without an active boot."
             echo "::error::No automatic power action was sent; preserve the PAPER worker and investigate provider/runtime logs."
             exit 1
           fi
 
-          if [[ "$BOOTING" == "true" ]]; then
+          if [[ "$STATE_CLASS" == "BOOTING" ]]; then
             echo "Provider confirms an active boot. No duplicate start signal sent."
             exit 0
           fi
