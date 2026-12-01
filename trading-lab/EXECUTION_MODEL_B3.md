@@ -45,6 +45,12 @@ python trading-lab/bybit_l2_capture.py --symbols BTCUSDT ETHUSDT --limit 50 --ou
 
 The collector does not send orders. Its parser has offline fixture tests; CI does not call Bybit or require API credentials. A one-time GitHub-hosted runner smoke request returned HTTP 403 for both BTCUSDT and ETHUSDT, so no live snapshot artifact was produced. Bybit's integration guide states that requests from US and Mainland China IPs are restricted; the exact runner egress location/cause was not independently confirmed. Do not retry rapidly or treat this as a parser failure. The next operational step is to run the collector from an approved non-restricted host/network and retain snapshots independently of Git commits.
 
+### Strict input validation hardening — 2026-12-01
+- Execution-model numeric inputs now reject booleans and non-numeric values rather than silently coercing them to 0/1.
+- L2 parser now requires integer, non-boolean API return codes, capture timestamps and book-age limits; boolean price/quantity levels are rejected.
+- Offline verification: execution model 13/13 tests PASS; combined L2 parser + execution suite 19/19 tests PASS on Python 3.12.
+- This improves deterministic input safety only. It does not provide live order-book calibration or justify changing the worker's fixed-cost assumptions.
+
 ## Limitations still open
 
 1. A single REST snapshot is not a queue-position or latency model. It cannot establish what would have filled after network delay.
