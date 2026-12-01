@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import json
 import sqlite3
 import tempfile
@@ -6,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from prospective_paper_observer import (
-    PaperObserverStore, normalize_status,
+    PaperObserverStore, normalize_status, canonical_json,
     BASELINE_ID, REGISTRY_ID, audit_shadow_database, decode_sqlite_response,
 )
 
