@@ -12,9 +12,10 @@ class SpotExecutionModelTests(unittest.TestCase):
         }
 
     def run_order(self, **kwargs):
-        return simulate_spot_market_order(
-            self.book, side="buy", quantity=1.0, now_ms=10_100, **kwargs
-        )
+        kwargs.setdefault("side", "buy")
+        kwargs.setdefault("quantity", 1.0)
+        kwargs.setdefault("now_ms", 10_100)
+        return simulate_spot_market_order(self.book, **kwargs)
 
     def test_buy_sweeps_asks_and_reports_vwap_and_base_fee(self):
         result = self.run_order()
