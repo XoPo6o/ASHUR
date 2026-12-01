@@ -13,6 +13,10 @@ on:
       - "trading-lab/prospective_candidate_engine.py"
       - "trading-lab/prospective_trade_store.py"
       - "trading-lab/test_prospective_trade_store.py"
+      - "trading-lab/prospective_trade_store.py"
+      - "trading-lab/test_prospective_trade_store.py"
+      - "trading-lab/prospective_trade_store.py"
+      - "trading-lab/test_prospective_trade_store.py"
       - ".github/workflows/prospective-orchestrator-tests.yml"
   push:
     branches: [profit-engineering/b8-orchestrator]
@@ -47,9 +51,8 @@ jobs:
           prospective_market_capture.py prospective_record_adapter.py
           prospective_record_validator.py prospective_shadow_store.py
           prospective_trade_store.py prospective_paper_observer.py prospective_backup.py
-          test_prospective_trade_store.py test_prospective_orchestrator.py test_prospective_paper_observer.py
-          test_prospective_backup.py
-          test_prospective_trade_store.py
+          test_prospective_trade_store.py test_prospective_orchestrator.py
+          test_prospective_paper_observer.py test_prospective_backup.py
       - name: Run orchestrator and observer tests
         working-directory: trading-lab
         run: >-
