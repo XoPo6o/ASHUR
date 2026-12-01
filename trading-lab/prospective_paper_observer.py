@@ -56,6 +56,13 @@ def normalize_status(payload: dict, *, captured_at_utc: str) -> tuple[list[dict]
     captured = datetime.fromisoformat(captured_at_utc.replace("Z", "+00:00"))
     if captured.tzinfo is None or captured.utcoffset() != timezone.utc.utcoffset(captured):
         raise ValueError("capture timestamp must be timezone-aware UTC")
+    heartbeat_age = (captured - parsed).total_seconds()
+    if heartbeat_age < -60:
+        raise ValueError("worker heartbeat is unexpectedly in the future")
+    if heartbeat_age > 15 * 60:
+        raise ValueError("worker heartbeat is stale (older than 15 minutes)")
+    if health.get("all_strategies_ok") is not True or health.get("error_count") != 0:
+        raise ValueError("worker health is not clean; refusing Paper observation")
 
     snapshots, trades = [], []
     seen_accounts = set()
