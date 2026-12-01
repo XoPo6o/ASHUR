@@ -1,6 +1,8 @@
 import unittest
 
-from portfolio_correlation import summarize_return_correlations
+from portfolio_correlation import (
+    summarize_return_correlations, summarize_correlation_bucket_risk,
+)
 
 
 class PortfolioCorrelationTests(unittest.TestCase):
@@ -55,6 +57,37 @@ class PortfolioCorrelationTests(unittest.TestCase):
         b["2026-01-01"] = float("nan")
         with self.assertRaisesRegex(ValueError, "non-finite"):
             summarize_return_correlations({"A": a, "B": b})
+
+    def test_overlapping_conservative_bucket_risk_is_reported_without_netting(self):
+        result = summarize_correlation_bucket_risk({
+            "complete": True,
+            "equity": 1000.0,
+            "open_risk_by_symbol": {
+                "BTC/USDT": 2.0,
+                "BNB/USDT": 3.0,
+                "SOL/USDT": 1.0,
+                "XRP/USDT": 0.5,
+            },
+        })
+        self.assertEqual(result["status"], "COMPLETE")
+        self.assertAlmostEqual(result["buckets"]["CRYPTO_MARKET"]["open_stop_risk"], 6.0)
+        self.assertAlmostEqual(result["buckets"]["MAJOR_CRYPTO"]["open_stop_risk"], 2.0)
+        self.assertAlmostEqual(result["buckets"]["ALT_L1"]["open_stop_risk"], 4.0)
+        self.assertEqual(result["unmapped_symbols"], ["XRP/USDT"])
+
+    def test_incomplete_snapshot_does_not_report_bucket_risk(self):
+        result = summarize_correlation_bucket_risk({
+            "complete": False, "equity": 1000, "open_risk_by_symbol": {},
+        })
+        self.assertEqual(result["status"], "INCOMPLETE_PORTFOLIO")
+        self.assertEqual(result["buckets"], {})
+
+    def test_invalid_bucket_risk_fails_closed(self):
+        with self.assertRaisesRegex(ValueError, "not numeric, not boolean"):
+            summarize_correlation_bucket_risk({
+                "complete": True, "equity": 1000,
+                "open_risk_by_symbol": {"BTC/USDT": True},
+            })
 
     def test_invalid_threshold_fails(self):
         with self.assertRaisesRegex(ValueError, "high_correlation_threshold"):
