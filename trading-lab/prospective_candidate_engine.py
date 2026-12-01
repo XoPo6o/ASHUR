@@ -135,7 +135,7 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
     for i in range(warmup, len(x)):
         bar, prev = x.iloc[i], x.iloc[i-1]
         was_flat_at_open = position is None
-        bar_close = bar["timestamp"] + pd.Timedelta(milliseconds=interval_ms)
+        bar_close = bar["timestamp"] + pd.Timedelta(interval_ms, unit="ms")
         bar_day = (bar_close - pd.Timedelta(1, unit="ns")).date().isoformat()
         if current_day is None:
             current_day = bar_day
