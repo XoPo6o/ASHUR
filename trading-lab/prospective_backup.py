@@ -168,6 +168,16 @@ def create_backup(s3, *, bucket: str, databases: dict[str, str | Path],
     return {"backup_id": backup_id, "manifest_key": manifest_key, "objects": objects}
 
 
+def _fsync_directory(path: str | Path) -> None:
+    """Persist directory-entry updates on POSIX filesystems."""
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    descriptor = os.open(path, flags)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 def restore_backup(s3, *, bucket: str, manifest_key: str,
                    encryption_key: bytes, destination: str | Path) -> dict:
     manifest_response = s3.get_object(Bucket=bucket, Key=manifest_key)
@@ -243,10 +253,16 @@ def restore_backup(s3, *, bucket: str, manifest_key: str,
                 "path": str(target_dir / output.name),
                 "sha256": digest,
             })
+        # Persist the staged filenames before publishing the directory.
+        _fsync_directory(staging_dir)
         os.replace(staging_dir, target_dir)
     except Exception:
         shutil.rmtree(staging_dir, ignore_errors=True)
         raise
+    # The rename is visible now; persist its parent entry as a separate step.
+    # If this fails, report the durability uncertainty without deleting the
+    # already-published, fully verified restore.
+    _fsync_directory(target_dir.parent)
     return {"backup_id": backup_id, "restored": restored, "valid": True}
 
 
