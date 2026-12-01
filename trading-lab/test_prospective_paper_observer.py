@@ -134,6 +134,27 @@ class ProspectivePaperObserverTests(unittest.TestCase):
             self.assertTrue(result["valid"])
             self.assertEqual(result["account_trade_count"], result["sqlite_trade_count"])
 
+
+    def test_sqlite_reconciliation_rejects_orphan_strategy_trades(self):
+        payload = status_payload()
+        with tempfile.TemporaryDirectory() as temp:
+            db_path = Path(temp) / "shadow.db"
+            with sqlite3.connect(db_path) as db:
+                db.execute("CREATE TABLE ashur_meta(key TEXT PRIMARY KEY,value TEXT)")
+                db.execute("INSERT INTO ashur_meta VALUES('paper_baseline_id',?)", (BASELINE_ID,))
+                db.execute("CREATE TABLE shadow_trades(strategy_id TEXT NOT NULL)")
+                for account in payload["accounts"]:
+                    for _ in range(account["trades"]):
+                        db.execute("INSERT INTO shadow_trades VALUES(?)", (account["strategy_id"],))
+                db.execute("INSERT INTO shadow_trades VALUES('UNEXPECTED_STRATEGY')")
+            result = audit_shadow_database(db_path.read_bytes(), payload["accounts"])
+            self.assertFalse(result["valid"])
+            self.assertIn("UNEXPECTED_STRATEGY", result["trade_count_mismatches"])
+            self.assertEqual(
+                result["trade_count_mismatches"]["UNEXPECTED_STRATEGY"]["reason"],
+                "unexpected_strategy_in_sqlite",
+            )
+
     def test_sqlite_reconciliation_fails_on_trade_count_mismatch(self):
         payload = status_payload()
         with tempfile.TemporaryDirectory() as temp:
