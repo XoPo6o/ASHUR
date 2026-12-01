@@ -18,7 +18,8 @@ class ProspectiveRecordAdapterTests(unittest.TestCase):
         x=prepare_candidate_frame(frame)
         daily,trades=replay_daily(x,"EMA20_RECLAIM_TREND","BTC/USDT","15m")
         records=adapt_daily_records(
-            daily,trades,candidate_id="EMA20_RECLAIM_TREND_BTCUSDT_15m",\n            symbol="BTC/USDT",timeframe="15m",candidate_version="v1",
+            daily,trades,candidate_id="EMA20_RECLAIM_TREND_BTCUSDT_15m",
+            symbol="BTC/USDT",timeframe="15m",candidate_version="v1",
             source_commit="a"*40,
         )
         self.assertGreater(len(records),0)
@@ -27,7 +28,8 @@ class ProspectiveRecordAdapterTests(unittest.TestCase):
 
     def test_invalid_source_sha_fails_closed(self):
         with self.assertRaisesRegex(ValueError,"40-character"):
-            adapt_daily_records([],[],candidate_id="x",symbol="BTC/USDT",timeframe="15m",\n                                candidate_version="v1",source_commit="bad")
+            adapt_daily_records([],[],candidate_id="x",symbol="BTC/USDT",timeframe="15m",
+                                candidate_version="v1",source_commit="bad")
 
 
 if __name__=="__main__":
