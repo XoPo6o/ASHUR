@@ -38,6 +38,10 @@ class ProspectiveShadowStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "registry_id"):
             self.store.append(sample(registry_id="OTHER-REGISTRY"))
 
+    def test_record_baseline_mismatch_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "baseline_id"):
+            self.store.append(sample(baseline_id="other-baseline"))
+
     def test_store_identity_cannot_be_reused_for_another_baseline(self):
         with self.assertRaisesRegex(ValueError, "identity mismatch"):
             ProspectiveShadowStore(
