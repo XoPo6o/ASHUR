@@ -100,6 +100,18 @@ class SpotExecutionModelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "crossed or locked"):
             simulate_spot_market_order(crossed, side="buy", quantity=1, now_ms=10_100)
 
+    def test_boolean_execution_parameters_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "quantity must be numeric, not boolean"):
+            self.run_order(quantity=True)
+        with self.assertRaisesRegex(ValueError, "taker_fee_rate must be numeric, not boolean"):
+            self.run_order(taker_fee_rate=True)
+        bad_book = {
+            **self.book,
+            "asks": [[True, "1.0"]],
+        }
+        with self.assertRaisesRegex(ValueError, "boolean"):
+            simulate_spot_market_order(bad_book, side="buy", quantity=1.0, now_ms=10_100)
+
     def test_invalid_numbers_and_sides_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "side must"):
             self.run_order(side="short")
