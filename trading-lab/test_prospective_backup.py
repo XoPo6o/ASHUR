@@ -2,6 +2,7 @@ import io
 import hashlib
 import hmac
 import json
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -158,6 +159,32 @@ class ProspectiveBackupTests(unittest.TestCase):
                 )
             self.assertEqual(sentinel.read_text(), "do not overwrite")
 
+
+
+    def test_restore_fsyncs_database_files_and_directory_entries(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                with sqlite3.connect(path):
+                    pass
+                sources[name] = path
+            s3 = FakeS3()
+            backup = create_backup(
+                s3, bucket="ashur-private", databases=sources,
+                encryption_key=self.key,
+                now=datetime(2026, 12, 1, tzinfo=timezone.utc),
+            )
+            destination = Path(temp) / "durable-restore"
+            with patch("prospective_backup.os.fsync", wraps=os.fsync) as sync:
+                result = restore_backup(
+                    s3, bucket="ashur-private", manifest_key=backup["manifest_key"],
+                    encryption_key=self.key, destination=destination,
+                )
+            self.assertTrue(result["valid"])
+            # Four database files, the staging directory, and its parent
+            # directory after the atomic rename.
+            self.assertEqual(sync.call_count, len(DATABASE_NAMES) + 2)
 
     def test_restore_publishes_all_databases_atomically(self):
         with tempfile.TemporaryDirectory() as temp:
