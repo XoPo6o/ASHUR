@@ -15,7 +15,12 @@ DEFAULT_TAKER_FEE_RATE = 0.001  # Bybit VIP 0 crypto-spot reference; verify acco
 
 
 def _positive(value: Any, field: str, *, allow_zero: bool = False) -> float:
-    number = float(value)
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be numeric, not boolean")
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{field} must be numeric") from exc
     if not math.isfinite(number) or (number < 0 if allow_zero else number <= 0):
         qualifier = "non-negative" if allow_zero else "positive"
         raise ValueError(f"{field} must be finite and {qualifier}")
