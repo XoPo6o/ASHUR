@@ -235,17 +235,54 @@ class PaperObserverStore:
     def audit(self) -> dict:
         with sqlite3.connect(self.path) as db:
             integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
-            snapshots = db.execute("SELECT snapshot_json,snapshot_sha256 FROM account_snapshots").fetchall()
-            trades = db.execute("SELECT trade_json,trade_sha256 FROM paper_trades").fetchall()
-        bad_snapshots = sum(hashlib.sha256(raw.encode()).hexdigest() != digest for raw, digest in snapshots)
-        bad_trades = sum(hashlib.sha256(raw.encode()).hexdigest() != digest for raw, digest in trades)
+            metadata = dict(db.execute("SELECT key,value FROM metadata"))
+            snapshots = db.execute(
+                "SELECT strategy_id,utc_date,snapshot_json,snapshot_sha256 FROM account_snapshots"
+            ).fetchall()
+            trades = db.execute(
+                "SELECT strategy_id,observer_trade_key,trade_json,trade_sha256 FROM paper_trades"
+            ).fetchall()
+        expected_metadata = {"registry_id": REGISTRY_ID, "baseline_id": BASELINE_ID}
+        metadata_valid = metadata == expected_metadata
+        snapshot_errors, trade_errors = [], []
+        for strategy_id, utc_date, raw, digest in snapshots:
+            key = (strategy_id, utc_date)
+            if hashlib.sha256(raw.encode()).hexdigest() != digest:
+                snapshot_errors.append(f"hash mismatch: {key}")
+                continue
+            try:
+                item = json.loads(raw)
+                if (not isinstance(item, dict) or item.get("registry_id") != REGISTRY_ID
+                        or item.get("baseline_id") != BASELINE_ID
+                        or item.get("strategy_id") != strategy_id
+                        or item.get("utc_date") != utc_date
+                        or strategy_id not in EXPECTED_STRATEGIES):
+                    raise ValueError("snapshot identity mismatch")
+            except (TypeError, ValueError, json.JSONDecodeError) as exc:
+                snapshot_errors.append(f"invalid snapshot {key}: {exc}")
+        for strategy_id, trade_key, raw, digest in trades:
+            key = (strategy_id, trade_key)
+            if hashlib.sha256(raw.encode()).hexdigest() != digest:
+                trade_errors.append(f"hash mismatch: {key}")
+                continue
+            try:
+                item = json.loads(raw)
+                if (not isinstance(item, dict) or item.get("registry_id") != REGISTRY_ID
+                        or item.get("baseline_id") != BASELINE_ID
+                        or item.get("strategy_id") != strategy_id
+                        or item.get("observer_trade_key") != trade_key
+                        or strategy_id not in EXPECTED_STRATEGIES):
+                    raise ValueError("trade identity mismatch")
+            except (TypeError, ValueError, json.JSONDecodeError) as exc:
+                trade_errors.append(f"invalid trade {key}: {exc}")
         return {
             "sqlite_integrity": integrity,
             "snapshot_count": len(snapshots),
             "trade_count": len(trades),
-            "snapshot_hash_errors": bad_snapshots,
-            "trade_hash_errors": bad_trades,
-            "valid": integrity == "ok" and bad_snapshots == 0 and bad_trades == 0,
+            "snapshot_errors": snapshot_errors,
+            "trade_errors": trade_errors,
+            "metadata_valid": metadata_valid,
+            "valid": integrity == "ok" and metadata_valid and not snapshot_errors and not trade_errors,
         }
 
 
