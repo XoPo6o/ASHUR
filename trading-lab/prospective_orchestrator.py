@@ -220,8 +220,12 @@ def run_cohort(*, capture_db: str, shadow_db: str, trade_db: str,
 
     capture_audit = capture.audit()
     trade_audit = trades_store.audit()
-    if not capture_audit["valid"] or not trade_audit["valid"]:
-        raise RuntimeError("B8 storage integrity audit failed")
+    shadow_audit = shadow.audit_integrity()
+    if not capture_audit["valid"] or not trade_audit["valid"] or not shadow_audit["valid"]:
+        raise RuntimeError(
+            "B8 post-replay storage integrity audit failed: "
+            f"capture={capture_audit}, trades={trade_audit}, shadow={shadow_audit}"
+        )
     return {
         "registry_id": REGISTRY_ID,
         "baseline_id": BASELINE_ID,
@@ -238,7 +242,7 @@ def run_cohort(*, capture_db: str, shadow_db: str, trade_db: str,
         "current_utc_day_marks_skipped": skipped_current_day,
         "capture_audit": capture_audit,
         "trade_audit": trade_audit,
-        "shadow_sqlite_integrity": shadow.integrity_check(),
+        "shadow_audit": shadow_audit,
         "mode": "PAPER_ONLY_RESEARCH_NO_ORDER_CAPABILITY",
     }
 
