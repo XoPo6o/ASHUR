@@ -2,7 +2,7 @@
   "schema_version": 1,
   "registry_id": "ASHUR-PROFIT-ENGINEERING-2026-12-01",
   "status": "FROZEN_RESEARCH_REGISTRY",
-  "created_at_utc": "2026-12-01T00:00:00Z",
+  "created_at_utc": "2026-12-01T09:10:44Z",
   "purpose": "Record the currently reproducible 48 cross-asset candidates and six exact-live PAPER strategies before interpreting multiple-testing diagnostics.",
   "known_trial_count": 54,
   "trial_count_semantics": "Documented minimum for this registered batch, not an exhaustive count of every historical experiment. Earlier unregistered experiments may increase the true trial count.",
