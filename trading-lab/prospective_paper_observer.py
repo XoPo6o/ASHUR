@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import sqlite3
@@ -33,6 +34,20 @@ EXPECTED_ACCOUNTS = len(EXPECTED_STRATEGIES)
 def canonical_json(value: dict) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"),
                       ensure_ascii=False, allow_nan=False)
+
+
+def _finite_account_number(account: dict, key: str, *, positive: bool = False) -> float:
+    value = account.get(key)
+    if isinstance(value, bool):
+        raise ValueError(f"account {key} must be numeric, not boolean")
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"account {key} must be numeric") from exc
+    if not math.isfinite(number) or (positive and number <= 0):
+        qualifier = "finite and positive" if positive else "finite"
+        raise ValueError(f"account {key} must be {qualifier}")
+    return number
 
 
 def normalize_status(payload: dict, *, captured_at_utc: str) -> tuple[list[dict], list[dict], dict]:
@@ -61,7 +76,10 @@ def normalize_status(payload: dict, *, captured_at_utc: str) -> tuple[list[dict]
         raise ValueError("worker heartbeat is unexpectedly in the future")
     if heartbeat_age > 15 * 60:
         raise ValueError("worker heartbeat is stale (older than 15 minutes)")
-    if health.get("all_strategies_ok") is not True or health.get("error_count") != 0:
+    error_count = health.get("error_count")
+    if (health.get("all_strategies_ok") is not True
+            or isinstance(error_count, bool) or not isinstance(error_count, int)
+            or error_count != 0):
         raise ValueError("worker health is not clean; refusing Paper observation")
 
     snapshots, trades = [], []
@@ -73,6 +91,13 @@ def normalize_status(payload: dict, *, captured_at_utc: str) -> tuple[list[dict]
         if strategy_id in seen_accounts:
             raise ValueError(f"duplicate Paper strategy account: {strategy_id}")
         seen_accounts.add(strategy_id)
+        for field in ("equity", "net_pnl", "realized_pnl", "unrealized_pnl", "fees"):
+            _finite_account_number(account, field)
+        trade_count = account.get("trades")
+        if isinstance(trade_count, bool) or not isinstance(trade_count, int) or trade_count < 0:
+            raise ValueError("account trades must be a non-negative integer")
+        if account.get("last_price") is not None:
+            _finite_account_number(account, "last_price", positive=True)
         snapshot = {
             "registry_id": REGISTRY_ID,
             "baseline_id": BASELINE_ID,
