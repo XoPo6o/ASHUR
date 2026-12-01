@@ -164,10 +164,14 @@ class PortfolioRiskTests(unittest.TestCase):
         self.assertIsNotNone(hard["hard_latch_at"])
 
         day_two = datetime(2026, 12, 1, 1, 0, tzinfo=timezone.utc)
-        recovered = update_persistent_latches(conn, equity=5900, now=day_two)
+        with self.assertRaisesRegex(ValueError, "UTC day rollover requires explicit"):
+            update_persistent_latches(conn, equity=5900, now=day_two)
+        recovered = update_persistent_latches(
+            conn, equity=5900, now=day_two, new_day_start_equity=6000
+        )
         self.assertFalse(recovered["daily_latched"])
         self.assertTrue(recovered["hard_latched"])
-        self.assertEqual(recovered["daily_start_equity"], 5900)
+        self.assertEqual(recovered["daily_start_equity"], 6000)
         conn.close()
 
     def test_high_watermark_never_moves_down(self):
