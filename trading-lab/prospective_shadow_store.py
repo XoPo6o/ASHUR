@@ -140,10 +140,12 @@ class ProspectiveShadowStore:
         return json.loads(canonical)
 
     def audit(self, *, expected_candidate_ids: Iterable[str], expected_utc_dates: Iterable[str]) -> dict[str, Any]:
+        candidate_ids = set(expected_candidate_ids)
+        utc_dates = set(expected_utc_dates)
         expected = {
             (candidate, day)
-            for candidate in set(expected_candidate_ids)
-            for day in set(expected_utc_dates)
+            for candidate in candidate_ids
+            for day in utc_dates
         }
         with self._connect() as conn:
             rows = conn.execute(
