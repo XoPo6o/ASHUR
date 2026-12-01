@@ -1,9 +1,11 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 from prospective_orchestrator import (
-    EXPECTED_CANDIDATE_COUNT, TIMEFRAMES, parse_utc_midnight, persist_record,
+    EXPECTED_CANDIDATE_COUNT, TIMEFRAMES, audit_stores_before_replay,
+    parse_utc_midnight, persist_record,
 )
 from prospective_candidate_engine import CANDIDATES
 from prospective_market_capture import SYMBOLS
@@ -29,6 +31,32 @@ class ProspectiveOrchestratorTests(unittest.TestCase):
             parse_utc_midnight("2026-12-02T00:15:00Z")
         with self.assertRaisesRegex(ValueError, "timezone-aware UTC"):
             parse_utc_midnight("2026-12-02T00:00:00")
+
+    def test_store_preflight_rejects_corrupt_capture_before_replay(self):
+        capture, shadow, trades = Mock(), Mock(), Mock()
+        capture.audit.return_value = {"valid": False}
+        trades.audit.return_value = {"valid": True}
+        shadow.integrity_check.return_value = "ok"
+        with self.assertRaisesRegex(RuntimeError, "market-capture preflight"):
+            audit_stores_before_replay(capture, shadow, trades)
+        trades.audit.assert_called_once()
+        shadow.integrity_check.assert_called_once()
+
+    def test_store_preflight_rejects_corrupt_trade_journal(self):
+        capture, shadow, trades = Mock(), Mock(), Mock()
+        capture.audit.return_value = {"valid": True}
+        trades.audit.return_value = {"valid": False}
+        shadow.integrity_check.return_value = "ok"
+        with self.assertRaisesRegex(RuntimeError, "simulated-trade preflight"):
+            audit_stores_before_replay(capture, shadow, trades)
+
+    def test_store_preflight_rejects_corrupt_shadow_database(self):
+        capture, shadow, trades = Mock(), Mock(), Mock()
+        capture.audit.return_value = {"valid": True}
+        trades.audit.return_value = {"valid": True}
+        shadow.integrity_check.return_value = "database disk image is malformed"
+        with self.assertRaisesRegex(RuntimeError, "prospective-shadow preflight"):
+            audit_stores_before_replay(capture, shadow, trades)
 
     def test_daily_record_retry_is_idempotent(self):
         with tempfile.TemporaryDirectory() as temp:
