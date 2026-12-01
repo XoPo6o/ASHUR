@@ -85,7 +85,7 @@ class PortfolioRiskObserverTests(unittest.TestCase):
             )
             conn.execute(
                 "UPDATE shadow_marks SET updated_at=? WHERE strategy_id='A'",
-                ("2026-12-01T12:00:00+02:00",),
+                ("2026-12-01T13:30:00+02:00",),
             )
             conn.execute(
                 "INSERT INTO shadow_marks VALUES (?,?,?)",
