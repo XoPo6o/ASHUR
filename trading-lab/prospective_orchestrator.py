@@ -125,17 +125,17 @@ def audit_stores_before_replay(capture: MarketCaptureStore,
     """Reject damaged pre-existing research stores before appending any new results."""
     capture_audit = capture.audit()
     trade_audit = trades_store.audit()
-    shadow_integrity = shadow.integrity_check()
+    shadow_audit = shadow.audit_integrity()
     if not capture_audit.get("valid"):
         raise RuntimeError("B8 market-capture preflight audit failed")
     if not trade_audit.get("valid"):
         raise RuntimeError("B8 simulated-trade preflight audit failed")
-    if shadow_integrity != "ok":
-        raise RuntimeError(f"B8 prospective-shadow preflight integrity failed: {shadow_integrity}")
+    if not shadow_audit.get("valid"):
+        raise RuntimeError(f"B8 prospective-shadow preflight audit failed: {shadow_audit}")
     return {
         "capture_audit": capture_audit,
         "trade_audit": trade_audit,
-        "shadow_sqlite_integrity": shadow_integrity,
+        "shadow_audit": shadow_audit,
     }
 
 
