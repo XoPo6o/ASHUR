@@ -1,0 +1,66 @@
+name: ASHUR vs Fedya six-strategy signal parity
+
+on:
+  push:
+    branches:
+      - profit-engineering/freqtrade-comparison
+    paths:
+      - "trading-lab/freqtrade/**"
+      - "trading-lab/test_fedya_keltner_parity.py"
+      - "trading-lab/strategy_lab_v3.py"
+      - "trading-lab/live_shadow_worker.py"
+      - "trading-lab/news_intelligence.py"
+      - ".github/workflows/fedya-parity.yml"
+  pull_request:
+    branches:
+      - ashur-live-shadow
+    paths:
+      - "trading-lab/freqtrade/**"
+      - "trading-lab/test_fedya_keltner_parity.py"
+      - "trading-lab/strategy_lab_v3.py"
+      - ".github/workflows/fedya-parity.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  keltner-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out isolated comparison branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install numerical dependencies
+        run: python -m pip install "numpy<3" "pandas<3"
+      - name: Compile Freqtrade adapter and parity helper
+        working-directory: trading-lab
+        run: python -m py_compile freqtrade/user_data/strategies/ashur_keltner_signals.py freqtrade/user_data/strategies/AshurBnb4hKeltnerParity.py test_fedya_keltner_parity.py live_shadow_worker.py news_intelligence.py
+      - name: Load all six strategies in the official Freqtrade runtime
+        run: |
+          output=$(docker run --rm \
+            -v "$GITHUB_WORKSPACE/trading-lab/freqtrade/user_data/strategies:/tmp/ashur-strategies:ro" \
+            freqtradeorg/freqtrade:stable \
+            list-strategies --strategy-path /tmp/ashur-strategies --no-color)
+          echo "$output"
+          echo "$output" | grep -q "DUPLICATE NAME" && exit 1
+          echo "$output" | grep -q "LOAD FAILED" && exit 1
+          for strategy in \
+            AshurBnb4hKeltnerParity \
+            AshurBnb4hAdxTrendParity \
+            AshurBnb1hDonchianAdx25Parity \
+            AshurBnb15mEmaTrendParity \
+            AshurSol4hDonchianVolParity \
+            AshurBnb1dDonchian55Parity; do
+            echo "$output" | grep -q "$strategy" || exit 1
+          done
+      - name: Compare all six candle-level entry and exit flags with ASHUR
+        working-directory: trading-lab
+        run: python -m unittest -v test_fedya_keltner_parity.py
