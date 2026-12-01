@@ -1,0 +1,234 @@
+"""Read-only observer for the six existing ASHUR Paper accounts.
+
+It reads SillyDev status JSON only. It has no write path to SillyDev, the worker,
+the trading ledger, the baseline, or the exchange. Output is a separate research DB.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import sqlite3
+import urllib.parse
+import urllib.request
+
+API_BASE = "https://sillydev.co.uk/panel/api/client"
+STATUS_PATH = "/.local/share/ashur/ashur_shadow_status.json"
+REGISTRY_ID = "ASHUR-PROFIT-ENGINEERING-2026-12-01"
+BASELINE_ID = "ashur-paper-30d-2026-11-25-v2"
+EXPECTED_ACCOUNTS = 6
+
+
+def canonical_json(value: dict) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=False, allow_nan=False)
+
+
+def normalize_status(payload: dict, *, captured_at_utc: str) -> tuple[list[dict], list[dict], dict]:
+    if not isinstance(payload, dict):
+        raise ValueError("status payload must be an object")
+    if payload.get("mode") != "PAPER_ONLY":
+        raise ValueError("observer refuses non-PAPER_ONLY runtime")
+    experiment = payload.get("experiment") or {}
+    if experiment.get("baseline_id") != BASELINE_ID:
+        raise ValueError("Paper baseline ID mismatch")
+    health = payload.get("worker_health") or {}
+    accounts = payload.get("accounts")
+    if not isinstance(accounts, list) or len(accounts) != EXPECTED_ACCOUNTS:
+        raise ValueError("expected exactly six Paper accounts")
+    heartbeat = payload.get("updated_at")
+    if not heartbeat:
+        raise ValueError("missing worker heartbeat")
+    parsed = datetime.fromisoformat(heartbeat.replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+        raise ValueError("worker heartbeat must be timezone-aware UTC")
+    captured = datetime.fromisoformat(captured_at_utc.replace("Z", "+00:00"))
+    if captured.tzinfo is None or captured.utcoffset() != timezone.utc.utcoffset(captured):
+        raise ValueError("capture timestamp must be timezone-aware UTC")
+
+    snapshots, trades = [], []
+    seen_accounts = set()
+    for account in accounts:
+        strategy_id = account.get("strategy_id")
+        if not isinstance(strategy_id, str) or not strategy_id.strip():
+            raise ValueError("account has missing strategy_id")
+        if strategy_id in seen_accounts:
+            raise ValueError(f"duplicate Paper strategy account: {strategy_id}")
+        seen_accounts.add(strategy_id)
+        snapshot = {
+            "registry_id": REGISTRY_ID,
+            "baseline_id": BASELINE_ID,
+            "strategy_id": strategy_id,
+            "captured_at_utc": captured.isoformat(),
+            "utc_date": captured.date().isoformat(),
+            "worker_updated_at_utc": parsed.isoformat(),
+            "mode": payload["mode"],
+            "equity": account.get("equity"),
+            "net_pnl": account.get("net_pnl"),
+            "realized_pnl": account.get("realized_pnl"),
+            "unrealized_pnl": account.get("unrealized_pnl"),
+            "trades": account.get("trades"),
+            "fees": account.get("fees"),
+            "last_price": account.get("last_price"),
+            "position": account.get("position"),
+            "protection_status": account.get("protection_status"),
+            "worker_health": health,
+        }
+        snapshots.append(snapshot)
+        recent = account.get("recent_trades_30d") or []
+        if not isinstance(recent, list):
+            raise ValueError(f"recent_trades_30d must be a list for {strategy_id}")
+        for trade in recent:
+            if not isinstance(trade, dict):
+                raise ValueError("Paper trade must be an object")
+            raw = dict(trade)
+            raw["registry_id"] = REGISTRY_ID
+            raw["baseline_id"] = BASELINE_ID
+            raw["strategy_id"] = strategy_id
+            if raw.get("id") in (None, ""):
+                raw["observer_trade_key"] = hashlib.sha256(canonical_json(raw).encode()).hexdigest()
+            else:
+                raw["observer_trade_key"] = str(raw["id"])
+            trades.append(raw)
+    if len(seen_accounts) != EXPECTED_ACCOUNTS:
+        raise ValueError("Paper account identity set is incomplete")
+    return snapshots, trades, {
+        "mode": payload["mode"],
+        "baseline_id": experiment.get("baseline_id"),
+        "heartbeat": parsed.isoformat(),
+        "worker_health": health,
+        "account_count": len(snapshots),
+    }
+
+
+class PaperObserverStore:
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        if str(path) == ":memory:":
+            raise ValueError("Paper observer requires a durable file path")
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(self.path) as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA synchronous=FULL")
+            db.execute("CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
+            db.execute("""CREATE TABLE IF NOT EXISTS account_snapshots(
+                strategy_id TEXT NOT NULL,captured_at_utc TEXT NOT NULL,utc_date TEXT NOT NULL,
+                snapshot_json TEXT NOT NULL,snapshot_sha256 TEXT NOT NULL,
+                PRIMARY KEY(strategy_id,captured_at_utc))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS paper_trades(
+                strategy_id TEXT NOT NULL,observer_trade_key TEXT NOT NULL,
+                trade_json TEXT NOT NULL,trade_sha256 TEXT NOT NULL,
+                PRIMARY KEY(strategy_id,observer_trade_key))""")
+            for table in ("account_snapshots", "paper_trades"):
+                db.execute(f"CREATE TRIGGER IF NOT EXISTS {table}_no_update BEFORE UPDATE ON {table} BEGIN SELECT RAISE(ABORT,'append-only'); END")
+                db.execute(f"CREATE TRIGGER IF NOT EXISTS {table}_no_delete BEFORE DELETE ON {table} BEGIN SELECT RAISE(ABORT,'append-only'); END")
+            expected = {"registry_id": REGISTRY_ID, "baseline_id": BASELINE_ID}
+            existing = dict(db.execute("SELECT key,value FROM metadata"))
+            if existing and existing != expected:
+                raise ValueError("Paper observer store identity mismatch")
+            if not existing:
+                db.executemany("INSERT INTO metadata VALUES (?,?)", sorted(expected.items()))
+
+    def append(self, snapshots: list[dict], trades: list[dict]) -> dict:
+        inserted_snapshots = inserted_trades = duplicate_snapshots = duplicate_trades = 0
+        with sqlite3.connect(self.path) as db:
+            db.execute("PRAGMA synchronous=FULL")
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                for item in snapshots:
+                    raw = canonical_json(item)
+                    digest = hashlib.sha256(raw.encode()).hexdigest()
+                    key = (item["strategy_id"], item["captured_at_utc"])
+                    old = db.execute(
+                        "SELECT snapshot_json,snapshot_sha256 FROM account_snapshots WHERE strategy_id=? AND captured_at_utc=?",
+                        key,
+                    ).fetchone()
+                    if old:
+                        if old != (raw, digest):
+                            raise ValueError(f"conflicting Paper snapshot: {key}")
+                        duplicate_snapshots += 1
+                    else:
+                        db.execute("INSERT INTO account_snapshots VALUES (?,?,?,?,?)",
+                                   (key[0], key[1], item["utc_date"], raw, digest))
+                        inserted_snapshots += 1
+                for item in trades:
+                    raw = canonical_json(item)
+                    digest = hashlib.sha256(raw.encode()).hexdigest()
+                    key = (item["strategy_id"], item["observer_trade_key"])
+                    old = db.execute(
+                        "SELECT trade_json,trade_sha256 FROM paper_trades WHERE strategy_id=? AND observer_trade_key=?",
+                        key,
+                    ).fetchone()
+                    if old:
+                        if old != (raw, digest):
+                            raise ValueError(f"conflicting Paper trade: {key}")
+                        duplicate_trades += 1
+                    else:
+                        db.execute("INSERT INTO paper_trades VALUES (?,?,?,?)",
+                                   (key[0], key[1], raw, digest))
+                        inserted_trades += 1
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+        return {
+            "snapshots_inserted": inserted_snapshots,
+            "snapshots_unchanged_retries": duplicate_snapshots,
+            "trades_inserted": inserted_trades,
+            "trades_unchanged_retries": duplicate_trades,
+        }
+
+    def audit(self) -> dict:
+        with sqlite3.connect(self.path) as db:
+            integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
+            snapshots = db.execute("SELECT snapshot_json,snapshot_sha256 FROM account_snapshots").fetchall()
+            trades = db.execute("SELECT trade_json,trade_sha256 FROM paper_trades").fetchall()
+        bad_snapshots = sum(hashlib.sha256(raw.encode()).hexdigest() != digest for raw, digest in snapshots)
+        bad_trades = sum(hashlib.sha256(raw.encode()).hexdigest() != digest for raw, digest in trades)
+        return {
+            "sqlite_integrity": integrity,
+            "snapshot_count": len(snapshots),
+            "trade_count": len(trades),
+            "snapshot_hash_errors": bad_snapshots,
+            "trade_hash_errors": bad_trades,
+            "valid": integrity == "ok" and bad_snapshots == 0 and bad_trades == 0,
+        }
+
+
+def fetch_runtime_status(api_key: str, server_id: str, *, opener=urllib.request.urlopen) -> dict:
+    if not api_key or not server_id:
+        raise ValueError("SILLYDEV_API_KEY and SILLYDEV_SERVER_ID are required")
+    query = urllib.parse.urlencode({"file": STATUS_PATH})
+    url = f"{API_BASE}/servers/{urllib.parse.quote(server_id, safe='')}/files/contents?{query}"
+    request = urllib.request.Request(url, headers={
+        "Authorization": f"Bearer {api_key}", "Accept": "application/json",
+    })
+    with opener(request, timeout=20) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    # Runtime audit confirms the endpoint returns the status JSON as the top-level object.
+    return payload
+
+
+def main() -> None:
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--observer-db", required=True)
+    args = parser.parse_args()
+    api_key = os.environ.get("SILLYDEV_API_KEY", "")
+    server_id = os.environ.get("SILLYDEV_SERVER_ID", "")
+    captured = datetime.now(timezone.utc).isoformat()
+    status = fetch_runtime_status(api_key, server_id)
+    snapshots, trades, health = normalize_status(status, captured_at_utc=captured)
+    store = PaperObserverStore(args.observer_db)
+    result = store.append(snapshots, trades)
+    output = {"health": health, "persist": result, "audit": store.audit(),
+              "mode": "READ_ONLY_PAPER_OBSERVER"}
+    print(json.dumps(output, ensure_ascii=False, indent=2))
+    if not output["audit"]["valid"]:
+        raise SystemExit("Paper observer storage audit failed")
+
+
+if __name__ == "__main__":
+    main()
