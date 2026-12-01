@@ -74,6 +74,22 @@ class PortfolioRiskTests(unittest.TestCase):
                 now=now,
             )
 
+    def test_first_initialization_requires_explicit_historical_baselines(self):
+        conn = sqlite3.connect(":memory:")
+        now = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "requires explicit historical"):
+            update_persistent_latches(conn, equity=5800, now=now)
+        initialized = update_persistent_latches(
+            conn, equity=5800, now=now,
+            initial_peak_equity=6000,
+            initial_daily_start_equity=5900,
+        )
+        self.assertEqual(initialized["peak_equity"], 6000)
+        self.assertEqual(initialized["daily_start_equity"], 5900)
+        self.assertTrue(initialized["daily_latched"])
+        self.assertFalse(initialized["hard_latched"])
+        conn.close()
+
     def test_risk_state_survives_reopen_and_does_not_touch_baseline(self):
         handle, path = tempfile.mkstemp(suffix=".sqlite")
         os.close(handle)
@@ -85,7 +101,7 @@ class PortfolioRiskTests(unittest.TestCase):
                 ("ashur-paper-30d-2026-11-25-v2",),
             )
             day_one = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
-            update_persistent_latches(first, equity=6000, now=day_one)
+            update_persistent_latches(first, equity=6000, now=day_one, initial_peak_equity=6000, initial_daily_start_equity=6000)
             update_persistent_latches(first, equity=5500, now=day_one)
             first.commit()
             first.close()
@@ -136,7 +152,7 @@ class PortfolioRiskTests(unittest.TestCase):
         conn.row_factory = sqlite3.Row
         init_risk_state(conn)
         day_one = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
-        first = update_persistent_latches(conn, equity=6000, now=day_one)
+        first = update_persistent_latches(conn, equity=6000, now=day_one, initial_peak_equity=6000, initial_daily_start_equity=6000)
         self.assertFalse(first["would_block_new_entries"])
 
         daily = update_persistent_latches(conn, equity=5870, now=day_one)
@@ -158,7 +174,7 @@ class PortfolioRiskTests(unittest.TestCase):
         conn = sqlite3.connect(":memory:")
         conn.row_factory = sqlite3.Row
         now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
-        update_persistent_latches(conn, equity=6000, now=now)
+        update_persistent_latches(conn, equity=6000, now=now, initial_peak_equity=6000, initial_daily_start_equity=6000)
         lower = update_persistent_latches(conn, equity=5900, now=now)
         self.assertEqual(lower["peak_equity"], 6000)
         conn.close()
