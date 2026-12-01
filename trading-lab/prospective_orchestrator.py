@@ -119,6 +119,26 @@ def persist_record(store: ProspectiveShadowStore, record: dict) -> str:
     return store.append(record)
 
 
+def audit_stores_before_replay(capture: MarketCaptureStore,
+                              shadow: ProspectiveShadowStore,
+                              trades_store: ProspectiveTradeStore) -> dict:
+    """Reject damaged pre-existing research stores before appending any new results."""
+    capture_audit = capture.audit()
+    trade_audit = trades_store.audit()
+    shadow_integrity = shadow.integrity_check()
+    if not capture_audit.get("valid"):
+        raise RuntimeError("B8 market-capture preflight audit failed")
+    if not trade_audit.get("valid"):
+        raise RuntimeError("B8 simulated-trade preflight audit failed")
+    if shadow_integrity != "ok":
+        raise RuntimeError(f"B8 prospective-shadow preflight integrity failed: {shadow_integrity}")
+    return {
+        "capture_audit": capture_audit,
+        "trade_audit": trade_audit,
+        "shadow_sqlite_integrity": shadow_integrity,
+    }
+
+
 def run_cohort(*, capture_db: str, shadow_db: str, trade_db: str,
                observation_start_utc: str, source_commit: str,
                now: datetime | None = None) -> dict:
@@ -143,6 +163,9 @@ def run_cohort(*, capture_db: str, shadow_db: str, trade_db: str,
     trades_store = ProspectiveTradeStore(
         trade_db, registry_id=REGISTRY_ID, baseline_id=BASELINE_ID
     )
+    # Do not let corrupted historical stores influence a replay and only discover
+    # the damage after immutable daily records/trades have already been appended.
+    audit_stores_before_replay(capture, shadow, trades_store)
 
     capture_results = []
     persisted_days = 0
