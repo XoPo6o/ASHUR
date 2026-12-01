@@ -174,6 +174,32 @@ class PortfolioRiskTests(unittest.TestCase):
         self.assertEqual(recovered["daily_start_equity"], 6000)
         conn.close()
 
+    def test_reconstructed_day_start_can_raise_high_watermark(self):
+        conn = sqlite3.connect(":memory:")
+        day_one = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        update_persistent_latches(
+            conn, equity=6000, now=day_one,
+            initial_peak_equity=6000, initial_daily_start_equity=6000,
+        )
+        day_two = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+        result = update_persistent_latches(
+            conn, equity=6100, now=day_two, new_day_start_equity=6200,
+        )
+        self.assertEqual(result["peak_equity"], 6200)
+        self.assertAlmostEqual(result["drawdown_pct"], (6200-6100)/6200*100)
+        conn.close()
+
+    def test_initial_day_start_is_included_in_high_watermark(self):
+        conn = sqlite3.connect(":memory:")
+        now = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+        result = update_persistent_latches(
+            conn, equity=6100, now=now,
+            initial_peak_equity=6000, initial_daily_start_equity=6200,
+        )
+        self.assertEqual(result["peak_equity"], 6200)
+        self.assertAlmostEqual(result["drawdown_pct"], (6200-6100)/6200*100)
+        conn.close()
+
     def test_high_watermark_never_moves_down(self):
         conn = sqlite3.connect(":memory:")
         conn.row_factory = sqlite3.Row
