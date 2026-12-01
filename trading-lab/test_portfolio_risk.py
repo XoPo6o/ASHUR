@@ -271,6 +271,40 @@ class PortfolioRiskTests(unittest.TestCase):
                 limits={"max_open_risk_percent": 1.0},
             )
 
+    def test_boolean_financial_inputs_are_rejected(self):
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "account cash must be numeric, not boolean"):
+            calculate_portfolio_snapshot(
+                accounts=[{"strategy_id": "A", "symbol": "BTC/USDT", "cash": True}],
+                positions=[],
+                marks={"BTC/USDT": {"price": 90000, "updated_at": now.isoformat()}},
+                now=now,
+            )
+        with self.assertRaisesRegex(ValueError, "mark must be numeric, not boolean"):
+            calculate_portfolio_snapshot(
+                accounts=[{"strategy_id": "A", "symbol": "BTC/USDT", "cash": 1000}],
+                positions=[],
+                marks={"BTC/USDT": {"price": True, "updated_at": now.isoformat()}},
+                now=now,
+            )
+
+    def test_boolean_thresholds_and_latches_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "daily_loss_pct must be numeric"):
+            evaluate_latches(
+                equity=900, daily_start_equity=1000, peak_equity=1000,
+                limits={"daily_loss_pct": True},
+            )
+        with self.assertRaisesRegex(ValueError, "latch states must be booleans"):
+            evaluate_latches(
+                equity=1000, daily_start_equity=1000, peak_equity=1000,
+                daily_latched="false",
+            )
+        with self.assertRaisesRegex(ValueError, "proposed_stop_risk must be numeric"):
+            evaluate_entry_risk(
+                {"complete": True, "equity": 1000, "open_risk": 0, "open_risk_by_symbol": {}},
+                symbol="BTC/USDT", proposed_stop_risk=True,
+            )
+
     def test_mark_age_must_be_a_non_negative_integer(self):
         now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
         with self.assertRaisesRegex(ValueError, "non-negative integer"):
