@@ -1,0 +1,35 @@
+name: ASHUR Spot execution model tests
+
+on:
+  pull_request:
+    branches: [ashur-live-shadow]
+    paths:
+      - "trading-lab/execution_model.py"
+      - "trading-lab/test_execution_model.py"
+      - "trading-lab/EXECUTION_MODEL_B3.md"
+      - ".github/workflows/execution-model-tests.yml"
+  push:
+    branches: [profit-engineering/execution-model]
+    paths:
+      - "trading-lab/execution_model.py"
+      - "trading-lab/test_execution_model.py"
+      - "trading-lab/EXECUTION_MODEL_B3.md"
+      - ".github/workflows/execution-model-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  execution-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile model
+        run: python -m py_compile trading-lab/execution_model.py
+      - name: Run deterministic execution tests
+        working-directory: trading-lab
+        run: python -m unittest -v test_execution_model.py
