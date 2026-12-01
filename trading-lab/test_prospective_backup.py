@@ -1,0 +1,88 @@
+import io
+import sqlite3
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+from prospective_backup import (
+    DATABASE_NAMES, create_backup, decrypt_backup, encrypt_backup,
+    restore_backup, snapshot_sqlite,
+)
+
+
+class FakeS3:
+    def __init__(self):
+        self.objects = {}
+
+    def put_object(self, *, Bucket, Key, Body, **kwargs):
+        self.objects[(Bucket, Key)] = bytes(Body)
+
+    def get_object(self, *, Bucket, Key):
+        return {"Body": io.BytesIO(self.objects[(Bucket, Key)])}
+
+
+class ProspectiveBackupTests(unittest.TestCase):
+    def setUp(self):
+        self.key = bytes(range(32))
+
+    def test_encryption_authenticates_ciphertext_and_object_key(self):
+        encrypted = encrypt_backup(b"private-data", self.key, object_key="backup/a")
+        self.assertEqual(decrypt_backup(encrypted, self.key, object_key="backup/a"), b"private-data")
+        with self.assertRaisesRegex(ValueError, "authentication failed"):
+            decrypt_backup(encrypted, self.key, object_key="backup/b")
+        damaged = encrypted[:-1] + bytes([encrypted[-1] ^ 1])
+        with self.assertRaisesRegex(ValueError, "authentication failed"):
+            decrypt_backup(damaged, self.key, object_key="backup/a")
+
+    def test_snapshot_sqlite_uses_consistent_sqlite_backup(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "source.sqlite3"
+            with sqlite3.connect(path) as db:
+                db.execute("CREATE TABLE sample(value INTEGER)")
+                db.execute("INSERT INTO sample VALUES(42)")
+            payload = snapshot_sqlite(path)
+            self.assertTrue(payload.startswith(b"SQLite format 3\\x00"))
+
+    def test_full_backup_and_restore_round_trip(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                with sqlite3.connect(path) as db:
+                    db.execute("CREATE TABLE sample(value TEXT)")
+                    db.execute("INSERT INTO sample VALUES(?)", (name,))
+                sources[name] = path
+            s3 = FakeS3()
+            backup = create_backup(
+                s3, bucket="ashur-private", databases=sources,
+                encryption_key=self.key,
+                now=datetime(2026, 12, 1, tzinfo=timezone.utc),
+            )
+            self.assertEqual(len(backup["objects"]), 4)
+            self.assertTrue(backup["manifest_key"].endswith("manifest.json"))
+            restored = restore_backup(
+                s3, bucket="ashur-private", manifest_key=backup["manifest_key"],
+                encryption_key=self.key, destination=Path(temp) / "restored",
+            )
+            self.assertTrue(restored["valid"])
+            self.assertEqual(len(restored["restored"]), 4)
+            for item in restored["restored"]:
+                with sqlite3.connect(item["path"]) as db:
+                    value = db.execute("SELECT value FROM sample").fetchone()[0]
+                self.assertEqual(value, item["database"])
+
+    def test_backup_refuses_partial_database_set(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "one.sqlite3"
+            with sqlite3.connect(path):
+                pass
+            with self.assertRaisesRegex(ValueError, "all four databases"):
+                create_backup(
+                    FakeS3(), bucket="ashur-private",
+                    databases={"market-capture": path}, encryption_key=self.key,
+                )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
