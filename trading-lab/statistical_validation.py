@@ -127,6 +127,13 @@ def deflated_sharpe_ratio(
     skew = float(np.mean(centered ** 3) / (m2 ** 1.5)) if m2 > 0 else 0.0
     kurtosis = float(np.mean(centered ** 4) / (m2 ** 2)) if m2 > 0 else 3.0
 
+    sr_variance = (
+        1 - skew * sr + ((kurtosis - 1) / 4) * (sr ** 2)
+    ) / (x.size - 1)
+    if not isfinite(sr_variance) or sr_variance <= 0:
+        raise ValueError("DSR sampling variance is not positive and finite")
+    sr_std = sqrt(sr_variance)
+
     if trials == 1:
         expected_max_sr = 0.0
     else:
@@ -134,16 +141,10 @@ def deflated_sharpe_ratio(
         euler_gamma = 0.5772156649015329
         z1 = normal.inv_cdf(1 - 1 / trials)
         z2 = normal.inv_cdf(1 - 1 / (trials * np.e))
-        expected_max_sr = sqrt(max(0.0, 1.0)) * (
+        expected_max_sr = sr_std * (
             (1 - euler_gamma) * z1 + euler_gamma * z2
         )
 
-    sr_variance = (
-        1 - skew * sr + ((kurtosis - 1) / 4) * (sr ** 2)
-    ) / (x.size - 1)
-    if not isfinite(sr_variance) or sr_variance <= 0:
-        raise ValueError("DSR sampling variance is not positive and finite")
-    sr_std = sqrt(sr_variance)
     z_score = (sr - expected_max_sr) / sr_std
     probability = NormalDist().cdf(z_score)
     return {
