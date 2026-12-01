@@ -1,0 +1,147 @@
+"""Build B5 diagnostics from exact-live-six held-out test equity curves."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from statistical_validation import (
+    circular_block_bootstrap,
+    cscv_pbo,
+    deflated_sharpe_ratio,
+    sharpe_ratio,
+)
+
+
+def build_report(payload: dict, *, trials: int = 54) -> dict:
+    results = payload.get("results")
+    if not isinstance(results, list) or len(results) < 2:
+        raise ValueError("research input must contain at least two strategy results")
+
+    daily_equities = {}
+    source_ranges = {}
+    for result in results:
+        strategy_id = result.get("strategy_id")
+        points = result.get("test_equity_curve")
+        if not strategy_id or not isinstance(points, list) or len(points) < 8:
+            raise ValueError(f"missing/insufficient test equity curve for {strategy_id!r}")
+        frame = pd.DataFrame(points)
+        if not {"timestamp", "equity_usdt"}.issubset(frame.columns):
+            raise ValueError(f"malformed equity points for {strategy_id}")
+        frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True, errors="raise")
+        frame["equity_usdt"] = pd.to_numeric(frame["equity_usdt"], errors="raise")
+        if frame["timestamp"].duplicated().any() or not np.isfinite(frame["equity_usdt"]).all():
+            raise ValueError(f"duplicate timestamps or non-finite equity for {strategy_id}")
+        if (frame["equity_usdt"] <= 0).any():
+            raise ValueError(f"non-positive equity for {strategy_id}")
+        frame = frame.sort_values("timestamp")
+        # A candle close at exactly 00:00 UTC belongs to the day that just ended.
+        frame["utc_day"] = (frame["timestamp"] - pd.Timedelta(nanoseconds=1)).dt.normalize()
+        daily = frame.groupby("utc_day", sort=True)["equity_usdt"].last()
+        daily_equities[strategy_id] = daily
+        source_ranges[strategy_id] = {
+            "first_mark_utc": frame["timestamp"].iloc[0].isoformat(),
+            "last_mark_utc": frame["timestamp"].iloc[-1].isoformat(),
+            "daily_marks": int(daily.size),
+        }
+
+    common_start = max(series.index.min() for series in daily_equities.values())
+    common_end = min(series.index.max() for series in daily_equities.values())
+    if common_end <= common_start:
+        raise ValueError("strategy test curves have no common daily date range")
+    dates = pd.date_range(common_start, common_end, freq="D", tz="UTC")
+    aligned_equity = pd.DataFrame({
+        key: series.reindex(dates).ffill()
+        for key, series in daily_equities.items()
+    }, index=dates)
+    if aligned_equity.isna().any().any():
+        raise ValueError("daily equity alignment contains missing values")
+    daily_returns = aligned_equity.pct_change(fill_method=None).iloc[1:]
+    if len(daily_returns) < 30 or not np.isfinite(daily_returns.to_numpy()).all():
+        raise ValueError("common daily return matrix must contain >=30 finite rows")
+
+    matrix = daily_returns.to_numpy(dtype=float)
+    pbo = cscv_pbo(matrix, n_splits=4)
+    strategy_stats = {}
+    for column, strategy_id in enumerate(daily_returns.columns):
+        values = daily_returns[strategy_id].to_numpy(dtype=float)
+        bootstrap = {
+            str(block): circular_block_bootstrap(
+                values, block_length=block, replications=1000,
+                confidence=0.95, seed=20261201 + block, periods_per_year=365,
+            )
+            for block in (3, 5, 10)
+            if block <= len(values)
+        }
+        try:
+            dsr = deflated_sharpe_ratio(values, trials=trials, periods_per_year=365)
+        except ValueError as exc:
+            dsr = {"error": str(exc)}
+        sr = sharpe_ratio(values, periods_per_year=365)
+        strategy_stats[strategy_id] = {
+            "observations_daily": int(len(values)),
+            "mean_daily_return": float(np.mean(values)),
+            "annualized_sharpe": float(sr) if np.isfinite(sr) else None,
+            "net_total_return_pct": float((np.prod(1 + values) - 1) * 100),
+            "bootstrap_95pct_by_block_length_days": bootstrap,
+            "deflated_sharpe": dsr,
+        }
+
+    return {
+        "schema_version": 1,
+        "analysis": "exact_live_six_held_out_test_daily_mark_to_market",
+        "period_start_utc": dates[0].isoformat(),
+        "period_end_utc": dates[-1].isoformat(),
+        "daily_return_observations": int(len(daily_returns)),
+        "periods_per_year": 365,
+        "return_convention": "synchronized daily mark-to-market equity returns; fees and slippage included by source simulator",
+        "strategies": strategy_stats,
+        "cscv_pbo": {
+            **pbo,
+            "candidate_universe": "six exact-live strategies only",
+            "limitation": "Exploratory subset PBO; not the full 48+ candidate research universe. Do not use as final strategy approval.",
+        },
+        "dsr_trial_assumption": {
+            "trials_used": trials,
+            "status": "minimum documented search count, not guaranteed exhaustive",
+            "known_context": "48 cross-asset candidate combinations plus six exact-live strategies were previously screened; earlier unregistered experiments may increase the true trial count.",
+        },
+        "source_curve_ranges": source_ranges,
+        "limitations": [
+            "Only exact-live-six strategies are included; full candidate-universe CSCV requires aligned return curves for every tried candidate.",
+            "The 54-trial DSR count is a documented minimum, not an exhaustive experiment registry.",
+            "Bootstrap block-length sensitivity is reported for 3, 5 and 10 days; regime and sample-size sensitivity still need review.",
+            "This report is research-only and does not qualify any strategy.",
+        ],
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input", default="research-output/live_six_research.json")
+    parser.add_argument("--output", default="research-output/b5_statistical_validation.json")
+    parser.add_argument("--trials", type=int, default=54)
+    args = parser.parse_args()
+    if args.trials < 1:
+        parser.error("--trials must be >=1")
+    payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
+    report = build_report(payload, trials=args.trials)
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    print(json.dumps({
+        "status": "B5_STATISTICAL_REPORT_COMPLETE",
+        "period_start_utc": report["period_start_utc"],
+        "period_end_utc": report["period_end_utc"],
+        "daily_observations": report["daily_return_observations"],
+        "strategies": len(report["strategies"]),
+        "cscv_pbo": report["cscv_pbo"]["pbo"],
+        "output": str(output),
+    }, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
