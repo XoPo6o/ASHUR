@@ -61,6 +61,15 @@ class BybitL2CaptureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "crossed or locked"):
             parse_orderbook_response(crossed, symbol="BTCUSDT", captured_at_ms=100_100)
 
+    def test_rejects_boolean_or_invalid_capture_timestamps(self):
+        with self.assertRaisesRegex(ValueError, "captured_at_ms must be a non-negative integer"):
+            parse_orderbook_response(self.payload, symbol="BTCUSDT", captured_at_ms=True)
+        with self.assertRaisesRegex(ValueError, "max_book_age_ms must be a non-negative integer"):
+            parse_orderbook_response(self.payload, symbol="BTCUSDT", captured_at_ms=100_100, max_book_age_ms=True)
+        bad = {**self.payload, "retCode": False}
+        with self.assertRaisesRegex(ValueError, "retCode=False"):
+            parse_orderbook_response(bad, symbol="BTCUSDT", captured_at_ms=100_100)
+
     def test_rejects_empty_or_invalid_levels(self):
         empty = {**self.payload, "result": {**self.payload["result"], "b": []}}
         with self.assertRaisesRegex(ValueError, "non-empty list"):
