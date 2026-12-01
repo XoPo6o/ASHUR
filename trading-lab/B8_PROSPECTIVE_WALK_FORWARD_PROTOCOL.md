@@ -65,7 +65,7 @@ These are fail-closed operational gates, not claims of statistical significance:
 1. All daily marks and trade records reconcile; no unexplained cash/equity differences.
 2. Net P&L is calculated after actual modeled fees and slippage; no gross-return promotion.
 3. No stale or missing mark is treated as a valid complete portfolio snapshot.
-4. Portfolio drawdown must remain below the frozen 8% hard limit; daily loss below the 2% limit. Breach means stop new simulated entries and investigate, not reset the latch.
+4. Use the proposed 8% hard-drawdown and 2% daily-loss thresholds only after they are explicitly reviewed and frozen for this experiment. They are currently design proposals, not approved production limits or active worker controls. A breach means stop new simulated entries and investigate, not reset the latch.
 5. A candidate must show positive net expectancy in the forward sample and remain viable under at least 2x modeled execution costs. Report 3x stress as an additional sensitivity.
 6. Report sample size and uncertainty. If trade count is too small for a meaningful conclusion, label INSUFFICIENT_EVIDENCE rather than PASS.
 7. Correlated candidates are not independent trials. Use the complete registered universe and disclose the unknown historical trial count.
