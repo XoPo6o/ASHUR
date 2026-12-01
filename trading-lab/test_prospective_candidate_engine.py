@@ -1,8 +1,10 @@
 import unittest
+from unittest.mock import patch
 import pandas as pd
 import numpy as np
 
 from prospective_candidate_engine import prepare_candidate_frame, replay_daily, CANDIDATES
+import strategy_lab_v3 as lab
 
 
 def sample_frame(n=800):
@@ -45,6 +47,37 @@ class ProspectiveCandidateEngineTests(unittest.TestCase):
         self.assertIsInstance(trades,list)
         self.assertTrue(all(t["entry_at"] >= "2024-01-03T04:00:00+00:00" for t in trades))
         self.assertTrue(all(r["starting_equity_usdt"] > 0 for r in daily))
+
+    def test_intrabar_exit_does_not_reenter_retroactively_at_same_open(self):
+        timestamps = pd.date_range("2024-01-01", periods=212, freq="15min", tz="UTC")
+        frame = pd.DataFrame({
+            "timestamp": timestamps,
+            "open": [100.0] * 212,
+            "high": [101.0] * 212,
+            "low": [99.9] * 212,
+            "close": [100.0] * 212,
+            "atr": [1.0] * 212,
+            "entry_signal": [False] * 212,
+            "exit_signal": [False] * 212,
+        })
+        # A signal is confirmed on candle 205, entry occurs at candle 206 open.
+        # Candle 206 also confirms another signal, but candle 207 stops the open
+        # position intrabar. That second signal must not create a fill at candle
+        # 207's already-passed open after the stop has happened.
+        frame.loc[205:206, "entry_signal"] = True
+        frame.loc[207, "low"] = 90.0
+        with patch.dict(lab.STRATEGIES, {"test_reentry_guard": ("entry_signal", "exit_signal")}):
+            with patch.dict("prospective_candidate_engine.CANDIDATES", {"TEST_REENTRY_GUARD": "test_reentry_guard"}):
+                with patch.object(lab, "ATR_STOP_MULTIPLE", 1.0):
+                    daily, trades = replay_daily(
+                        frame, "TEST_REENTRY_GUARD", "BTC/USDT", "15m",
+                        observation_start_utc="2024-01-03T03:15:00Z",
+                        fee_rate=0.0, slippage_rate=0.0,
+                    )
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades[0]["reason"], "STOP")
+        self.assertEqual(trades[0]["entry_at"], timestamps[206].isoformat())
+        self.assertEqual(trades[0]["exit_at"], timestamps[207].isoformat())
 
     def test_unknown_candidate_fails_closed(self):
         frame=prepare_candidate_frame(sample_frame(),"15m")
