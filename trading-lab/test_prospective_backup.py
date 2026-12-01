@@ -97,6 +97,79 @@ class ProspectiveBackupTests(unittest.TestCase):
                     encryption_key=self.key, destination=Path(temp) / "restore",
                 )
 
+
+    def test_restore_rejects_incomplete_or_duplicate_manifest_before_writing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                with sqlite3.connect(path):
+                    pass
+                sources[name] = path
+            s3 = FakeS3()
+            backup = create_backup(
+                s3, bucket="ashur-private", databases=sources,
+                encryption_key=self.key,
+                now=datetime(2026, 12, 1, tzinfo=timezone.utc),
+            )
+            manifest_id = ("ashur-private", backup["manifest_key"])
+            import json
+            manifest = json.loads(s3.objects[manifest_id])
+            manifest["objects"].pop()
+            s3.objects[manifest_id] = json.dumps(manifest).encode()
+            destination = Path(temp) / "restore"
+            with self.assertRaisesRegex(ValueError, "exactly four"):
+                restore_backup(
+                    s3, bucket="ashur-private", manifest_key=backup["manifest_key"],
+                    encryption_key=self.key, destination=destination,
+                )
+            self.assertFalse(destination.exists())
+
+    def test_restore_refuses_nonempty_destination_without_overwriting(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                with sqlite3.connect(path):
+                    pass
+                sources[name] = path
+            s3 = FakeS3()
+            backup = create_backup(
+                s3, bucket="ashur-private", databases=sources,
+                encryption_key=self.key,
+                now=datetime(2026, 12, 1, tzinfo=timezone.utc),
+            )
+            destination = Path(temp) / "restore"
+            destination.mkdir()
+            sentinel = destination / "keep.txt"
+            sentinel.write_text("do not overwrite")
+            with self.assertRaisesRegex(ValueError, "new or empty"):
+                restore_backup(
+                    s3, bucket="ashur-private", manifest_key=backup["manifest_key"],
+                    encryption_key=self.key, destination=destination,
+                )
+            self.assertEqual(sentinel.read_text(), "do not overwrite")
+
+    def test_backup_ids_are_unique_for_same_timestamp(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                with sqlite3.connect(path):
+                    pass
+                sources[name] = path
+            s3 = FakeS3()
+            fixed = datetime(2026, 12, 1, tzinfo=timezone.utc)
+            first = create_backup(
+                s3, bucket="ashur-private", databases=sources,
+                encryption_key=self.key, now=fixed,
+            )
+            second = create_backup(
+                s3, bucket="ashur-private", databases=sources,
+                encryption_key=self.key, now=fixed,
+            )
+            self.assertNotEqual(first["backup_id"], second["backup_id"])
+
     def test_backup_refuses_partial_database_set(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "one.sqlite3"
