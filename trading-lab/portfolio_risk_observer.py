@@ -112,7 +112,7 @@ def observe_database(
             updated_at = datetime.fromisoformat(
                 mark["updated_at"].replace("Z", "+00:00")
             )
-            if updated_at.tzinfo is None:
+            if updated_at.tzinfo is None or updated_at.utcoffset() is None:
                 stale_or_missing_accounts.append(account["strategy_id"])
                 continue
             age = (now_utc - updated_at.astimezone(timezone.utc)).total_seconds()
