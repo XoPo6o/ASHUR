@@ -104,7 +104,7 @@ This section supersedes earlier interim research status where the same stages ha
 | B4 | Startup watchdog | PR #23: startup-state classifier and 7/7 tests; no automatic restart | IMPLEMENTED — Draft, not deployed |
 | B5 | Statistical validation | PR #25: full registered 54-candidate report completed successfully in Actions run #141 | DONE — diagnostic only; Draft |
 | B6 | ASHUR vs «Федя» parity | PR #26: six Freqtrade strategy classes load; candle-level entry/exit parity 3/3 tests | DONE — signal parity only; no matched P&L claim |
-| B7 | Portfolio risk guard | PR #21: strict numeric/state validation, high-watermark rollover correction, exact-six read-only observer and overlapping bucket diagnostics; 45/45 tests passed | PROTOTYPE — actual historical high-watermark reconstruction, calibrated stop-gap buffer, bucket thresholds and worker-level concurrency/authorization tests remain open |
+| B7 | Portfolio risk guard | PR #21: strict numeric/state validation, high-watermark rollover correction, exact-six read-only observer, overlapping bucket diagnostics and total/per-symbol risk reconciliation; 47/47 tests passed | PROTOTYPE — actual historical high-watermark reconstruction, calibrated stop-gap buffer, bucket thresholds and worker-level concurrency/authorization tests remain open |
 | B8 | Prospective walk-forward | PR #27 protocol + PR #28 orchestrator/observer/backup; expanded B8 CI run #46644032584 passed 73/73 tests after backup identity, restore identity and replay timing safeguards | CODE HARDENED — not operationally ready; persistent volume, independent free backup destination, real restore drill and scheduler remain blocked |
 | B9–B10 | Final independent review / release qualification | No external independent approvals or release authorization recorded | NOT STARTED |
 
@@ -126,7 +126,7 @@ Source: Actions run #141, artifact `b5_statistical_validation.json`; period 2026
 - Reconstructed UTC day-start equity now raises the high-watermark if it is higher than the last observed peak, preventing understated drawdown after a missed midnight snapshot.
 - The read-only B7 observer requires the exact six frozen strategy IDs and exact baseline, checks SQLite integrity and refuses partial account sets.
 - Added overlapping broad-crypto / major-crypto / alt-L1 concentration diagnostics. These are descriptive only; bucket limits and enforcement are not approved.
-- B7 workflow run #85 passed 43/43 tests on Python 3.12.
+- B7 workflow run #46644334217 passed 47/47 tests on Python 3.12.
 - B3 PR #24 now rejects boolean numeric parameters and invalid timestamp/retCode types in the execution model and L2 parser. Execution suite passed 13/13; combined parser + execution suite passed 19/19.
 - B3 remains uncalibrated: the prior GitHub-hosted public L2 request returned HTTP 403; no live snapshots or account-specific fee/slippage observations exist. Running capture on the existing PAPER host requires separate command/deployment approval.
 
@@ -171,3 +171,8 @@ The B8 code review is not an operational signoff: persistent host storage, an ap
 The restore path now repeats the full database identity check after decryption and SQLite integrity validation, before staging any output. This prevents a correctly encrypted, checksum-consistent, HMAC-authenticated manifest from restoring a valid SQLite file under the wrong B8 database role. A regression test substitutes a different valid B8 database, updates the digest and manifest authentication, and confirms restore rejects it without publishing a destination.
 
 Latest code verification: [Actions run #46644032584](https://github.com/XoPo6o/ASHUR/actions/runs/46644032584) — Python 3.12 compile PASS, 73/73 tests PASS, no candidate-engine timedelta deprecation warnings. PR #28 remains Draft and unmerged.
+
+
+### B7 second-pass entry-risk integrity check — 2026-12-01
+
+The portfolio entry gate previously trusted aggregate open risk and the per-symbol map independently. A malformed/inconsistent snapshot could understate aggregate risk and incorrectly pass an entry. It now validates every per-symbol risk value and requires the sum to reconcile to total open risk. Regression tests reject mismatched totals and boolean values even in a symbol other than the proposed entry's symbol. Latest B7 run [#46644334217](https://github.com/XoPo6o/ASHUR/actions/runs/46644334217): 47/47 tests PASS. No worker integration or deployment.
