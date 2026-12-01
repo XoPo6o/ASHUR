@@ -298,7 +298,8 @@ def summarize_trade_regimes(trades):
     return result
 
 
-def rolling_60d_tests(x, signal_name, timeframe):
+def rolling_60d_diagnostics(x, signal_name, timeframe):
+    """Retrospective overlapping 60-day windows; diagnostic only, NOT OOS validation."""
     end_time = x.timestamp.iloc[-1]
     windows = []
     for offset in range(5, -1, -1):
@@ -354,7 +355,7 @@ def research_one(config):
     test_trades = splits["test"]["trades_detail"]
     regimes = summarize_trade_regimes(test_trades)
     frequencies = {f"last_{d}d": signal_frequency(x, entry_col, d) for d in (30, 90, 180)}
-    rolling = rolling_60d_tests(x, config["signal"], config["timeframe"])
+    rolling = rolling_60d_diagnostics(x, config["signal"], config["timeframe"])
     return {
         "strategy_id": config["id"],
         "symbol": config["symbol"],
@@ -371,14 +372,14 @@ def research_one(config):
         "test_equity_curve": splits["test"]["equity_curve"],
         "test_trade_regimes": regimes,
         "cost_stress_test": stress,
-        "rolling_60d_oos": rolling,
+        "rolling_60d_diagnostics": rolling,
         "test_trades_detail": test_trades,
         "research_limits": [
             "Historical candles use Binance public data mirror; live worker prefers Bybit and falls back to Binance.",
             "Signals use closed candles and execute at the next candle open with fees and slippage.",
             "Stop/target replay uses strategy-timeframe OHLC and assumes stop first when both barriers are touched.",
             "News veto, intrabar minute-feed outages, and live protection gates are not modeled in this historical simulation.",
-            "Rolling 60-day windows are independent flat-start tests; they are not a continuously compounded portfolio.",
+            "Rolling 60-day windows are retrospective overlapping flat-start diagnostics, not independent OOS validation or candidate-selection evidence.",
         ],
     }
 
@@ -401,7 +402,7 @@ def main():
             "last_30d_signals": result["signal_frequency"]["last_30d"]["signals"],
             "last_90d_signals": result["signal_frequency"]["last_90d"]["signals"],
             "last_180d_signals": result["signal_frequency"]["last_180d"]["signals"],
-            "positive_60d_windows": result["rolling_60d_oos"]["positive_windows"],
+            "positive_60d_windows": result["rolling_60d_diagnostics"]["positive_windows"],
         }, ensure_ascii=False))
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     payload = {
@@ -450,8 +451,8 @@ def main():
                 "signals_180d": result["signal_frequency"]["last_180d"]["signals"],
                 "stress_2x_return_pct": result["cost_stress_test"]["2x"]["return_pct"],
                 "stress_3x_return_pct": result["cost_stress_test"]["3x"]["return_pct"],
-                "positive_60d_windows": result["rolling_60d_oos"]["positive_windows"],
-                "rolling_window_count": result["rolling_60d_oos"]["window_count"],
+                "positive_60d_windows": result["rolling_60d_diagnostics"]["positive_windows"],
+                "rolling_window_count": result["rolling_60d_diagnostics"]["window_count"],
             })
     print(f"RESEARCH_COMPLETE strategies={len(results)} json={json_path} csv={csv_path}")
 
