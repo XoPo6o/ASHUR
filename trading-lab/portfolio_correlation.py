@@ -25,6 +25,8 @@ def summarize_correlation_bucket_risk(
     buckets: Mapping[str, Sequence[str]] = DEFAULT_CORRELATION_BUCKETS,
 ) -> dict:
     """Report overlapping conservative bucket risk without netting or authorizing."""
+    if not isinstance(snapshot, Mapping):
+        raise ValueError("portfolio snapshot must be a mapping")
     if snapshot.get("complete") is not True:
         return {
             "status": "INCOMPLETE_PORTFOLIO",
@@ -54,14 +56,18 @@ def summarize_correlation_bucket_risk(
     output = {}
     covered = set()
     for bucket, symbols in buckets.items():
-        if not isinstance(bucket, str) or not bucket.strip() or not symbols:
+        if (not isinstance(bucket, str) or not bucket.strip()
+                or not isinstance(symbols, Sequence) or isinstance(symbols, (str, bytes))
+                or not symbols):
             raise ValueError("bucket names and symbol lists must be non-empty")
-        if len(set(symbols)) != len(symbols) or any(
-            not isinstance(symbol, str) or not symbol.strip() for symbol in symbols
-        ):
-            raise ValueError(f"invalid or duplicate symbols in bucket {bucket}")
+        if any(not isinstance(symbol, str) or not symbol.strip() for symbol in symbols):
+            raise ValueError(f"invalid symbols in bucket {bucket}")
+        if len(set(symbols)) != len(symbols):
+            raise ValueError(f"duplicate symbols in bucket {bucket}")
         covered.update(symbols)
         risk = sum(normalized_risk.get(symbol, 0.0) for symbol in symbols)
+        if not math.isfinite(risk):
+            raise ValueError(f"{bucket} aggregated risk is not finite")
         output[bucket] = {
             "symbols": list(symbols),
             "open_stop_risk": risk,
