@@ -42,7 +42,7 @@ class ProspectiveBackupTests(unittest.TestCase):
                 db.execute("CREATE TABLE sample(value INTEGER)")
                 db.execute("INSERT INTO sample VALUES(42)")
             payload = snapshot_sqlite(path)
-            self.assertTrue(payload.startswith(b"SQLite format 3\\x00"))
+            self.assertTrue(payload.startswith(b"SQLite format 3\x00"))
 
     def test_full_backup_and_restore_round_trip(self):
         with tempfile.TemporaryDirectory() as temp:
