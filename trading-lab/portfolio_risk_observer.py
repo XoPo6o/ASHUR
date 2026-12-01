@@ -28,8 +28,10 @@ def observe_database(
     if not path.is_file():
         raise FileNotFoundError(path)
     observed_at = now or datetime.now(timezone.utc)
-    if observed_at.tzinfo is None:
+    if observed_at.tzinfo is None or observed_at.utcoffset() is None:
         raise ValueError("observer timestamp must be timezone-aware")
+    if isinstance(max_mark_age_seconds, bool) or not isinstance(max_mark_age_seconds, int) or max_mark_age_seconds < 0:
+        raise ValueError("max_mark_age_seconds must be a non-negative integer")
 
     uri = path.as_uri() + "?mode=ro"
     with sqlite3.connect(uri, uri=True, timeout=10) as conn:
@@ -100,7 +102,7 @@ def observe_database(
         if len(valid) == len(symbol_accounts):
             _, newest = max(valid, key=lambda item: item[0])
             marks[symbol] = {
-                "price": float(newest["price"]),
+                "price": newest["price"],
                 "updated_at": newest["updated_at"],
             }
 
