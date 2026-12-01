@@ -104,6 +104,8 @@ class ProspectiveShadowStore:
         validate_daily_record(record)
         if record["registry_id"] != self.registry_id:
             raise ValueError("record registry_id does not match this store")
+        if record["baseline_id"] != self.baseline_id:
+            raise ValueError("record baseline_id does not match this store")
         canonical = json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
         digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         created = datetime.now(timezone.utc).isoformat()
@@ -166,7 +168,8 @@ class ProspectiveShadowStore:
             try:
                 record = json.loads(raw)
                 validate_daily_record(record)
-                if record["registry_id"] != self.registry_id or key != (record["candidate_id"], record["utc_date"]):
+                if (record["registry_id"] != self.registry_id or record["baseline_id"] != self.baseline_id
+                        or key != (record["candidate_id"], record["utc_date"])):
                     raise ValueError("stored record identity mismatch")
                 if record["status"] == "VALID":
                     valid_records += 1
