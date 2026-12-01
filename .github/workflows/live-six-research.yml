@@ -55,7 +55,7 @@ jobs:
         run: python research_fast_candidates.py
       - name: Build full 54-candidate B5 statistical validation report
         working-directory: trading-lab
-        run: python statistical_validation_report.py --input research-output/live_six_research.json --candidate-input research-output/cross_asset_candidate_research.json --output research-output/b5_statistical_validation.json --trials 54
+        run: python statistical_validation_report.py --input research-output/live_six_research.json --candidate-input research-output/cross_asset_candidate_research.json --registry research_registry.json --output research-output/b5_statistical_validation.json --trials 54
       - name: Upload research report
         if: always()
         uses: actions/upload-artifact@v4
