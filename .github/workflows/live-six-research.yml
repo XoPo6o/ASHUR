@@ -6,6 +6,7 @@ on:
       - ashur-live-shadow
     paths:
       - "trading-lab/research_live_six.py"
+      - "trading-lab/research_fast_candidates.py"
       - "trading-lab/statistical_validation.py"
       - "trading-lab/statistical_validation_report.py"
       - "trading-lab/strategy_lab_v3.py"
@@ -32,7 +33,7 @@ concurrency:
 jobs:
   historical-research:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - name: Check out isolated research branch
         uses: actions/checkout@v4
@@ -48,9 +49,12 @@ jobs:
       - name: Run exact six-strategy historical OOS research
         working-directory: trading-lab
         run: python research_live_six.py
-      - name: Build B5 statistical validation report
+      - name: Run 48 cross-asset candidate research
         working-directory: trading-lab
-        run: python statistical_validation_report.py --input research-output/live_six_research.json --output research-output/b5_statistical_validation.json --trials 54
+        run: python research_fast_candidates.py
+      - name: Build full 54-candidate B5 statistical validation report
+        working-directory: trading-lab
+        run: python statistical_validation_report.py --input research-output/live_six_research.json --candidate-input research-output/cross_asset_candidate_research.json --output research-output/b5_statistical_validation.json --trials 54
       - name: Upload research report
         if: always()
         uses: actions/upload-artifact@v4
@@ -59,6 +63,8 @@ jobs:
           path: |
             trading-lab/research-output/live_six_research.json
             trading-lab/research-output/live_six_research.csv
+            trading-lab/research-output/cross_asset_candidate_research.json
+            trading-lab/research-output/cross_asset_candidate_research.csv
             trading-lab/research-output/b5_statistical_validation.json
           if-no-files-found: warn
           retention-days: 30
