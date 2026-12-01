@@ -105,8 +105,8 @@ def create_backup(s3, *, bucket: str, databases: dict[str, str | Path],
                   encryption_key: bytes, now: datetime | None = None) -> dict:
     if not bucket:
         raise ValueError("R2 bucket name is required")
-    if not databases or set(databases) - DATABASE_NAMES:
-        raise ValueError(f"database names must be selected from {sorted(DATABASE_NAMES)}")
+    if set(databases) != DATABASE_NAMES:
+        raise ValueError(f"backup must include all four databases: {sorted(DATABASE_NAMES)}")
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() != timezone.utc.utcoffset(now):
         raise ValueError("backup timestamp must be timezone-aware UTC")
