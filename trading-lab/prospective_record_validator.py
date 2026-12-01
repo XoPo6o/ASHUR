@@ -7,7 +7,7 @@ import re
 from typing import Any, Iterable
 
 REQUIRED_FIELDS = {
-    "registry_id", "candidate_id", "candidate_version", "source_commit",
+    "registry_id", "baseline_id", "candidate_id", "candidate_version", "source_commit",
     "symbol", "timeframe", "utc_date", "data_provider", "candle_count",
     "gap_count", "starting_equity_usdt", "ending_equity_usdt", "net_pnl_usdt",
     "fees_usdt", "slippage_estimate_usdt", "closed_trades", "wins", "losses",
@@ -52,7 +52,7 @@ def validate_daily_record(record: dict[str, Any], *, pnl_tolerance_usdt: float =
     if missing:
         raise ValueError(f"missing required fields: {missing}")
 
-    for key in ("registry_id", "candidate_id", "candidate_version", "symbol", "timeframe", "data_provider"):
+    for key in ("registry_id", "baseline_id", "candidate_id", "candidate_version", "symbol", "timeframe", "data_provider"):
         if not isinstance(record[key], str) or not record[key].strip():
             raise ValueError(f"{key} must be a non-empty string")
     if not re.fullmatch(r"[0-9a-f]{40}", str(record["source_commit"])):
