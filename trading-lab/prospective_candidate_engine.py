@@ -31,7 +31,7 @@ def prepare_candidate_frame(ohlcv: pd.DataFrame, timeframe: str) -> pd.DataFrame
     interval_ms = {"15m": 900_000, "1h": 3_600_000}.get(timeframe)
     if interval_ms is None:
         raise ValueError("unsupported candidate timeframe")
-    expected = pd.Timedelta(milliseconds=interval_ms)
+    expected = pd.Timedelta(interval_ms, unit="ms")
     if not x["timestamp"].diff().dropna().eq(expected).all():
         raise ValueError("OHLCV candle gap or irregular interval")
     for col in ("open", "high", "low", "close", "volume"):
@@ -136,7 +136,7 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
         bar, prev = x.iloc[i], x.iloc[i-1]
         was_flat_at_open = position is None
         bar_close = bar["timestamp"] + pd.Timedelta(milliseconds=interval_ms)
-        bar_day = (bar_close - pd.Timedelta(nanoseconds=1)).date().isoformat()
+        bar_day = (bar_close - pd.Timedelta(1, unit="ns")).date().isoformat()
         if current_day is None:
             current_day = bar_day
             day_first_candle_open = bar["timestamp"]
