@@ -206,7 +206,7 @@ class PaperObserverStore:
 
 
 def decode_sqlite_response(raw: bytes) -> bytes:
-    if raw.startswith(b"SQLite format 3\\x00"):
+    if raw.startswith(b"SQLite format 3\x00"):
         return raw
     payload = json.loads(raw.decode("utf-8"))
     candidates = [
@@ -219,14 +219,14 @@ def decode_sqlite_response(raw: bytes) -> bytes:
     if not encoded:
         raise ValueError("SillyDev database response has no file content")
     data = __import__("base64").b64decode(encoded) if encoding == "base64" else encoded.encode()
-    if not data.startswith(b"SQLite format 3\\x00"):
+    if not data.startswith(b"SQLite format 3\x00"):
         raise ValueError("SillyDev response did not decode to a SQLite database")
     return data
 
 
 def audit_shadow_database(db_bytes: bytes, accounts: list[dict]) -> dict:
     """Read-only reconciliation of status account trade counts against shadow_trades."""
-    if not db_bytes.startswith(b"SQLite format 3\\x00"):
+    if not db_bytes.startswith(b"SQLite format 3\x00"):
         raise ValueError("invalid SQLite database header")
     path = None
     try:
