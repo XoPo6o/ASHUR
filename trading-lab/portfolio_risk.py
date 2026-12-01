@@ -107,10 +107,13 @@ def calculate_portfolio_snapshot(
     symbols = set()
     accounts_by_id: dict[str, str] = {}
     for account in accounts:
-        strategy_id = str(account.get("strategy_id", "")).strip()
-        symbol = str(account.get("symbol", "")).strip()
-        if not strategy_id or not symbol:
-            raise ValueError("every account must have a non-empty strategy_id and symbol")
+        raw_strategy_id = account.get("strategy_id")
+        raw_symbol = account.get("symbol")
+        if (not isinstance(raw_strategy_id, str) or not isinstance(raw_symbol, str)
+                or not raw_strategy_id.strip() or not raw_symbol.strip()):
+            raise ValueError("every account must have a non-empty string strategy_id and symbol")
+        strategy_id = raw_strategy_id.strip()
+        symbol = raw_symbol.strip()
         if strategy_id in accounts_by_id:
             raise ValueError(f"duplicate account strategy_id: {strategy_id}")
         cash = _finite_nonnegative(account["cash"], "account cash")
@@ -139,8 +142,12 @@ def calculate_portfolio_snapshot(
     position_values = []
     seen_position_strategies: set[str] = set()
     for position in positions:
-        strategy_id = str(position.get("strategy_id", "")).strip()
-        symbol = str(position.get("symbol", "")).strip()
+        raw_strategy_id = position.get("strategy_id")
+        raw_symbol = position.get("symbol")
+        if not isinstance(raw_strategy_id, str) or not isinstance(raw_symbol, str):
+            raise ValueError("open position strategy_id and symbol must be strings")
+        strategy_id = raw_strategy_id.strip()
+        symbol = raw_symbol.strip()
         if not strategy_id or strategy_id not in accounts_by_id:
             raise ValueError(f"open position references unknown strategy_id: {strategy_id or '<empty>'}")
         if strategy_id in seen_position_strategies:
@@ -219,6 +226,8 @@ def evaluate_entry_risk(
     )
     total_after = current_total + proposed
     symbol_after = current_symbol + proposed
+    if not math.isfinite(total_after) or not math.isfinite(symbol_after):
+        raise ValueError("post-entry open risk must be finite")
     total_pct = total_after / equity * 100
     symbol_pct = symbol_after / equity * 100
     reasons = []
