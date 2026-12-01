@@ -6,6 +6,7 @@ from prospective_record_validator import validate_daily_record, validate_batch
 def sample(**overrides):
     record = {
         "registry_id": "ASHUR-PROFIT-ENGINEERING-2026-12-01",
+        "baseline_id": "ashur-paper-30d-2026-11-25-v2",
         "candidate_id": "EMA20_RECLAIM_TREND_BTCUSDT_15m",
         "candidate_version": "v1",
         "source_commit": "a" * 40,
