@@ -24,7 +24,7 @@ class ProspectiveCandidateEngineTests(unittest.TestCase):
         self.assertEqual(len(CANDIDATES), 6)
 
     def test_preparation_builds_boolean_signals(self):
-        frame=prepare_candidate_frame(sample_frame())
+        frame=prepare_candidate_frame(sample_frame(),"15m")
         for name in CANDIDATES.values():
             entry, exit_=__import__("strategy_lab_v3").STRATEGIES[name]
             self.assertEqual(str(frame[entry].dtype), "bool")
@@ -46,11 +46,11 @@ class ProspectiveCandidateEngineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"unknown candidate"):
             replay_daily(frame,"NOT_REGISTERED","BTC/USDT","15m",observation_start_utc="2024-01-03T04:00:00Z")
 
-    def test_duplicate_timestamps_rejected(self):
+    def test_candle_gap_rejected(self):\n        frame=sample_frame()\n        frame=frame.drop(index=100).reset_index(drop=True)\n        with self.assertRaisesRegex(ValueError,"candle gap"):\n            prepare_candidate_frame(frame,"15m")\n\n    def test_duplicate_timestamps_rejected(self):
         frame=sample_frame()
         frame.loc[1,"timestamp"]=frame.loc[0,"timestamp"]
         with self.assertRaisesRegex(ValueError,"unique and increasing"):
-            prepare_candidate_frame(frame)
+            prepare_candidate_frame(frame,"15m")
 
 
 if __name__=="__main__":
