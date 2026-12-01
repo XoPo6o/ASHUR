@@ -46,7 +46,7 @@ class ProspectiveCandidateEngineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"unknown candidate"):
             replay_daily(frame,"NOT_REGISTERED","BTC/USDT","15m",observation_start_utc="2024-01-03T04:00:00Z")
 
-    def test_candle_gap_rejected(self):\n        frame=sample_frame()\n        frame=frame.drop(index=100).reset_index(drop=True)\n        with self.assertRaisesRegex(ValueError,"candle gap"):\n            prepare_candidate_frame(frame,"15m")\n\n    def test_candle_gap_rejected(self):
+    def test_candle_gap_rejected(self):
         frame=sample_frame().drop(index=100).reset_index(drop=True)
         with self.assertRaisesRegex(ValueError,"candle gap"):
             prepare_candidate_frame(frame,"15m")
