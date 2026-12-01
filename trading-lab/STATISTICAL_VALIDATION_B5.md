@@ -36,3 +36,15 @@ python -m unittest -v test_statistical_validation.py
 ```
 
 The CI workflow runs the same deterministic unit tests under Python 3.12.
+
+
+## Exact-live-six integration
+
+The historical simulator now exports timestamped, end-of-candle test equity marks. The B5 report builder:
+- assigns candle-close marks to the UTC day that just ended;
+- creates daily mark-to-market equity for each exact-live strategy;
+- intersects the common date range and builds synchronized daily net returns;
+- reports moving-block bootstrap intervals for 3/5/10-day blocks, DSR using 54 as a documented *minimum* trial count, and CSCV/PBO for the six exact-live strategies.
+
+The six-strategy PBO is explicitly an exploratory subset, not the full 48+ research universe. The DSR trial count is also a minimum known count, not exhaustive. Neither statistic can approve a strategy until every tested candidate is registered and aligned return series are available. The historical workflow uploads `b5_statistical_validation.json` as an artifact.
+
