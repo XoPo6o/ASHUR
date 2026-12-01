@@ -97,4 +97,4 @@ constraint.
 - Candidate replay uses explicit pandas timedelta units to avoid a NumPy deprecation warning.
 - Restore now repeats the exact database-identity check after decrypting each object, before any restore destination is created. This rejects a valid but mislabelled SQLite file even if its encrypted object and authenticated manifest are internally consistent. A regression test re-signs a deliberately substituted object and verifies restore fails before publishing anything.
 
-- Latest B8 Actions run #46644032584: Python 3.12 compile PASS, 73/73 tests PASS; no candidate-engine timedelta deprecation warnings.
+- Latest B8 Actions run #46644466761: Python 3.12 compile PASS, 73/73 tests PASS; no candidate-engine timedelta deprecation warnings.
