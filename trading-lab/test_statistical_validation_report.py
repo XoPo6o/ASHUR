@@ -49,6 +49,34 @@ class StatisticalValidationReportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_report(payload)
 
+    def test_full_54_candidate_universe_runs_cscv(self):
+        live = self.make_payload()
+        rng = np.random.default_rng(91)
+        dates = pd.date_range("2025-01-01", periods=120, freq="D", tz="UTC")
+        candidates = []
+        for i in range(48):
+            returns = rng.normal(0.0001, 0.009, 120)
+            equity = 6000 * np.cumprod(1 + returns)
+            candidates.append({
+                "candidate": f"HYP_{i}",
+                "symbol": ("BTC/USDT", "ETH/USDT", "BNB/USDT", "SOL/USDT")[i % 4],
+                "timeframe": ("15m", "1h")[i % 2],
+                "test_equity_curve": [
+                    {"timestamp": date.isoformat(), "equity_usdt": float(value)}
+                    for date, value in zip(dates, equity)
+                ],
+            })
+        report = build_report(live, candidate_payload={"results": candidates}, trials=54)
+        self.assertEqual(len(report["strategies"]), 54)
+        self.assertEqual(report["cscv_pbo"]["strategies"], 54)
+        self.assertEqual(report["cscv_pbo"]["candidate_universe"],
+                         "48 cross-asset candidates plus six exact-live strategies (54 total)")
+
+    def test_full_universe_rejects_incomplete_candidate_registry(self):
+        live = self.make_payload()
+        with self.assertRaises(ValueError):
+            build_report(live, candidate_payload={"results": []})
+
 
 if __name__ == "__main__":
     unittest.main()
