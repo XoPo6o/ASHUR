@@ -200,6 +200,44 @@ class PortfolioRiskTests(unittest.TestCase):
         self.assertAlmostEqual(result["drawdown_pct"], (6200-6100)/6200*100)
         conn.close()
 
+    def test_corrupt_persistent_latch_flags_fail_closed(self):
+        conn = sqlite3.connect(":memory:")
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        update_persistent_latches(
+            conn, equity=6000, now=now,
+            initial_peak_equity=6000, initial_daily_start_equity=6000,
+        )
+        conn.execute("UPDATE portfolio_risk_state SET daily_latched=2")
+        with self.assertRaisesRegex(ValueError, "stored latch flags"):
+            update_persistent_latches(conn, equity=6000, now=now)
+        conn.close()
+
+    def test_persisted_risk_configuration_cannot_change_silently(self):
+        conn = sqlite3.connect(":memory:")
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        update_persistent_latches(
+            conn, equity=6000, now=now,
+            initial_peak_equity=6000, initial_daily_start_equity=6000,
+        )
+        with self.assertRaisesRegex(ValueError, "persisted risk configuration changed"):
+            update_persistent_latches(
+                conn, equity=6000, now=now,
+                limits={"daily_loss_pct": 5.0},
+            )
+        conn.close()
+
+    def test_out_of_order_risk_state_timestamp_fails_closed(self):
+        conn = sqlite3.connect(":memory:")
+        later = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        earlier = datetime(2026, 11, 30, 11, 0, tzinfo=timezone.utc)
+        update_persistent_latches(
+            conn, equity=6000, now=later,
+            initial_peak_equity=6000, initial_daily_start_equity=6000,
+        )
+        with self.assertRaisesRegex(ValueError, "ahead of the requested evaluation"):
+            update_persistent_latches(conn, equity=6000, now=earlier)
+        conn.close()
+
     def test_high_watermark_never_moves_down(self):
         conn = sqlite3.connect(":memory:")
         conn.row_factory = sqlite3.Row
