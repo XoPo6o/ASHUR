@@ -158,6 +158,8 @@ class PaperObserverStore:
             db.execute("PRAGMA journal_mode=WAL")
             db.execute("PRAGMA synchronous=FULL")
             db.execute("CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
+            db.execute("CREATE TRIGGER IF NOT EXISTS metadata_no_update BEFORE UPDATE ON metadata BEGIN SELECT RAISE(ABORT,'metadata is immutable'); END")
+            db.execute("CREATE TRIGGER IF NOT EXISTS metadata_no_delete BEFORE DELETE ON metadata BEGIN SELECT RAISE(ABORT,'metadata is immutable'); END")
             db.execute("""CREATE TABLE IF NOT EXISTS account_snapshots(
                 strategy_id TEXT NOT NULL,captured_at_utc TEXT NOT NULL,utc_date TEXT NOT NULL,
                 snapshot_json TEXT NOT NULL,snapshot_sha256 TEXT NOT NULL,
