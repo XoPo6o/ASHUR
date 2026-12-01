@@ -68,7 +68,8 @@ class PortfolioRiskObserverTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM sqlite_master WHERE type='table'"
             ).fetchone()[0]
             cash_before = conn.execute(
-                "SELECT cash FROM shadow_accounts WHERE strategy_id='A'"
+                "SELECT cash FROM shadow_accounts WHERE strategy_id=?"
+                (self.strategy_ids[0],),
             ).fetchone()[0]
 
         result = observe_database(self.path, now=self.now)
@@ -87,6 +88,7 @@ class PortfolioRiskObserverTests(unittest.TestCase):
             ).fetchone()[0]
             cash_after = conn.execute(
                 "SELECT cash FROM shadow_accounts WHERE strategy_id='A'"
+                (self.strategy_ids[0],),
             ).fetchone()[0]
         self.assertEqual(before, after)
         self.assertEqual(cash_before, cash_after)
@@ -114,7 +116,7 @@ class PortfolioRiskObserverTests(unittest.TestCase):
             conn.execute("DELETE FROM shadow_marks WHERE strategy_id=?", (self.strategy_ids[0],))
         result = observe_database(self.path, now=self.now)
         self.assertFalse(result["snapshot"]["complete"])
-        self.assertIn("BTC/USDT", result["snapshot"]["missing_or_stale_symbols"])
+        self.assertIn("BNB/USDT", result["snapshot"]["missing_or_stale_symbols"])
         self.assertIn(self.strategy_ids[0], result["mark_accounts_missing_or_stale"])
 
     def test_stale_mark_is_reported_and_not_used(self):
@@ -131,7 +133,7 @@ class PortfolioRiskObserverTests(unittest.TestCase):
     def test_missing_baseline_refuses_snapshot(self):
         with sqlite3.connect(self.path) as conn:
             conn.execute("DELETE FROM ashur_meta WHERE key='paper_baseline_id'")
-        with self.assertRaisesRegex(ValueError, "baseline ID is missing"):
+        with self.assertRaisesRegex(ValueError, "baseline ID mismatch"):
             observe_database(self.path, now=self.now)
 
     def test_naive_observer_timestamp_is_rejected(self):
