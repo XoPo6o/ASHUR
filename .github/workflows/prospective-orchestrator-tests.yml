@@ -19,6 +19,8 @@ on:
       - "trading-lab/test_prospective_orchestrator.py"
       - "trading-lab/prospective_paper_observer.py"
       - "trading-lab/test_prospective_paper_observer.py"
+      - "trading-lab/prospective_backup.py"
+      - "trading-lab/test_prospective_backup.py"
       - "trading-lab/prospective_candidate_engine.py"
       - ".github/workflows/prospective-orchestrator-tests.yml"
 
