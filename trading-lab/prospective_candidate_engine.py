@@ -79,7 +79,7 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
     signal_name = CANDIDATES[candidate]
     entry_col, exit_col = lab.STRATEGIES[signal_name]
     cash, position = float(lab.INITIAL_EQUITY), None
-    peak = cash
+    day_peak = cash
     previous_daily_equity = cash
     daily = []
     trades = []
@@ -145,8 +145,8 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
                 "starting_equity_usdt": previous_daily_equity,
                 "ending_equity_usdt": mark,
                 "net_pnl_usdt": day_pnl,
-                "fees_usdt": day_fee + (position["qty"]*last_close*(1-slippage_rate)*fee_rate if position else 0.0),
-                "slippage_estimate_usdt": day_turnover * slippage_rate,
+                "fees_usdt": day_fee,
+                "slippage_estimate_usdt": day_turnover * slippage_rate + (position["qty"] * last_close * slippage_rate if position else 0.0),
                 "closed_trades": len(trades)-day_closed_start,
                 "wins": sum(t["net_pnl_usdt"] > 0 for t in trades[day_closed_start:]),
                 "losses": sum(t["net_pnl_usdt"] < 0 for t in trades[day_closed_start:]),
@@ -166,6 +166,7 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
             day_closed_start = len(trades)
             day_turnover = 0.0
             day_max_dd = 0.0
+            day_peak = mark
             day_exposure_bars = 0
             day_bar_count = 0
 
@@ -218,8 +219,8 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
         if position:
             day_exposure_bars += 1
         mark = cash + (position["qty"]*float(bar.close)*(1-slippage_rate)*(1-fee_rate) if position else 0.0)
-        peak = max(peak, mark)
-        day_max_dd = max(day_max_dd, (peak-mark)/peak*100 if peak else 0.0)
+        day_peak = max(day_peak, mark)
+        day_max_dd = max(day_max_dd, (day_peak-mark)/day_peak*100 if day_peak else 0.0)
 
     # Flush the final UTC date without forcing an artificial period-end trade.
     if current_day is not None:
@@ -230,7 +231,7 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
             "starting_equity_usdt": previous_daily_equity,
             "ending_equity_usdt": mark,
             "net_pnl_usdt": mark-previous_daily_equity,
-            "fees_usdt": day_fee + (position["qty"]*float(last.close)*(1-slippage_rate)*fee_rate if position else 0.0),
+            "fees_usdt": day_fee,
             "slippage_estimate_usdt": day_turnover*slippage_rate,
             "closed_trades": len(trades)-day_closed_start,
             "wins": sum(t["net_pnl_usdt"]>0 for t in trades[day_closed_start:]),
