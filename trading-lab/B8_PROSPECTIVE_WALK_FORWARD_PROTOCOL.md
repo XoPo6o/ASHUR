@@ -105,6 +105,27 @@ python -m unittest -v test_prospective_record_validator.py
 
 The validator does not collect market data, execute simulated trades, or persist records. It is a quality gate for a future capture runner, not a substitute for one.
 
+## 7.2. Append-only independent shadow store
+
+The branch also includes `prospective_shadow_store.py`, a standard-library SQLite store intended for a separate research database file. It is deliberately not the live Paper database.
+
+Example initialization from `trading-lab`:
+
+```python
+from prospective_shadow_store import ProspectiveShadowStore
+
+store = ProspectiveShadowStore(
+    "../research-forward/ashur-prospective-shadow.sqlite3",
+    registry_id="ASHUR-PROFIT-ENGINEERING-2026-12-01",
+    baseline_id="ashur-paper-30d-2026-11-25-v2",
+    cohort="research-only",
+)
+```
+
+The store pins registry/baseline/cohort identity, uses SQLite WAL with FULL synchronous writes, records a SHA-256 digest for each canonical daily record, rejects duplicate candidate/day keys, and blocks application-level UPDATE/DELETE operations with SQLite triggers. Its audit checks expected candidate/day coverage and stored-record hashes.
+
+This is a storage component only. It does not yet acquire candles, calculate signals, simulate fills, schedule daily collection, copy the existing Paper database, or provision independent off-host backup. The 30-day forward clock must not start until those operational pieces and a verified backup/restore drill exist.
+
 ## 8. Promotion decision
 
 At the end of the first 30 days, classify each candidate:
