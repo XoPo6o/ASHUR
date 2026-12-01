@@ -32,7 +32,7 @@ B5 adds deterministic statistical diagnostics for candidate return series. It do
 ```bash
 cd trading-lab
 python -m pip install "numpy<3"
-python -m unittest -v test_statistical_validation.py
+python -m unittest -v test_statistical_validation.py test_statistical_validation_report.py
 ```
 
 The CI workflow runs the same deterministic unit tests under Python 3.12.
@@ -46,5 +46,7 @@ The historical simulator now exports timestamped, end-of-candle test equity mark
 - intersects the common date range and builds synchronized daily net returns;
 - reports moving-block bootstrap intervals for 3/5/10-day blocks, DSR using 54 as a documented *minimum* trial count, and CSCV/PBO for the six exact-live strategies.
 
-The six-strategy PBO is explicitly an exploratory subset, not the full 48+ research universe. The DSR trial count is also a minimum known count, not exhaustive. Neither statistic can approve a strategy until every tested candidate is registered and aligned return series are available. The historical workflow uploads `b5_statistical_validation.json` as an artifact.
+The six-strategy run was the first integration check. The full B5 workflow now exports held-out equity curves from both research scripts and combines the 48 cross-asset candidates with the six exact-live strategies (54 registered candidates) before calculating CSCV/PBO. The DSR trial count of 54 remains a documented minimum, not a complete history of every experiment ever tried. Earlier unregistered variants may still be missing, and correlated candidates reduce the effective independent trial count.
+
+The workflow uploads `b5_statistical_validation.json`, the six-strategy report inputs, and the 48-candidate research outputs as artifacts. Full-universe PBO is still research evidence, not strategy approval.
 
