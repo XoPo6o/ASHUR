@@ -126,8 +126,6 @@ def summarize_return_correlations(
         raise ValueError("min_observations must be an integer >= 3")
     if isinstance(high_correlation_threshold, bool):
         raise ValueError("high_correlation_threshold must be numeric, not boolean")
-    if isinstance(high_correlation_threshold, bool):
-        raise ValueError("high_correlation_threshold must be numeric, not boolean")
     threshold = float(high_correlation_threshold)
     if not math.isfinite(threshold) or not 0 < threshold <= 1:
         raise ValueError("high_correlation_threshold must be finite and in (0, 1]")
