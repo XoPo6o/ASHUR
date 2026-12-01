@@ -68,7 +68,7 @@ class PortfolioRiskObserverTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM sqlite_master WHERE type='table'"
             ).fetchone()[0]
             cash_before = conn.execute(
-                "SELECT cash FROM shadow_accounts WHERE strategy_id=?"
+                "SELECT cash FROM shadow_accounts WHERE strategy_id=?",
                 (self.strategy_ids[0],),
             ).fetchone()[0]
 
@@ -87,7 +87,7 @@ class PortfolioRiskObserverTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM sqlite_master WHERE type='table'"
             ).fetchone()[0]
             cash_after = conn.execute(
-                "SELECT cash FROM shadow_accounts WHERE strategy_id='A'"
+                "SELECT cash FROM shadow_accounts WHERE strategy_id=?",
                 (self.strategy_ids[0],),
             ).fetchone()[0]
         self.assertEqual(before, after)
