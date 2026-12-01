@@ -18,6 +18,17 @@ from typing import Any
 from portfolio_risk import calculate_portfolio_snapshot, DEFAULT_LIMITS
 
 
+BASELINE_ID = "ashur-paper-30d-2026-11-25-v2"
+EXPECTED_STRATEGIES = frozenset({
+    "BNB_15M_EMA_TREND",
+    "BNB_1H_DONCHIAN_ADX25",
+    "BNB_4H_ADX_TREND",
+    "BNB_4H_KELTNER_ADX",
+    "SOL_4H_DONCHIAN_VOL",
+    "BNB_1D_DONCHIAN55",
+})
+
+
 def observe_database(
     database_path: str | Path,
     *,
@@ -52,6 +63,9 @@ def observe_database(
                 "SELECT key,value FROM ashur_meta WHERE key IN ('paper_baseline_id','paper_baseline_at')"
             )
         }
+        integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+        if integrity != "ok":
+            raise ValueError(f"PAPER database integrity check failed: {integrity}")
         accounts = [dict(row) for row in conn.execute(
             "SELECT strategy_id,symbol,cash,starting_cash FROM shadow_accounts ORDER BY strategy_id"
         )]
@@ -64,8 +78,15 @@ def observe_database(
 
     if not accounts:
         raise ValueError("PAPER database contains no strategy accounts")
-    if not meta.get("paper_baseline_id"):
-        raise ValueError("PAPER baseline ID is missing; refusing to label this snapshot")
+    account_ids = {row["strategy_id"] for row in accounts}
+    if account_ids != EXPECTED_STRATEGIES:
+        raise ValueError(
+            "PAPER strategy identity set mismatch; "
+            f"missing={sorted(EXPECTED_STRATEGIES - account_ids)}, "
+            f"unexpected={sorted(account_ids - EXPECTED_STRATEGIES)}"
+        )
+    if meta.get("paper_baseline_id") != BASELINE_ID:
+        raise ValueError("PAPER baseline ID mismatch; refusing to label this snapshot")
 
     accounts_by_id = {row["strategy_id"]: row for row in accounts}
     marks_by_symbol: dict[str, list[dict[str, Any]]] = {}
