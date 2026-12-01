@@ -40,7 +40,9 @@ complete.
 
 Use disposable database copies only. Never restore over the live Paper worker or its ledger.
 The offline tests cover encryption/authentication, manifest validation, SQLite snapshot
-integrity, and refusal to overwrite a non-empty restore destination.
+integrity, refusal to overwrite any existing restore destination, and atomic publication:
+all four restored databases are staged first and exposed together by one directory rename.
+A failed publish must leave no partial destination behind.
 
 The utility's S3-compatible transport is dormant until a genuinely no-cost, already-approved
 destination exists. Do not add credentials or enable network upload as part of this stage.
