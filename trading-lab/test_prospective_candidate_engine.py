@@ -37,8 +37,11 @@ class ProspectiveCandidateEngineTests(unittest.TestCase):
         for row in daily:
             self.assertAlmostEqual(row["net_pnl_usdt"],
                                    row["ending_equity_usdt"]-row["starting_equity_usdt"],places=6)
-            self.assertEqual(row["status"],"VALID")
             self.assertEqual(row["gap_count"],0)
+        self.assertEqual(daily[0]["status"], "INVALID_DATA")
+        self.assertEqual(daily[0]["data_quality_reason"], "PARTIAL_UTC_DAY")
+        self.assertEqual(daily[-1]["status"], "INVALID_DATA")
+        self.assertTrue(all(row["status"] == "VALID" for row in daily[1:-1]))
         self.assertIsInstance(trades,list)
         self.assertTrue(all(t["entry_at"] >= "2024-01-03T04:00:00+00:00" for t in trades))
         self.assertTrue(all(r["starting_equity_usdt"] > 0 for r in daily))
