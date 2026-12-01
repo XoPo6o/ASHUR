@@ -1,6 +1,6 @@
 # B6 — ASHUR vs «Федя» (Freqtrade): fair-comparison protocol
 
-Status: protocol drafted; executable parity harness and matched backtests are not yet complete.
+Status: protocol drafted; six-strategy candle-level signal parity harness implemented. Matched P&L/backtests are not yet complete.
 
 ## 1. What is being compared
 
@@ -61,4 +61,4 @@ Freqtrade's official documentation notes that backtesting fills and callbacks ar
 
 ## 6. Current disposition
 
-**B6 protocol drafted.** Next implementation step is a minimal Freqtrade strategy adapter for one exact-live strategy, followed by candle-level signal parity. Expand to all six exact-live strategies and the 48 research hypotheses only after the first adapter passes.
+**B6 protocol drafted; six exact-live signal adapters implemented.** The adapter covers all six live PAPER strategy IDs and has a regression harness that compares every synthetic candle's entry/exit flags directly with live_shadow_worker.signal_diagnostics(). The matched P&L/execution comparison is still blocked on matching stake sizing, ATR stop, 4R target, fees, slippage and intrabar behavior. The 48 experimental hypotheses are not yet ported.
