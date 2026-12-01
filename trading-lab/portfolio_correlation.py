@@ -37,7 +37,10 @@ def summarize_correlation_bucket_risk(
     equity = snapshot.get("equity")
     if isinstance(equity, bool):
         raise ValueError("portfolio equity must be numeric, not boolean")
-    equity = float(equity)
+    try:
+        equity = float(equity)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("portfolio equity must be numeric") from exc
     if not math.isfinite(equity) or equity <= 0:
         raise ValueError("portfolio equity must be finite and positive")
     risk_by_symbol = snapshot.get("open_risk_by_symbol")
@@ -49,7 +52,10 @@ def summarize_correlation_bucket_risk(
             raise ValueError("risk symbol must be a non-empty string")
         if isinstance(raw_risk, bool):
             raise ValueError(f"{symbol} risk must be numeric, not boolean")
-        risk = float(raw_risk)
+        try:
+            risk = float(raw_risk)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{symbol} risk must be numeric") from exc
         if not math.isfinite(risk) or risk < 0:
             raise ValueError(f"{symbol} risk must be finite and non-negative")
         normalized_risk[symbol] = risk
@@ -118,6 +124,8 @@ def summarize_return_correlations(
         raise ValueError("at least two strategy return series are required")
     if isinstance(min_observations, bool) or not isinstance(min_observations, int) or min_observations < 3:
         raise ValueError("min_observations must be an integer >= 3")
+    if isinstance(high_correlation_threshold, bool):
+        raise ValueError("high_correlation_threshold must be numeric, not boolean")
     if isinstance(high_correlation_threshold, bool):
         raise ValueError("high_correlation_threshold must be numeric, not boolean")
     threshold = float(high_correlation_threshold)
