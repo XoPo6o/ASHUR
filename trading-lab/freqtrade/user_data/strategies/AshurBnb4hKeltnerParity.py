@@ -17,6 +17,7 @@ from ashur_keltner_signals import (
 
 
 class _AshurSignalParityMixin:
+    INTERFACE_VERSION = 3
     strategy_id = ""
     timeframe = "4h"
     startup_candle_count = 250
