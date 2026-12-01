@@ -6,12 +6,16 @@ on:
     paths:
       - "trading-lab/prospective_record_validator.py"
       - "trading-lab/test_prospective_record_validator.py"
+      - "trading-lab/prospective_shadow_store.py"
+      - "trading-lab/test_prospective_shadow_store.py"
       - ".github/workflows/prospective-validation-tests.yml"
   push:
     branches: [profit-engineering/prospective-walk-forward]
     paths:
       - "trading-lab/prospective_record_validator.py"
       - "trading-lab/test_prospective_record_validator.py"
+      - "trading-lab/prospective_shadow_store.py"
+      - "trading-lab/test_prospective_shadow_store.py"
       - ".github/workflows/prospective-validation-tests.yml"
 
 permissions:
@@ -28,7 +32,7 @@ jobs:
           python-version: "3.12"
       - name: Compile validator and tests
         working-directory: trading-lab
-        run: python -m py_compile prospective_record_validator.py test_prospective_record_validator.py
+        run: python -m py_compile prospective_record_validator.py test_prospective_record_validator.py prospective_shadow_store.py test_prospective_shadow_store.py
       - name: Run prospective record tests
         working-directory: trading-lab
-        run: python -m unittest -v test_prospective_record_validator.py
+        run: python -m unittest -v test_prospective_record_validator.py test_prospective_shadow_store.py
