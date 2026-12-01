@@ -41,6 +41,18 @@ class StatisticalValidationReportTests(unittest.TestCase):
         report = build_report(payload)
         self.assertEqual(report["daily_return_observations"], 114)
 
+    def test_report_rejects_internal_missing_daily_mark(self):
+        payload = self.make_payload()
+        payload["results"][0]["test_equity_curve"].pop(40)
+        with self.assertRaisesRegex(ValueError, "missing daily marks"):
+            build_report(payload)
+
+    def test_report_rejects_missing_timestamp(self):
+        payload = self.make_payload()
+        payload["results"][0]["test_equity_curve"][20]["timestamp"] = None
+        with self.assertRaisesRegex(ValueError, "missing or duplicate timestamps"):
+            build_report(payload)
+
     def test_report_rejects_nonpositive_equity(self):
         payload = self.make_payload()
         payload["results"][0]["test_equity_curve"][10]["equity_usdt"] = 0
