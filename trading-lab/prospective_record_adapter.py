@@ -17,6 +17,7 @@ def _utc_day(value: str) -> str:
 
 
 def adapt_daily_records(daily_marks: list[dict], trades: list[dict], *,
+                        candidate_id: str, symbol: str, timeframe: str,
                         candidate_version: str, source_commit: str,
                         data_provider: str = "binance-public") -> list[dict]:
     if len(source_commit) != 40 or any(ch not in "0123456789abcdef" for ch in source_commit):
