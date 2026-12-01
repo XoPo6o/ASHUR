@@ -266,6 +266,7 @@ def restore_backup(s3, *, bucket: str, manifest_key: str,
         if digest != expected_digest or len(plaintext) != expected_size:
             raise ValueError(f"backup integrity metadata mismatch for {name}")
         _validate_database_bytes(plaintext)
+        _validate_database_identity(name, plaintext)
         verified.append((name, plaintext, digest))
 
     target_dir = Path(destination)
