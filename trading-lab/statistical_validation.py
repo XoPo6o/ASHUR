@@ -37,8 +37,9 @@ def sharpe_ratio(returns: Iterable[float], periods_per_year: int = 1) -> float:
     if not isinstance(periods_per_year, int) or periods_per_year < 1:
         raise ValueError("periods_per_year must be a positive integer")
     volatility = float(np.std(x, ddof=1))
-    if volatility == 0:
-        return 0.0 if float(np.mean(x)) == 0 else float(np.sign(np.mean(x)) * np.inf)
+    mean_return = float(np.mean(x))
+    if volatility <= np.finfo(float).eps * max(1.0, abs(mean_return)):
+        return 0.0 if mean_return == 0 else float(np.sign(mean_return) * np.inf)
     return float(np.mean(x) / volatility * sqrt(periods_per_year))
 
 
@@ -119,7 +120,7 @@ def deflated_sharpe_ratio(
         raise ValueError("periods_per_year must be a positive integer")
 
     sd = float(np.std(x, ddof=1))
-    if sd == 0:
+    if sd <= np.finfo(float).eps * max(1.0, abs(float(np.mean(x)))):
         raise ValueError("DSR undefined for a zero-volatility return series")
     sr = float(np.mean(x) / sd)
     centered = x - np.mean(x)
