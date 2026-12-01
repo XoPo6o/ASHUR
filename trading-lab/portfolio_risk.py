@@ -226,9 +226,22 @@ def evaluate_entry_risk(
         }
     equity = _finite_positive(snapshot["equity"], "portfolio equity")
     current_total = _finite_nonnegative(snapshot["open_risk"], "snapshot open risk")
-    current_symbol = _finite_nonnegative(
-        snapshot["open_risk_by_symbol"].get(symbol, 0.0), "snapshot symbol open risk"
-    )
+    raw_risk_by_symbol = snapshot.get("open_risk_by_symbol")
+    if not isinstance(raw_risk_by_symbol, Mapping):
+        raise ValueError("snapshot open_risk_by_symbol must be a mapping")
+    normalized_risk_by_symbol = {}
+    for risk_symbol, raw_risk in raw_risk_by_symbol.items():
+        if not isinstance(risk_symbol, str) or not risk_symbol.strip():
+            raise ValueError("snapshot risk symbols must be non-empty strings")
+        normalized_risk_by_symbol[risk_symbol] = _finite_nonnegative(
+            raw_risk, f"snapshot {risk_symbol} open risk"
+        )
+    symbol_risk_sum = sum(normalized_risk_by_symbol.values())
+    if not math.isfinite(symbol_risk_sum) or not math.isclose(
+        symbol_risk_sum, current_total, rel_tol=1e-9, abs_tol=1e-9
+    ):
+        raise ValueError("snapshot total open risk does not reconcile to per-symbol risk")
+    current_symbol = normalized_risk_by_symbol.get(symbol, 0.0)
     total_after = current_total + proposed
     symbol_after = current_symbol + proposed
     if not math.isfinite(total_after) or not math.isfinite(symbol_after):
