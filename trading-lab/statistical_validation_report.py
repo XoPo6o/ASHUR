@@ -141,7 +141,11 @@ def build_report(
         },
         "source_curve_ranges": source_ranges,
         "limitations": [
-            "Only exact-live-six strategies are included; full candidate-universe CSCV requires aligned return curves for every tried candidate.",
+            (
+                "All 54 registered candidates are included; earlier unregistered experiments may still be missing."
+                if full_universe else
+                "Only exact-live-six strategies are included; full candidate-universe CSCV requires aligned return curves for every tried candidate."
+            ),
             "The 54-trial DSR count is a documented minimum, not an exhaustive experiment registry.",
             "Bootstrap block-length sensitivity is reported for 3, 5 and 10 days; regime and sample-size sensitivity still need review.",
             "This report is research-only and does not qualify any strategy.",
