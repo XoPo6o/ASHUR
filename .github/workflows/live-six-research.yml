@@ -7,7 +7,6 @@ on:
     paths:
       - "trading-lab/research_live_six.py"
       - "trading-lab/research_fast_candidates.py"
-      - "trading-lab/research_fast_candidates.py"
       - "trading-lab/statistical_validation.py"
       - "trading-lab/statistical_validation_report.py"
       - "trading-lab/strategy_lab_v3.py"
@@ -18,6 +17,7 @@ on:
       - ashur-live-shadow
     paths:
       - "trading-lab/research_live_six.py"
+      - "trading-lab/research_fast_candidates.py"
       - "trading-lab/statistical_validation.py"
       - "trading-lab/statistical_validation_report.py"
       - "trading-lab/strategy_lab_v3.py"
@@ -64,10 +64,6 @@ jobs:
           path: |
             trading-lab/research-output/live_six_research.json
             trading-lab/research-output/live_six_research.csv
-            trading-lab/research-output/cross_asset_candidate_research.json
-            trading-lab/research-output/cross_asset_candidate_research.csv
             trading-lab/research-output/b5_statistical_validation.json
-            trading-lab/research-output/cross_asset_candidate_research.json
-            trading-lab/research-output/cross_asset_candidate_research.csv
           if-no-files-found: warn
           retention-days: 30
