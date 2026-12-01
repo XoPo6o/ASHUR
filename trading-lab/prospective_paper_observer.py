@@ -19,7 +19,15 @@ API_BASE = "https://sillydev.co.uk/panel/api/client"
 STATUS_PATH = "/.local/share/ashur/ashur_shadow_status.json"
 REGISTRY_ID = "ASHUR-PROFIT-ENGINEERING-2026-12-01"
 BASELINE_ID = "ashur-paper-30d-2026-11-25-v2"
-EXPECTED_ACCOUNTS = 6
+EXPECTED_STRATEGIES = frozenset({
+    "BNB_15M_EMA_TREND",
+    "BNB_1H_DONCHIAN_ADX25",
+    "BNB_4H_ADX_TREND",
+    "BNB_4H_KELTNER_ADX",
+    "SOL_4H_DONCHIAN_VOL",
+    "BNB_1D_DONCHIAN55",
+})
+EXPECTED_ACCOUNTS = len(EXPECTED_STRATEGIES)
 
 
 def canonical_json(value: dict) -> str:
@@ -93,8 +101,12 @@ def normalize_status(payload: dict, *, captured_at_utc: str) -> tuple[list[dict]
             else:
                 raw["observer_trade_key"] = str(raw["id"])
             trades.append(raw)
-    if len(seen_accounts) != EXPECTED_ACCOUNTS:
-        raise ValueError("Paper account identity set is incomplete")
+    if seen_accounts != EXPECTED_STRATEGIES:
+        missing = sorted(EXPECTED_STRATEGIES - seen_accounts)
+        unexpected = sorted(seen_accounts - EXPECTED_STRATEGIES)
+        raise ValueError(
+            f"Paper strategy identity set mismatch; missing={missing}, unexpected={unexpected}"
+        )
     return snapshots, trades, {
         "mode": payload["mode"],
         "baseline_id": experiment.get("baseline_id"),
