@@ -40,6 +40,8 @@ class ProspectiveCandidateEngineTests(unittest.TestCase):
             self.assertEqual(row["status"],"VALID")
             self.assertEqual(row["gap_count"],0)
         self.assertIsInstance(trades,list)
+        self.assertTrue(all(t["entry_at"] >= "2024-01-03T04:00:00+00:00" for t in trades))
+        self.assertTrue(all(r["starting_equity_usdt"] > 0 for r in daily))
 
     def test_unknown_candidate_fails_closed(self):
         frame=prepare_candidate_frame(sample_frame(),"15m")
