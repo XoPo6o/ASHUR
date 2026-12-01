@@ -84,6 +84,21 @@ class ProspectivePaperObserverTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "strategy identity set mismatch"):
             normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
 
+    def test_rejects_stale_or_future_worker_heartbeat(self):
+        payload = status_payload()
+        with self.assertRaisesRegex(ValueError, "heartbeat is stale"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:16:00Z")
+        payload = status_payload()
+        payload["updated_at"] = "2026-12-01T09:06:01Z"
+        with self.assertRaisesRegex(ValueError, "unexpectedly in the future"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+
+    def test_rejects_degraded_worker_health(self):
+        payload = status_payload()
+        payload["worker_health"]["error_count"] = 1
+        with self.assertRaisesRegex(ValueError, "worker health is not clean"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+
     def test_observer_store_is_retry_safe_and_append_only(self):
         snapshots, trades, _ = normalize_status(
             status_payload(), captured_at_utc="2026-12-01T09:05:00Z"
