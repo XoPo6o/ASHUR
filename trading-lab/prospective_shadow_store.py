@@ -187,6 +187,50 @@ class ProspectiveShadowStore:
             "integrity_errors": integrity_errors,
         }
 
+    def audit_integrity(self) -> dict[str, Any]:
+        """Verify SQLite structure, immutable record hashes, schemas and store identity."""
+        with self._connect() as conn:
+            integrity_rows = conn.execute("PRAGMA integrity_check").fetchall()
+            metadata = {
+                row["key"]: row["value"]
+                for row in conn.execute("SELECT key, value FROM store_metadata")
+            }
+            rows = conn.execute(
+                "SELECT candidate_id, utc_date, record_json, record_sha256 FROM daily_records"
+            ).fetchall()
+        integrity = "; ".join(row[0] for row in integrity_rows)
+        expected_metadata = {
+            "schema_version": str(SCHEMA_VERSION),
+            "registry_id": self.registry_id,
+            "baseline_id": self.baseline_id,
+            "cohort": self.cohort,
+        }
+        errors = []
+        if metadata != expected_metadata:
+            errors.append("store metadata identity/schema mismatch")
+        for row in rows:
+            key = (row["candidate_id"], row["utc_date"])
+            raw = row["record_json"]
+            if hashlib.sha256(raw.encode("utf-8")).hexdigest() != row["record_sha256"]:
+                errors.append(f"record hash mismatch: {key}")
+                continue
+            try:
+                record = json.loads(raw)
+                validate_daily_record(record)
+                if (record["registry_id"] != self.registry_id
+                        or record["baseline_id"] != self.baseline_id
+                        or record["candidate_id"] != row["candidate_id"]
+                        or record["utc_date"] != row["utc_date"]):
+                    raise ValueError("record/store identity mismatch")
+            except (TypeError, ValueError, json.JSONDecodeError) as exc:
+                errors.append(f"invalid stored record {key}: {exc}")
+        return {
+            "valid": integrity == "ok" and not errors,
+            "sqlite_integrity": integrity,
+            "record_count": len(rows),
+            "errors": errors,
+        }
+
     def integrity_check(self) -> str:
         with self._connect() as conn:
             rows = conn.execute("PRAGMA integrity_check").fetchall()

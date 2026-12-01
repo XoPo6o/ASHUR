@@ -86,3 +86,93 @@ The repair branch now deduplicates NEWS_VETO records by strategy + closed candle
 
 ## Post-deploy verification
 Added a read-only SillyDev runtime audit triggered only after a successful `ASHUR checks and Silly Development deploy` workflow. It verifies deployed commit parity, server state, PAPER_ONLY mode, unchanged 30-day baseline, worker/protection health, SQLite integrity, check cadence, trade ledger consistency, news-veto outcomes, and reports per-strategy signal-diagnostic coverage. It performs GET/read operations only; it does not restart or mutate the server.
+
+
+---
+
+## Profit Engineering 2.0 — verified status update (2026-12-01)
+
+This section supersedes earlier interim research status where the same stages have since completed. It does not authorize merging, deployment, strategy promotion, or a new PAPER baseline.
+
+### Stage ledger
+
+| Stage | Scope | Current evidence | Status |
+|---|---|---|---|
+| B1 | Financial forensics | PR #22: SQLite integrity and six-account cash/equity/P&L/fee reconciliation; duplicate closed-trade groups, orphan trades and malformed rows all zero in the latest recorded audit | DONE — Draft, not deployed |
+| B2 | Qualification Guard | PR #20: fail-closed qualification gate; 35/35 regression tests | IMPLEMENTED — Draft, not deployed |
+| B3 | Execution model | PR #24: strict input validation; execution model 13/13 and combined L2/parser + execution suite 19/19 tests passed | IMPLEMENTED — live L2 capture and calibration against approved execution data remain open |
+| B4 | Startup watchdog | PR #23: startup-state classifier and 7/7 tests; no automatic restart | IMPLEMENTED — Draft, not deployed |
+| B5 | Statistical validation | PR #25: full registered 54-candidate report completed successfully in Actions run #141 | DONE — diagnostic only; Draft |
+| B6 | ASHUR vs «Федя» parity | PR #26: six Freqtrade strategy classes load; candle-level entry/exit parity 3/3 tests | DONE — signal parity only; no matched P&L claim |
+| B7 | Portfolio risk guard | PR #21: strict numeric/state validation, high-watermark rollover correction, exact-six read-only observer, overlapping bucket diagnostics and total/per-symbol risk reconciliation; 47/47 tests passed | PROTOTYPE — actual historical high-watermark reconstruction, calibrated stop-gap buffer, bucket thresholds and worker-level concurrency/authorization tests remain open |
+| B8 | Prospective walk-forward | PR #27 protocol + PR #28 orchestrator/observer/backup; expanded B8 CI run #46644466761 passed 73/73 tests after backup identity, restore identity and replay timing safeguards | CODE HARDENED — not operationally ready; persistent volume, independent free backup destination, real restore drill and scheduler remain blocked |
+| B9–B10 | Final independent review / release qualification | No external independent approvals or release authorization recorded | NOT STARTED |
+
+### B5 full 54-candidate historical diagnostic
+
+Source: Actions run #141, artifact `b5_statistical_validation.json`; period 2026-04-26 through 2026-11-30, 218 synchronized daily observations.
+
+- CSCV/PBO: 11.43% across 35 partitions.
+- 9 of 54 candidates had positive historical net total return; 45 were negative.
+- No candidate's 95% moving-block bootstrap mean-return confidence interval had a positive lower bound at all tested block lengths (3, 5 and 10 days).
+- Highest historical result: `KELTNER_BREAKOUT_ADX_SOLUSDT_1h`, +7.13% net total return, annualized Sharpe 2.33, DSR 55.83% under the 54-trial assumption. Its bootstrap confidence intervals still cross zero.
+- The historical holdout is contaminated for final selection. PBO and DSR remain diagnostics, not profitability probabilities or approval criteria.
+- All 15m cross-asset candidates were negative in this sample.
+- Exact-live BNB 15m EMA test result: 477 trades, -51.83% net return, PF 0.387, max drawdown 52.28%. This is a severe historical risk finding, not a live-worker result or a parameter-change authorization.
+
+### B7/B3 verification update — 2026-12-01
+
+- B7 PR #21 now rejects boolean/malformed numeric inputs, malformed account identities, corrupted persistent latch flags, changed risk configuration, out-of-order state timestamps and non-canonical dates.
+- Reconstructed UTC day-start equity now raises the high-watermark if it is higher than the last observed peak, preventing understated drawdown after a missed midnight snapshot.
+- The read-only B7 observer requires the exact six frozen strategy IDs and exact baseline, checks SQLite integrity and refuses partial account sets.
+- Added overlapping broad-crypto / major-crypto / alt-L1 concentration diagnostics. These are descriptive only; bucket limits and enforcement are not approved.
+- B7 workflow run #46644434237 passed 47/47 tests on Python 3.12.
+- B3 PR #24 now rejects boolean numeric parameters and invalid timestamp/retCode types in the execution model and L2 parser. Execution suite passed 13/13; combined parser + execution suite passed 19/19.
+- B3 remains uncalibrated: the prior GitHub-hosted public L2 request returned HTTP 403; no live snapshots or account-specific fee/slippage observations exist. Running capture on the existing PAPER host requires separate command/deployment approval.
+
+### B8 hardening and operational boundary
+
+- Fixed the malformed literal-newline import in the orchestrator tests; compilation and 23/23 B8 tests passed.
+- The read-only Paper observer rejects orphan SQLite trade rows whose strategy ID is not in the exact six-account status payload; a dedicated regression test is included.
+- Backup restore now stages all four databases and publishes them with one atomic directory rename, fsyncs database files and directory entries, and refuses existing destinations. Failure-injection and durability tests cover these guarantees.
+- The isolated simulated-trade journal validates UTC timestamp chronology and finite numeric metrics, rejects booleans/non-finite values, and correctly permits zero-fee test models. CI now explicitly compiles and runs this test suite.
+- The orchestrator now audits the existing market-capture, simulated-trade and prospective-shadow stores before replay begins; corrupt pre-existing storage fails closed before any new immutable results are appended. Three regression tests cover each preflight failure.
+- Expanded B8 semantic integrity audits: market candles are checked for hashes, identity, OHLCV validity, closed status and continuity; shadow records and simulated trades are checked for hashes, schema and row identity; Paper observer snapshots/trades are checked for hashes and identities. Paper financial fields reject booleans/non-finite values and invalid trade counts. Metadata rows are immutable.
+- Candidate replay now blocks a retroactive same-open re-entry after an intrabar exit; a deterministic regression test proves the second trade cannot be fabricated. Replay performs semantic storage audits both before and after writes.
+- Latest B8 Actions run #84 passed 34/34 tests on Python 3.12; companion orchestrator workflow #83 also passed. New expanded regression run is pending verification. PR #28 remains Draft.
+- Cloudflare R2 is rejected. No bucket, credentials, payment method, or subscription is to be created.
+- No persistent host volume is evidenced by the current repository configuration; this does not prove the provider has no persistent storage.
+- No already-approved independent no-cost backup destination, actual off-host upload, restore drill, or scheduler is available/verified.
+- Therefore the 30-day prospective observation remains **NOT STARTED**. Do not start it from an ephemeral GitHub Actions workspace or a non-independent local copy.
+
+### Global release boundary
+
+- All Profit Engineering PRs remain Draft; none of these research/prototype changes are merged into the deployed worker.
+- Deployed Paper worker remains unchanged; the recorded server commit is `6131938`.
+- Existing baseline `ashur-paper-30d-2026-11-25-v2` remains unchanged.
+- No exchange orders, leverage, real capital, baseline reset, balance mutation, or strategy promotion.
+- The next valid work is to finish the B8 regression review and B7/B3 blockers, obtain actual independent reviews, and satisfy persistent-storage plus no-cost independent backup/restore gates. Only then may the untouched prospective observation be considered.
+
+
+### B8 detailed code review — 2026-12-01
+
+A deeper review after the expanded CI pass identified two correctness gaps that unit tests had not previously covered:
+
+1. The backup identity validator used a generic shadow-cohort label instead of the orchestrator's frozen `B8-PROSPECTIVE-48-RESEARCH-ONLY` identifier. That would have rejected the actual prospective shadow database at backup time. The validator and backup fixtures now use the exact frozen cohort; a negative test rejects a substituted cohort.
+2. The orchestrator excluded the current incomplete UTC day from daily records but still appended trades closed during that day to the immutable trade journal. The journal now persists only trades with a completed UTC exit day. Same-day exits are replayed and appended after the day closes; naive/non-UTC timestamps fail closed. Two regression tests cover this boundary.
+
+The candidate engine's pandas Timedelta construction was also made explicit to remove a NumPy deprecation warning. Actions run #46643651346 on commit `ace51f0fd841ea708ac297175ab0b009a8915d09` passed Python 3.12 compilation and 72/72 tests with no candidate-engine timedelta deprecation warnings. Two newer follow-up commits (cohort-negative test and documentation) still need final CI verification.
+
+The B8 code review is not an operational signoff: persistent host storage, an approved no-cost independent backup destination, real off-host restore, and scheduling remain unresolved. B9 independent review and B10 release qualification have not started.
+
+
+### B8 restore-side identity verification — 2026-12-01
+
+The restore path now repeats the full database identity check after decryption and SQLite integrity validation, before staging any output. This prevents a correctly encrypted, checksum-consistent, HMAC-authenticated manifest from restoring a valid SQLite file under the wrong B8 database role. A regression test substitutes a different valid B8 database, updates the digest and manifest authentication, and confirms restore rejects it without publishing a destination.
+
+Latest code verification: [Actions run #46644466761](https://github.com/XoPo6o/ASHUR/actions/runs/46644466761) — Python 3.12 compile PASS, 73/73 tests PASS, no candidate-engine timedelta deprecation warnings. PR #28 remains Draft and unmerged.
+
+
+### B7 second-pass entry-risk integrity check — 2026-12-01
+
+The portfolio entry gate previously trusted aggregate open risk and the per-symbol map independently. A malformed/inconsistent snapshot could understate aggregate risk and incorrectly pass an entry. It now validates every per-symbol risk value and requires the sum to reconcile to total open risk. Regression tests reject mismatched totals and boolean values even in a symbol other than the proposed entry's symbol. Latest B7 run [#46644434237](https://github.com/XoPo6o/ASHUR/actions/runs/46644434237): 47/47 tests PASS. No worker integration or deployment.

@@ -73,6 +73,45 @@ class ProspectiveShadowStoreTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertEqual(result["missing_records"], [("OTHER", "2026-12-01")])
 
+    def test_audit_integrity_accepts_valid_records(self):
+        self.store.append(sample())
+        result = self.store.audit_integrity()
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["record_count"], 1)
+        self.assertEqual(result["errors"], [])
+
+    def test_audit_integrity_rejects_record_hash_tampering(self):
+        record = sample()
+        self.store.append(record)
+        with sqlite3.connect(self.path) as conn:
+            conn.execute("DROP TRIGGER daily_records_no_update")
+            conn.execute(
+                "UPDATE daily_records SET record_json=? WHERE candidate_id=?",
+                ('{"tampered":true}', record["candidate_id"]),
+            )
+        result = self.store.audit_integrity()
+        self.assertFalse(result["valid"])
+        self.assertIn("record hash mismatch", result["errors"][0])
+
+    def test_audit_integrity_rejects_invalid_record_even_with_recomputed_hash(self):
+        import hashlib
+        import json
+        record = sample()
+        self.store.append(record)
+        changed = dict(record)
+        changed["net_pnl_usdt"] = 999.0
+        raw = json.dumps(changed, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+        with sqlite3.connect(self.path) as conn:
+            conn.execute("DROP TRIGGER daily_records_no_update")
+            conn.execute(
+                "UPDATE daily_records SET record_json=?, record_sha256=? WHERE candidate_id=?",
+                (raw, digest, record["candidate_id"]),
+            )
+        result = self.store.audit_integrity()
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("invalid stored record" in error for error in result["errors"]))
+
     def test_sqlite_integrity_check(self):
         self.store.append(sample())
         self.assertEqual(self.store.integrity_check(), "ok")
