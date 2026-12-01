@@ -352,6 +352,8 @@ def update_persistent_latches(
             stored_date = datetime.fromisoformat(row["utc_date"]).date().isoformat()
             if row["utc_date"] != stored_date:
                 raise ValueError("stored UTC date is not canonical YYYY-MM-DD")
+            if stored_date > today:
+                raise ValueError("stored UTC date is ahead of the requested evaluation")
             stored_daily_start = _finite_positive(row["daily_start_equity"], "stored daily_start_equity")
             stored_peak = _finite_positive(row["peak_equity"], "stored peak_equity")
             stored_last_equity = _finite_positive(row["last_equity"], "stored last_equity")
