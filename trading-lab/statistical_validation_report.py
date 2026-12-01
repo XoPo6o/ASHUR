@@ -108,8 +108,10 @@ def build_report(
             raise ValueError(f"malformed equity points for {strategy_id}")
         frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True, errors="raise")
         frame["equity_usdt"] = pd.to_numeric(frame["equity_usdt"], errors="raise")
-        if frame["timestamp"].duplicated().any() or not np.isfinite(frame["equity_usdt"]).all():
-            raise ValueError(f"duplicate timestamps or non-finite equity for {strategy_id}")
+        if frame["timestamp"].isna().any() or frame["timestamp"].duplicated().any():
+            raise ValueError(f"missing or duplicate timestamps for {strategy_id}")
+        if not np.isfinite(frame["equity_usdt"]).all():
+            raise ValueError(f"non-finite equity for {strategy_id}")
         if (frame["equity_usdt"] <= 0).any():
             raise ValueError(f"non-positive equity for {strategy_id}")
         frame = frame.sort_values("timestamp")
@@ -129,11 +131,16 @@ def build_report(
         raise ValueError("strategy test curves have no common daily date range")
     dates = pd.date_range(common_start, common_end, freq="D", tz="UTC")
     aligned_equity = pd.DataFrame({
-        key: series.reindex(dates).ffill()
+        key: series.reindex(dates)
         for key, series in daily_equities.items()
     }, index=dates)
     if aligned_equity.isna().any().any():
-        raise ValueError("daily equity alignment contains missing values")
+        missing_counts = aligned_equity.isna().sum()
+        affected = {key: int(value) for key, value in missing_counts.items() if value}
+        raise ValueError(
+            "daily equity alignment contains missing daily marks; refusing to "
+            f"forward-fill returns: {affected}"
+        )
     daily_returns = aligned_equity.pct_change(fill_method=None).iloc[1:]
     if len(daily_returns) < 30 or not np.isfinite(daily_returns.to_numpy()).all():
         raise ValueError("common daily return matrix must contain >=30 finite rows")
