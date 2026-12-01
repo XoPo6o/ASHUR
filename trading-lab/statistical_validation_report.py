@@ -180,6 +180,13 @@ def build_report(
 
     return {
         "schema_version": 1,
+        "historical_holdout_status": "CONTAMINATED_FOR_FINAL_SELECTION",
+        "selection_eligibility": "DIAGNOSTIC_ONLY",
+        "promotion_eligible": False,
+        "required_next_step": (
+            "Run an untouched prospective shadow observation period; this historical "
+            "holdout must not be used to select or promote a strategy."
+        ),
         "analysis": (
             "registered_54_candidate_held_out_test_daily_mark_to_market"
             if full_universe else "exact_live_six_held_out_test_daily_mark_to_market"
