@@ -48,6 +48,12 @@ A failed staging/publish must leave no partial destination behind.
 The utility's S3-compatible transport is dormant until a genuinely no-cost, already-approved
 destination exists. Do not add credentials or enable network upload as part of this stage.
 
+Before every replay, the orchestrator performs a read-only preflight audit of all three
+existing research stores: market-capture hashes/SQLite integrity, simulated-trade hashes/
+SQLite integrity, and prospective-shadow SQLite integrity. If any pre-existing store is
+damaged, the run stops before appending new daily records or simulated trades. This avoids
+discovering historical corruption only after immutable results have already been written.
+
 ## Readiness status
 
 - Backup utility and offline round-trip tests: implemented.
