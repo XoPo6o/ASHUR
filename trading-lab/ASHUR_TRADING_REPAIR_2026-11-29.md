@@ -126,7 +126,7 @@ Source: Actions run #141, artifact `b5_statistical_validation.json`; period 2026
 - Reconstructed UTC day-start equity now raises the high-watermark if it is higher than the last observed peak, preventing understated drawdown after a missed midnight snapshot.
 - The read-only B7 observer requires the exact six frozen strategy IDs and exact baseline, checks SQLite integrity and refuses partial account sets.
 - Added overlapping broad-crypto / major-crypto / alt-L1 concentration diagnostics. These are descriptive only; bucket limits and enforcement are not approved.
-- B7 workflow run #46644334217 passed 47/47 tests on Python 3.12.
+- B7 workflow run #46644434237 passed 47/47 tests on Python 3.12.
 - B3 PR #24 now rejects boolean numeric parameters and invalid timestamp/retCode types in the execution model and L2 parser. Execution suite passed 13/13; combined parser + execution suite passed 19/19.
 - B3 remains uncalibrated: the prior GitHub-hosted public L2 request returned HTTP 403; no live snapshots or account-specific fee/slippage observations exist. Running capture on the existing PAPER host requires separate command/deployment approval.
 
@@ -175,4 +175,4 @@ Latest code verification: [Actions run #46644466761](https://github.com/XoPo6o/A
 
 ### B7 second-pass entry-risk integrity check — 2026-12-01
 
-The portfolio entry gate previously trusted aggregate open risk and the per-symbol map independently. A malformed/inconsistent snapshot could understate aggregate risk and incorrectly pass an entry. It now validates every per-symbol risk value and requires the sum to reconcile to total open risk. Regression tests reject mismatched totals and boolean values even in a symbol other than the proposed entry's symbol. Latest B7 run [#46644334217](https://github.com/XoPo6o/ASHUR/actions/runs/46644334217): 47/47 tests PASS. No worker integration or deployment.
+The portfolio entry gate previously trusted aggregate open risk and the per-symbol map independently. A malformed/inconsistent snapshot could understate aggregate risk and incorrectly pass an entry. It now validates every per-symbol risk value and requires the sum to reconcile to total open risk. Regression tests reject mismatched totals and boolean values even in a symbol other than the proposed entry's symbol. Latest B7 run [#46644434237](https://github.com/XoPo6o/ASHUR/actions/runs/46644434237): 47/47 tests PASS. No worker integration or deployment.
