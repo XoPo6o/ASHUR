@@ -1,0 +1,34 @@
+name: ASHUR prospective trade store tests
+
+on:
+  pull_request:
+    branches: [profit-engineering/statistical-validation]
+    paths:
+      - "trading-lab/prospective_trade_store.py"
+      - "trading-lab/test_prospective_trade_store.py"
+      - ".github/workflows/prospective-trade-store-tests.yml"
+  push:
+    branches: [profit-engineering/prospective-walk-forward]
+    paths:
+      - "trading-lab/prospective_trade_store.py"
+      - "trading-lab/test_prospective_trade_store.py"
+      - ".github/workflows/prospective-trade-store-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  trade-store-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile
+        working-directory: trading-lab
+        run: python -m py_compile prospective_trade_store.py test_prospective_trade_store.py
+      - name: Test append-only trade journal
+        working-directory: trading-lab
+        run: python -m unittest -v test_prospective_trade_store.py
