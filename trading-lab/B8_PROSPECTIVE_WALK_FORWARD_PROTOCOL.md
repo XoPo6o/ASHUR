@@ -76,7 +76,7 @@ No single Sharpe, profit factor, win rate, or positive 30-day return can overrid
 ## 7. Required daily record schema
 
 Each candidate/day record must contain:
-- registry_id, candidate_id, candidate_version, source_commit;
+- registry_id, exact baseline_id (`ashur-paper-30d-2026-11-25-v2`), candidate_id, candidate_version, source_commit;
 - symbol, timeframe, UTC date, data provider, candle count, gap count;
 - starting equity, ending equity, net P&L, fees, slippage estimate;
 - closed trades, wins, losses, exposure, turnover, max intraday drawdown;
@@ -90,7 +90,7 @@ Retain raw trade rows and daily marks. Summary-only artifacts are insufficient f
 ## 7.1. Automated daily-record validation
 
 The isolated branch includes `prospective_record_validator.py` and deterministic tests. The validator checks:
-- immutable registry/candidate/source identifiers and UTC timestamps;
+- immutable registry/baseline/candidate/source identifiers and UTC timestamps;
 - finite, non-negative financial and count fields;
 - daily P&L reconciliation against ending minus starting equity;
 - fresh marks, zero candle gaps, and reconciled records before a day can be labeled VALID;
