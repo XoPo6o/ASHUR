@@ -1,0 +1,35 @@
+name: ASHUR B5 statistical validation tests
+
+on:
+  pull_request:
+    branches: [ashur-live-shadow]
+    paths:
+      - "trading-lab/research_validation.py"
+      - "trading-lab/test_research_validation.py"
+      - "trading-lab/STATISTICAL_VALIDATION_B5.md"
+      - ".github/workflows/statistical-validation-tests.yml"
+  push:
+    branches: [profit-engineering/b5-statistical-validation]
+    paths:
+      - "trading-lab/research_validation.py"
+      - "trading-lab/test_research_validation.py"
+      - "trading-lab/STATISTICAL_VALIDATION_B5.md"
+      - ".github/workflows/statistical-validation-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  statistical-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile validation module
+        run: python -m py_compile trading-lab/research_validation.py
+      - name: Run deterministic statistical tests
+        working-directory: trading-lab
+        run: python -m unittest -v test_research_validation.py
