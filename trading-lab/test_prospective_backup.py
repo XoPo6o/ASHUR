@@ -1,4 +1,7 @@
 import io
+import hashlib
+import hmac
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -113,10 +116,13 @@ class ProspectiveBackupTests(unittest.TestCase):
                 now=datetime(2026, 12, 1, tzinfo=timezone.utc),
             )
             manifest_id = ("ashur-private", backup["manifest_key"])
-            import json
             manifest = json.loads(s3.objects[manifest_id])
             manifest["objects"].pop()
-            s3.objects[manifest_id] = json.dumps(manifest).encode()
+            canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+            manifest["hmac_sha256"] = hmac.new(
+                manifest_authentication_key(self.key), canonical, hashlib.sha256
+            ).hexdigest()
+            s3.objects[manifest_id] = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
             destination = Path(temp) / "restore"
             with self.assertRaisesRegex(ValueError, "exactly four"):
                 restore_backup(
