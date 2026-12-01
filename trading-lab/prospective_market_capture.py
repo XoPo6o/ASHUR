@@ -120,11 +120,49 @@ class MarketCaptureStore:
 
     def audit(self) -> dict:
         with sqlite3.connect(self.path) as db:
-            rows = db.execute("SELECT symbol,timeframe,open_time_ms,candle_json,sha256 FROM candles").fetchall()
+            rows = db.execute(
+                "SELECT symbol,timeframe,open_time_ms,provider,candle_json,sha256 FROM candles"
+            ).fetchall()
             integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
-        bad = [r[:3] for r in rows if hashlib.sha256(r[3].encode()).hexdigest() != r[4]]
-        return {"sqlite_integrity": integrity, "candle_count": len(rows),
-                "hash_errors": bad, "valid": integrity == "ok" and not bad}
+            metadata = dict(db.execute("SELECT key,value FROM metadata"))
+        expected_metadata = {"registry_id": self.registry_id, "baseline_id": self.baseline_id}
+        metadata_valid = metadata == expected_metadata
+        hash_errors = []
+        semantic_errors = []
+        groups: dict[tuple[str, str, str], list[dict]] = {}
+        now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+        for symbol, timeframe, open_time_ms, provider, raw, digest in rows:
+            key = (symbol, timeframe, open_time_ms)
+            if hashlib.sha256(raw.encode()).hexdigest() != digest:
+                hash_errors.append(key)
+                continue
+            try:
+                candle = json.loads(raw)
+                if not isinstance(candle, dict) or int(candle["open_time_ms"]) != open_time_ms:
+                    raise ValueError("candle payload timestamp does not match database key")
+                if not isinstance(provider, str) or not provider.strip():
+                    raise ValueError("candle provider is missing")
+                interval = INTERVALS.get(timeframe)
+                if interval is None:
+                    raise ValueError("unsupported stored timeframe")
+                if "close_time_ms" in candle and int(candle["close_time_ms"]) != open_time_ms + interval - 1:
+                    raise ValueError("candle close timestamp does not match timeframe")
+                groups.setdefault((symbol, timeframe, provider), []).append(candle)
+            except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                semantic_errors.append(f"{key}: {exc}")
+        for group_key, candles in groups.items():
+            try:
+                validate_closed_candles(candles, group_key[1], now_ms=now_ms)
+            except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                semantic_errors.append(f"{group_key}: {exc}")
+        return {
+            "sqlite_integrity": integrity,
+            "candle_count": len(rows),
+            "hash_errors": hash_errors,
+            "semantic_errors": semantic_errors,
+            "metadata_valid": metadata_valid,
+            "valid": integrity == "ok" and metadata_valid and not hash_errors and not semantic_errors,
+        }
 
 
 def capture_stream(store: MarketCaptureStore, symbol: str, timeframe: str,
