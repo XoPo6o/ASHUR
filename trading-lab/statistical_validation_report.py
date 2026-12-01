@@ -21,6 +21,7 @@ def build_report(
     *,
     trials: int = 54,
     candidate_payload: dict | None = None,
+    registry_payload: dict | None = None,
 ) -> dict:
     results = payload.get("results")
     if not isinstance(results, list) or len(results) != 6:
@@ -31,6 +32,60 @@ def build_report(
         candidates = candidate_payload.get("results")
         if not isinstance(candidates, list) or len(candidates) != 48:
             raise ValueError("cross-asset candidate input must contain exactly 48 results")
+        if registry_payload is None:
+            raise ValueError("full-universe analysis requires the frozen research registry")
+        registry = registry_payload
+        protocol = registry.get("common_protocol", {})
+        hypotheses = {item["name"] for item in registry.get("cross_asset_hypotheses", [])}
+        symbols = set(protocol.get("symbols_cross_asset", []))
+        timeframes = set(protocol.get("timeframes_cross_asset", []))
+        expected_combinations = {
+            (hypothesis, symbol, timeframe)
+            for hypothesis in hypotheses for symbol in symbols for timeframe in timeframes
+        }
+        actual_combinations = [
+            (item.get("candidate"), item.get("symbol"), item.get("timeframe"))
+            for item in candidates
+        ]
+        if len(actual_combinations) != len(set(actual_combinations)):
+            raise ValueError("duplicate cross-asset candidate combination")
+        if set(actual_combinations) != expected_combinations:
+            raise ValueError("cross-asset results do not exactly match the frozen registry")
+        expected_live_ids = {item["strategy_id"] for item in registry.get("live_paper_strategies", [])}
+        actual_live_ids = {item.get("strategy_id") for item in results}
+        if actual_live_ids != expected_live_ids:
+            raise ValueError("exact-live-six results do not match the frozen registry")
+        if registry.get("status") != "FROZEN_RESEARCH_REGISTRY":
+            raise ValueError("research registry is not frozen")
+        if registry.get("known_trial_count") != 54 or registry.get("cross_asset_trial_count") != 48:
+            raise ValueError("frozen registry trial counts must be 48 + 6 = 54")
+
+        expected_splits = registry["common_protocol"]["chronological_splits"]
+        expected_split_values = [
+            expected_splits["train"],
+            expected_splits["validation"],
+            expected_splits["held_out_test"],
+        ]
+        for config in (payload.get("config", {}), candidate_payload.get("config", {})):
+            if config.get("train_validation_test") != expected_split_values:
+                raise ValueError("research split configuration differs from frozen registry")
+            for field, registry_field in (
+                ("fee_each_side", "fee_rate_each_side"),
+                ("slippage_each_side", "slippage_rate_each_side"),
+                ("risk_per_trade", "risk_per_trade_fraction"),
+                ("max_notional_fraction", "max_notional_fraction"),
+                ("stop_atr_multiple", "atr_stop_multiple"),
+                ("target_r_multiple", "reward_risk_multiple"),
+            ):
+                if not np.isclose(float(config.get(field, np.nan)), float(protocol[registry_field])):
+                    raise ValueError(f"research config {field} differs from frozen registry")
+        for config, equity_key in (
+            (payload["config"], "starting_equity_per_strategy_usdt"),
+            (candidate_payload["config"], "starting_equity_per_candidate_usdt"),
+        ):
+            if not np.isclose(float(config.get(equity_key, np.nan)), float(protocol["initial_equity_usdt"])):
+                raise ValueError("research starting equity differs from frozen registry")
+
         for candidate in candidates:
             candidate = dict(candidate)
             symbol = str(candidate.get("symbol", "")).replace("/", "")
@@ -170,6 +225,7 @@ def main() -> None:
     parser.add_argument("--input", default="research-output/live_six_research.json")
     parser.add_argument("--output", default="research-output/b5_statistical_validation.json")
     parser.add_argument("--candidate-input", default=None)
+    parser.add_argument("--registry", default="research_registry.json")
     parser.add_argument("--trials", type=int, default=54)
     args = parser.parse_args()
     if args.trials < 1:
@@ -179,7 +235,15 @@ def main() -> None:
         json.loads(Path(args.candidate_input).read_text(encoding="utf-8"))
         if args.candidate_input else None
     )
-    report = build_report(payload, trials=args.trials, candidate_payload=candidate_payload)
+    registry_payload = (
+        json.loads(Path(args.registry).read_text(encoding="utf-8"))
+        if candidate_payload is not None else None
+    )
+    report = build_report(
+        payload, trials=args.trials,
+        candidate_payload=candidate_payload,
+        registry_payload=registry_payload,
+    )
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
