@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import tempfile
 import urllib.parse
 import urllib.request
 
@@ -204,6 +205,78 @@ class PaperObserverStore:
         }
 
 
+def decode_sqlite_response(raw: bytes) -> bytes:
+    if raw.startswith(b"SQLite format 3\\x00"):
+        return raw
+    payload = json.loads(raw.decode("utf-8"))
+    candidates = [
+        payload.get("content"),
+        payload.get("attributes", {}).get("content"),
+        payload.get("data", {}).get("attributes", {}).get("content"),
+    ]
+    encoded = next((value for value in candidates if isinstance(value, str) and value), None)
+    encoding = payload.get("encoding") or payload.get("attributes", {}).get("encoding") or "base64"
+    if not encoded:
+        raise ValueError("SillyDev database response has no file content")
+    data = __import__("base64").b64decode(encoded) if encoding == "base64" else encoded.encode()
+    if not data.startswith(b"SQLite format 3\\x00"):
+        raise ValueError("SillyDev response did not decode to a SQLite database")
+    return data
+
+
+def audit_shadow_database(db_bytes: bytes, accounts: list[dict]) -> dict:
+    """Read-only reconciliation of status account trade counts against shadow_trades."""
+    if not db_bytes.startswith(b"SQLite format 3\\x00"):
+        raise ValueError("invalid SQLite database header")
+    path = None
+    try:
+        with tempfile.NamedTemporaryFile(prefix="ashur-paper-audit-", suffix=".sqlite3", delete=False) as handle:
+            handle.write(db_bytes)
+            path = handle.name
+        conn = sqlite3.connect("file:" + path + "?mode=ro", uri=True)
+        conn.row_factory = sqlite3.Row
+        integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+        meta = dict(conn.execute("SELECT key,value FROM ashur_meta"))
+        table_names = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "shadow_trades" not in table_names:
+            raise ValueError("shadow_trades table is missing")
+        rows = conn.execute(
+            "SELECT strategy_id,COUNT(*) AS total FROM shadow_trades GROUP BY strategy_id"
+        ).fetchall()
+        db_counts = {row["strategy_id"]: int(row["total"]) for row in rows}
+        account_counts = {a["strategy_id"]: int(a.get("trades", 0)) for a in accounts}
+        mismatches = {
+            strategy: {"status_json": count, "sqlite": db_counts.get(strategy, 0)}
+            for strategy, count in account_counts.items()
+            if db_counts.get(strategy, 0) != count
+        }
+        baseline = meta.get("paper_baseline_id")
+        valid = integrity == "ok" and baseline == BASELINE_ID and not mismatches
+        conn.close()
+        return {
+            "available": True, "valid": valid, "sqlite_integrity": integrity,
+            "db_baseline_id": baseline, "account_trade_count": sum(account_counts.values()),
+            "sqlite_trade_count": sum(db_counts.values()),
+            "trade_count_mismatches": mismatches,
+        }
+    finally:
+        if path:
+            Path(path).unlink(missing_ok=True)
+
+
+def fetch_runtime_database(api_key: str, server_id: str, *, opener=urllib.request.urlopen) -> bytes:
+    if not api_key or not server_id:
+        raise ValueError("SILLYDEV_API_KEY and SILLYDEV_SERVER_ID are required")
+    query = urllib.parse.urlencode({"file": "/.local/share/ashur/ashur_shadow.db"})
+    url = f"{API_BASE}/servers/{urllib.parse.quote(server_id, safe='')}/files/contents?{query}"
+    request = urllib.request.Request(url, headers={
+        "Authorization": f"Bearer {api_key}", "Accept": "application/json",
+    })
+    with opener(request, timeout=30) as response:
+        raw = response.read()
+    return decode_sqlite_response(raw)
+
+
 def fetch_runtime_status(api_key: str, server_id: str, *, opener=urllib.request.urlopen) -> dict:
     if not api_key or not server_id:
         raise ValueError("SILLYDEV_API_KEY and SILLYDEV_SERVER_ID are required")
@@ -228,9 +301,14 @@ def main() -> None:
     captured = datetime.now(timezone.utc).isoformat()
     status = fetch_runtime_status(api_key, server_id)
     snapshots, trades, health = normalize_status(status, captured_at_utc=captured)
+    database = fetch_runtime_database(api_key, server_id)
+    reconciliation = audit_shadow_database(database, status["accounts"])
+    if not reconciliation["valid"]:
+        raise SystemExit("Paper status/SQLite reconciliation failed: " + json.dumps(reconciliation))
     store = PaperObserverStore(args.observer_db)
     result = store.append(snapshots, trades)
-    output = {"health": health, "persist": result, "audit": store.audit(),
+    output = {"health": health, "sqlite_reconciliation": reconciliation,
+              "persist": result, "audit": store.audit(),
               "mode": "READ_ONLY_PAPER_OBSERVER"}
     print(json.dumps(output, ensure_ascii=False, indent=2))
     if not output["audit"]["valid"]:
