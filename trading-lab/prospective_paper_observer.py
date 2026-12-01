@@ -116,7 +116,7 @@ class PaperObserverStore:
             db.execute("""CREATE TABLE IF NOT EXISTS account_snapshots(
                 strategy_id TEXT NOT NULL,captured_at_utc TEXT NOT NULL,utc_date TEXT NOT NULL,
                 snapshot_json TEXT NOT NULL,snapshot_sha256 TEXT NOT NULL,
-                PRIMARY KEY(strategy_id,captured_at_utc))""")
+                PRIMARY KEY(strategy_id,utc_date))""")
             db.execute("""CREATE TABLE IF NOT EXISTS paper_trades(
                 strategy_id TEXT NOT NULL,observer_trade_key TEXT NOT NULL,
                 trade_json TEXT NOT NULL,trade_sha256 TEXT NOT NULL,
@@ -140,18 +140,25 @@ class PaperObserverStore:
                 for item in snapshots:
                     raw = canonical_json(item)
                     digest = hashlib.sha256(raw.encode()).hexdigest()
-                    key = (item["strategy_id"], item["captured_at_utc"])
+                    key = (item["strategy_id"], item["utc_date"])
                     old = db.execute(
-                        "SELECT snapshot_json,snapshot_sha256 FROM account_snapshots WHERE strategy_id=? AND captured_at_utc=?",
+                        "SELECT snapshot_json,snapshot_sha256 FROM account_snapshots WHERE strategy_id=? AND utc_date=?",
                         key,
                     ).fetchone()
                     if old:
-                        if old != (raw, digest):
+                        prior = json.loads(old[0])
+                        current = dict(item)
+                        # A rerun on the same UTC day may have a newer heartbeat/capture
+                        # timestamp; financial/account state must nevertheless match.
+                        for volatile in ("captured_at_utc", "worker_updated_at_utc"):
+                            prior.pop(volatile, None)
+                            current.pop(volatile, None)
+                        if canonical_json(prior) != canonical_json(current):
                             raise ValueError(f"conflicting Paper snapshot: {key}")
                         duplicate_snapshots += 1
                     else:
                         db.execute("INSERT INTO account_snapshots VALUES (?,?,?,?,?)",
-                                   (key[0], key[1], item["utc_date"], raw, digest))
+                                   (key[0], item["captured_at_utc"], key[1], raw, digest))
                         inserted_snapshots += 1
                 for item in trades:
                     raw = canonical_json(item)
