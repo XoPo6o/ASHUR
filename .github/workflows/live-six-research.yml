@@ -46,7 +46,7 @@ jobs:
         run: python -m pip install "numpy<3" "pandas<3"
       - name: Compile research and live signal modules
         working-directory: trading-lab
-        run: python -m py_compile research_live_six.py strategy_lab_v3.py live_shadow_worker.py news_intelligence.py statistical_validation.py statistical_validation_report.py
+        run: python -m py_compile research_live_six.py research_fast_candidates.py strategy_lab_v3.py live_shadow_worker.py news_intelligence.py statistical_validation.py statistical_validation_report.py
       - name: Run exact six-strategy historical OOS research
         working-directory: trading-lab
         run: python research_live_six.py
