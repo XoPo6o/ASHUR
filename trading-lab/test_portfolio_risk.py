@@ -252,7 +252,7 @@ class PortfolioRiskTests(unittest.TestCase):
             "complete": True,
             "equity": 1000.0,
             "open_risk": 10.0,
-            "open_risk_by_symbol": {"BTC/USDT": 5.0},
+            "open_risk_by_symbol": {"BTC/USDT": 5.0, "SOL/USDT": 5.0},
         }
         allowed = evaluate_entry_risk(
             snapshot, symbol="ETH/USDT", proposed_stop_risk=4.0,
@@ -276,6 +276,31 @@ class PortfolioRiskTests(unittest.TestCase):
         )
         self.assertFalse(incomplete["allowed"])
         self.assertEqual(incomplete["reason"], "INCOMPLETE_OR_STALE_PORTFOLIO_MARKS")
+
+    def test_entry_risk_rejects_inconsistent_total_and_symbol_risk(self):
+        snapshot = {
+            "complete": True,
+            "equity": 1000.0,
+            "open_risk": 10.0,
+            "open_risk_by_symbol": {"BTC/USDT": 5.0},
+        }
+        with self.assertRaisesRegex(ValueError, "does not reconcile"):
+            evaluate_entry_risk(
+                snapshot, symbol="ETH/USDT", proposed_stop_risk=1.0,
+            )
+
+    def test_entry_risk_rejects_invalid_risk_in_any_symbol(self):
+        snapshot = {
+            "complete": True,
+            "equity": 1000.0,
+            "open_risk": 10.0,
+            "open_risk_by_symbol": {"BTC/USDT": 5.0, "SOL/USDT": True},
+        }
+        with self.assertRaisesRegex(ValueError, "not boolean"):
+            evaluate_entry_risk(
+                snapshot, symbol="BTC/USDT", proposed_stop_risk=1.0,
+            )
+
 
     def test_latch_thresholds_use_high_watermark_and_daily_start(self):
         result = evaluate_latches(
