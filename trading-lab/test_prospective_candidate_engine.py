@@ -32,7 +32,7 @@ class ProspectiveCandidateEngineTests(unittest.TestCase):
 
     def test_replay_outputs_reconciled_daily_marks_and_trades(self):
         frame=prepare_candidate_frame(sample_frame())
-        daily,trades=replay_daily(frame,"EMA20_RECLAIM_TREND","BTC/USDT","15m")
+        daily,trades=replay_daily(frame,"EMA20_RECLAIM_TREND","BTC/USDT","15m",observation_start_utc="2024-01-03T04:00:00Z")
         self.assertGreater(len(daily),0)
         for row in daily:
             self.assertAlmostEqual(row["net_pnl_usdt"],
