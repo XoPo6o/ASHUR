@@ -8,6 +8,10 @@ on:
   schedule:
     - cron: "17,47 * * * *"
   workflow_dispatch:
+  push:
+    branches: [profit-engineering/financial-forensics]
+    paths:
+      - ".github/workflows/ashur-runtime-audit.yml"
 
 permissions:
   contents: read
@@ -137,39 +141,28 @@ jobs:
 
           if curl --fail-with-body --silent --show-error --get \
             --data-urlencode "file=/.local/share/ashur/ashur_shadow.db" \
-            "$API/servers/$SILLYDEV_SERVER_ID/files/contents" "${AUTH[@]}" > /tmp/shadow-db-response; then
+            "$API/servers/$SILLYDEV_SERVER_ID/files/download" "${AUTH[@]}" > /tmp/shadow-db-download.json; then
             python - <<'PY'
-          import base64
           import json
+          payload=json.load(open("/tmp/shadow-db-download.json"))
+          url=payload.get("attributes",{}).get("url")
+          if not url:
+              raise SystemExit("DB_DOWNLOAD_URL_MISSING")
+          open("/tmp/shadow-db-download-url","w").write(url)
+          PY
+            DB_DOWNLOAD_URL="$(cat /tmp/shadow-db-download-url)"
+            curl --fail-with-body --silent --show-error "$DB_DOWNLOAD_URL" -o /tmp/ashur_shadow_readonly.db
+            python - <<'PY'
           import sqlite3
           from datetime import datetime, timedelta, timezone
           from pathlib import Path
 
-          raw=Path("/tmp/shadow-db-response").read_bytes()
-          db_bytes=None
-          if raw.startswith(b"SQLite format 3\x00"):
-              db_bytes=raw
-          else:
-              try:
-                  payload=json.loads(raw.decode("utf-8"))
-                  candidates=[
-                      payload.get("content"),
-                      payload.get("attributes",{}).get("content"),
-                      payload.get("data",{}).get("attributes",{}).get("content"),
-                  ]
-                  encoded=next((v for v in candidates if isinstance(v,str) and v),None)
-                  encoding=payload.get("encoding") or payload.get("attributes",{}).get("encoding") or "base64"
-                  if encoded:
-                      db_bytes=base64.b64decode(encoded) if encoding=="base64" else encoded.encode("utf-8")
-              except (UnicodeDecodeError,ValueError,TypeError):
-                  pass
-
-          if not db_bytes or not db_bytes.startswith(b"SQLite format 3\x00"):
-              print("DB_AUDIT_RESULT=UNAVAILABLE response_bytes="+str(len(raw)))
-              raise SystemExit(0)
-
           path="/tmp/ashur_shadow_readonly.db"
-          Path(path).write_bytes(db_bytes)
+          db_bytes=Path(path).read_bytes()
+          if not db_bytes.startswith(b"SQLite format 3\\x00"):
+              print("DB_AUDIT_RESULT=UNAVAILABLE downloaded_file_is_not_sqlite bytes="+str(len(db_bytes)))
+              raise SystemExit(0)
+          print("DB_DOWNLOAD_BYTES="+str(len(db_bytes)))
           conn=sqlite3.connect("file:"+path+"?mode=ro",uri=True)
           conn.row_factory=sqlite3.Row
           integrity=conn.execute("PRAGMA integrity_check").fetchone()[0]
