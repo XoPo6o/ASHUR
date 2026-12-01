@@ -1,0 +1,44 @@
+name: ASHUR B5 statistical validation tests
+
+on:
+  push:
+    branches:
+      - profit-engineering/statistical-validation
+    paths:
+      - "trading-lab/statistical_validation.py"
+      - "trading-lab/test_statistical_validation.py"
+      - ".github/workflows/statistical-validation.yml"
+  pull_request:
+    branches:
+      - ashur-live-shadow
+    paths:
+      - "trading-lab/statistical_validation.py"
+      - "trading-lab/test_statistical_validation.py"
+      - ".github/workflows/statistical-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ashur-b5-statistical-validation-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  statistical-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out isolated research branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install numerical dependency
+        run: python -m pip install "numpy<3"
+      - name: Compile B5 module and tests
+        working-directory: trading-lab
+        run: python -m py_compile statistical_validation.py test_statistical_validation.py
+      - name: Run deterministic B5 tests
+        working-directory: trading-lab
+        run: python -m unittest -v test_statistical_validation.py
