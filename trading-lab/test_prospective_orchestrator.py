@@ -2,7 +2,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from prospective_orchestrator import (\n    EXPECTED_CANDIDATE_COUNT, TIMEFRAMES, parse_utc_midnight, persist_record,\n)\nfrom prospective_candidate_engine import CANDIDATES\nfrom prospective_market_capture import SYMBOLS
+from prospective_orchestrator import (
+    EXPECTED_CANDIDATE_COUNT, TIMEFRAMES, parse_utc_midnight, persist_record,
+)
+from prospective_candidate_engine import CANDIDATES
+from prospective_market_capture import SYMBOLS
 from prospective_shadow_store import ProspectiveShadowStore
 from test_prospective_record_validator import sample
 
