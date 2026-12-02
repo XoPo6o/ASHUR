@@ -70,6 +70,8 @@ def run_candidate_cohort(*, manifest: dict, data_dir: str | Path,
     )
     start_ms = int(start.timestamp() * 1000)
     cutoff = int(now_ms if now_ms is not None else datetime.now(timezone.utc).timestamp() * 1000)
+    if cutoff <= start_ms:
+        raise ValueError("prospective observation start has not been reached")
 
     capture = MarketCaptureStore(root / "market-capture.sqlite3")
     daily_store = ProspectiveShadowStore(
