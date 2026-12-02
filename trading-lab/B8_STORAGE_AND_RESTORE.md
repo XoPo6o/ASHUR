@@ -98,3 +98,46 @@ constraint.
 - Restore now repeats the exact database-identity check after decrypting each object, before any restore destination is created. This rejects a valid but mislabelled SQLite file even if its encrypted object and authenticated manifest are internally consistent. A regression test re-signs a deliberately substituted object and verifies restore fails before publishing anything.
 
 - Latest B8 Actions run #46644466761: Python 3.12 compile PASS, 73/73 tests PASS; no candidate-engine timedelta deprecation warnings.
+
+
+## SillyDev host-path preflight
+
+The branch includes `sillydev_storage_preflight.py`. Run it from the ASHUR server console only
+after creating/choosing an existing dedicated B8 directory outside the Git checkout. The
+script refuses to create a missing directory and refuses a path inside the checkout. It
+reports filesystem capacity and tests disposable SQLite create/integrity/online-backup/restore
+plus same-directory atomic rename. Its temporary files are removed on exit.
+
+Example only — replace both paths with the actual paths shown by the SillyDev server file
+manager/console; do not copy guessed paths:
+
+```bash
+python trading-lab/sillydev_storage_preflight.py \
+  --data-dir "/absolute/path/to/dedicated/ashur-b8-data" \
+  --project-root "/absolute/path/to/ASHUR"
+```
+
+A successful result proves only that this process can use the selected path now. It does not
+prove the path survives restart/redeploy, and it does not prove an off-host backup. Do not
+restart or redeploy the live Paper server merely to test persistence. The host's documented
+persistence behavior is supporting evidence; actual account path and available capacity must
+still be observed before use.
+
+## Existing GitHub account as a possible off-host target — not approved
+
+The existing ASHUR repository is public. GitHub Release assets are therefore public downloads,
+even if an uploaded archive is encrypted. GitHub documents a maximum of 2 GiB per asset and no
+aggregate release-size or bandwidth limit. This makes a release asset technically possible,
+but it exposes ciphertext and backup metadata (asset names, timestamps, sizes and release
+notes) publicly. It is not enabled. Do not upload backups until the user explicitly approves
+public encrypted backup storage and an independent copy of the decryption key is retained
+outside both SillyDev and GitHub.
+
+GitHub Actions artifacts are not a durable substitute: the current GitHub Free allowance is
+500 MB shared with Packages, and public-repository artifacts have a maximum retention of
+90 days. Do not use Actions artifacts as the only disaster-recovery copy.
+
+References:
+- https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases
+- https://docs.github.com/en/actions/reference/limits
+- https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-a-repository/managing-github-actions-settings-for-a-repository
