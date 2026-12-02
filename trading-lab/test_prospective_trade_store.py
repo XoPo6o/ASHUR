@@ -1,0 +1,55 @@
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from prospective_trade_store import ProspectiveTradeStore
+
+
+def sample():
+    return {
+        "candidate_id":"EMA20_RECLAIM_TREND_BTCUSDT_15m","symbol":"BTC/USDT","timeframe":"15m",
+        "entry_at":"2026-12-01T01:15:00+00:00","exit_at":"2026-12-01T02:15:00+00:00",
+        "entry_signal_at":"2026-12-01T01:00:00+00:00","entry_fill":95000.0,
+        "exit_fill":95600.0,"qty":0.01,"net_pnl_usdt":5.7,"fees_usdt":1.9,"reason":"SIGNAL"
+    }
+
+
+class ProspectiveTradeStoreTests(unittest.TestCase):
+    def test_append_and_hash_audit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=ProspectiveTradeStore(Path(tmp)/"trades.sqlite",registry_id="R",baseline_id="B")
+            self.assertEqual(len(store.append(sample())),64)
+            self.assertTrue(store.audit()["valid"])
+            self.assertEqual(store.audit()["trade_count"],1)
+
+    def test_identical_trade_retry_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=ProspectiveTradeStore(Path(tmp)/"trades.sqlite",registry_id="R",baseline_id="B")
+            trade = sample()
+            first = store.append(trade)
+            second = store.append(trade)
+            self.assertEqual(first, second)
+            self.assertEqual(store.audit()["trade_count"], 1)
+
+    def test_conflicting_duplicate_trade_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=ProspectiveTradeStore(Path(tmp)/"trades.sqlite",registry_id="R",baseline_id="B")
+            store.append(sample())
+            conflicting = sample()
+            conflicting["net_pnl_usdt"] = 99.0
+            with self.assertRaisesRegex(ValueError, "conflicting trade"):
+                store.append(conflicting)
+
+    def test_append_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"trades.sqlite"
+            store=ProspectiveTradeStore(path,registry_id="R",baseline_id="B")
+            store.append(sample())
+            with sqlite3.connect(path) as db:
+                with self.assertRaises(sqlite3.IntegrityError):
+                    db.execute("DELETE FROM trades")
+
+
+if __name__=="__main__":
+    unittest.main(verbosity=2)
