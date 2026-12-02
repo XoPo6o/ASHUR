@@ -1,0 +1,179 @@
+"""Verified local backup/restore bundle for isolated ASHUR B8 SQLite stores.
+
+Optional Cloudflare R2/S3-compatible upload is explicit and requires caller-provided
+credentials. This module never deletes source databases or changes the Paper worker DB.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import shutil
+import sqlite3
+import tempfile
+from zipfile import ZIP_DEFLATED, ZipFile
+
+REQUIRED_DATABASES = (
+    "market-capture.sqlite3",
+    "candidate-daily.sqlite3",
+    "candidate-trades.sqlite3",
+    "ashur-six-paper-daily.sqlite3",
+)
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _sqlite_backup(source: Path, destination: Path) -> dict:
+    source_uri = source.resolve().as_uri() + "?mode=ro"
+    with sqlite3.connect(source_uri, uri=True, timeout=30) as src:
+        src.execute("PRAGMA query_only=ON")
+        with sqlite3.connect(destination, timeout=30) as dst:
+            src.backup(dst)
+            integrity = dst.execute("PRAGMA integrity_check").fetchone()[0]
+            foreign_key_errors = dst.execute("PRAGMA foreign_key_check").fetchall()
+            if integrity != "ok" or foreign_key_errors:
+                raise RuntimeError(
+                    f"backup integrity failed for {source.name}: {integrity}; foreign_keys={foreign_key_errors}"
+                )
+            tables = [
+                row[0] for row in dst.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+                )
+            ]
+            row_counts = {
+                table: int(dst.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0])
+                for table in tables
+            }
+    return {
+        "file": source.name,
+        "size_bytes": destination.stat().st_size,
+        "sha256": _sha256(destination),
+        "sqlite_integrity": integrity,
+        "tables": row_counts,
+    }
+
+
+def create_backup_bundle(*, source_dir: str | Path, backup_dir: str | Path,
+                         created_at_utc: str | None = None) -> Path:
+    source_root = Path(source_dir).expanduser().resolve()
+    destination_root = Path(backup_dir).expanduser().resolve()
+    if not source_root.is_dir():
+        raise FileNotFoundError(f"source data directory does not exist: {source_root}")
+    missing = [name for name in REQUIRED_DATABASES if not (source_root / name).is_file()]
+    if missing:
+        raise FileNotFoundError(f"required B8 databases are missing: {missing}")
+    destination_root.mkdir(parents=True, exist_ok=True)
+    stamp = (created_at_utc or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
+    safe_stamp = stamp.replace(":", "").replace("-", "")
+    final_path = destination_root / f"ashur-b8-backup-{safe_stamp}.zip"
+    if final_path.exists():
+        raise FileExistsError(f"backup bundle already exists: {final_path}")
+
+    with tempfile.TemporaryDirectory(prefix="ashur-b8-backup-", dir=destination_root) as tmp:
+        staging = Path(tmp)
+        db_dir = staging / "db"
+        db_dir.mkdir()
+        files = []
+        for name in REQUIRED_DATABASES:
+            source = source_root / name
+            snapshot = db_dir / name
+            details = _sqlite_backup(source, snapshot)
+            files.append(details)
+        manifest = {
+            "schema_version": 1,
+            "created_at_utc": created_at_utc or datetime.now(timezone.utc).isoformat(),
+            "bundle_type": "ASHUR_B8_RESEARCH_BACKUP",
+            "database_count": len(files),
+            "files": files,
+        }
+        (staging / "manifest.json").write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        temporary_zip = destination_root / (final_path.name + ".tmp")
+        with ZipFile(temporary_zip, "w", compression=ZIP_DEFLATED, compresslevel=6) as archive:
+            archive.write(staging / "manifest.json", "manifest.json")
+            for item in files:
+                archive.write(db_dir / item["file"], f"db/{item['file']}")
+        os.replace(temporary_zip, final_path)
+    return final_path
+
+
+def verify_and_restore_bundle(*, bundle_path: str | Path, restore_dir: str | Path) -> dict:
+    bundle = Path(bundle_path).expanduser().resolve()
+    destination = Path(restore_dir).expanduser().resolve()
+    if not bundle.is_file():
+        raise FileNotFoundError(bundle)
+    destination.mkdir(parents=True, exist_ok=True)
+    with ZipFile(bundle, "r") as archive:
+        names = archive.namelist()
+        for name in names:
+            path = PurePosixPath(name)
+            if path.is_absolute() or ".." in path.parts or name.startswith("/"):
+                raise ValueError(f"unsafe path in backup archive: {name}")
+        if "manifest.json" not in names:
+            raise ValueError("backup manifest is missing")
+        manifest = json.loads(archive.read("manifest.json").decode("utf-8"))
+        if manifest.get("bundle_type") != "ASHUR_B8_RESEARCH_BACKUP":
+            raise ValueError("unexpected backup bundle type")
+        expected = {item["file"]: item for item in manifest.get("files", [])}
+        if set(expected) != set(REQUIRED_DATABASES):
+            raise ValueError("backup does not contain the complete required database set")
+        restored = []
+        for filename, details in expected.items():
+            member = f"db/{filename}"
+            if member not in names:
+                raise ValueError(f"backup database missing: {filename}")
+            target = destination / filename
+            if target.exists():
+                raise FileExistsError(f"restore target already exists: {target}")
+            data = archive.read(member)
+            target.write_bytes(data)
+            if _sha256(target) != details["sha256"]:
+                target.unlink(missing_ok=True)
+                raise ValueError(f"SHA-256 mismatch for restored database: {filename}")
+            with sqlite3.connect(target) as db:
+                integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
+                fk_errors = db.execute("PRAGMA foreign_key_check").fetchall()
+                if integrity != "ok" or fk_errors:
+                    target.unlink(missing_ok=True)
+                    raise RuntimeError(f"restored database failed integrity check: {filename}")
+            restored.append({"file": filename, "sha256": details["sha256"], "sqlite_integrity": integrity})
+    return {"valid": True, "restored_count": len(restored), "files": restored}
+
+
+def upload_bundle_to_s3_compatible(*, bundle_path: str | Path, bucket: str, key: str,
+                                   endpoint_url: str, access_key_id: str,
+                                   secret_access_key: str, client=None) -> dict:
+    """Upload to an existing S3-compatible bucket (e.g. Cloudflare R2); never creates buckets."""
+    bundle = Path(bundle_path).expanduser().resolve()
+    if not bundle.is_file():
+        raise FileNotFoundError(bundle)
+    for field, value in (
+        ("bucket", bucket), ("key", key), ("endpoint_url", endpoint_url),
+        ("access_key_id", access_key_id), ("secret_access_key", secret_access_key),
+    ):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{field} is required")
+    if client is None:
+        try:
+            import boto3
+        except ImportError as exc:
+            raise RuntimeError("optional boto3 dependency is required only for remote upload") from exc
+        client = boto3.client(
+            "s3", endpoint_url=endpoint_url, region_name="auto",
+            aws_access_key_id=access_key_id, aws_secret_access_key=secret_access_key,
+        )
+    digest = _sha256(bundle)
+    client.upload_file(
+        str(bundle), bucket, key,
+        ExtraArgs={"Metadata": {"sha256": digest, "bundle-type": "ashur-b8-research"}},
+    )
+    return {"uploaded": True, "bucket": bucket, "key": key, "sha256": digest}
