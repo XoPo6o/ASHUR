@@ -61,3 +61,44 @@ Latest branch head at audit: `8910a65a04806afcc043976a204ff8b7e60690ca`. The lat
 - 30-day prospective clock: **NOT STARTED**.
 
 Draft implementation PR: [#27](https://github.com/XoPo6o/ASHUR/pull/27).
+
+
+## Progress update — 2026-12-02 13:29 UTC
+
+The first implementation pass has now been committed on this research branch:
+
+- `prospective_candidate_runner.py` orchestrates all 48 registered candidates across eight market streams.
+- `prospective_market_capture.py` now paginates historical public candles and exposes hash-verified read-only OHLCV retrieval.
+- The runner checks a frozen manifest, exact registry hash, baseline ID, pinned source commit, UTC-midnight start, provider, and PAPER/no-leverage flags. It refuses to run before the observation start.
+- Daily candidate records are appended only after a complete UTC day; identical retries are idempotent and conflicting rewrites fail closed.
+- `prospective_paper_snapshot_adapter.py` reads the six existing Paper accounts with SQLite `mode=ro` and `query_only=ON`, pins the existing baseline, verifies the exact six-account set and fresh marks, and writes to a separate database. It does not import or modify the worker.
+
+### CI verification
+
+The new combined runner suite passed on commit `0b8c2be86fd00a242cb8f19b6dfce7921c92b8a9`:
+
+- 43 unit tests passed.
+- Python compilation passed.
+- Deterministic 48-candidate replay and idempotent retry passed.
+- Read-only six-account adapter, stale-mark rejection, baseline mismatch, and no-live-DB-write tests passed.
+- Existing market capture, record validation, candidate engine, record adapter, daily store, and trade store suites passed.
+
+Workflow: [ASHUR prospective runner tests](https://github.com/XoPo6o/ASHUR/actions/runs/46891845883).
+
+### Updated disposition
+
+B8 orchestration is implemented and its deterministic tests pass, but the 30-day clock is **still NOT STARTED**.
+
+The six-account adapter can preserve account snapshots, but the current worker database lacks raw OHLCV, exact signal timestamps, and intraday equity history. Those records are intentionally labeled `INSUFFICIENT_EVIDENCE`; no missing evidence is fabricated.
+
+Still blocking a real prospective run:
+
+1. A verified persistent host volume for all research databases.
+2. Independent off-host backup and a successful restore drill.
+3. Daily UTC scheduling, missed-run detection, retries, and alerts.
+4. A non-invasive plan for retaining raw candles/provenance for the six live Paper strategies; the current read-only snapshots alone cannot qualify them.
+5. Final manifest freeze and preflight after the infrastructure gates pass.
+
+Operational instructions and copy-paste commands are in [B8_RUNNER_OPERATIONS_2026-12-02.md](B8_RUNNER_OPERATIONS_2026-12-02.md).
+
+No changes were made to `ashur-live-shadow`, the worker, the existing Paper ledger, or the SillyDev deployment.
