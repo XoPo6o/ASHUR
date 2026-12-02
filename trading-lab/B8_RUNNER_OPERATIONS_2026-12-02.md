@@ -96,3 +96,39 @@ The runner and adapter suites are exercised by GitHub Actions on this research b
 - No deploy or scheduler activation from this research branch.
 - No strategy promotion.
 - 30-day prospective clock: **NOT STARTED**.
+
+
+## Backup bundle and restore drill
+
+`prospective_backup.py` creates a consistent SQLite backup of all four isolated B8 stores using SQLite's backup API, then records per-file SHA-256, SQLite integrity, and table row counts in a manifest. It never deletes or modifies the source DBs.
+
+Once all four stores exist on the persistent host:
+
+```bash
+cd trading-lab
+python prospective_backup.py create \
+  --source-dir /path/to/persistent/ashur-forward-research \
+  --backup-dir /path/to/persistent/ashur-backups
+```
+
+Verify by restoring into a new, empty directory:
+
+```bash
+python prospective_backup.py verify \
+  --bundle /path/to/persistent/ashur-backups/ashur-b8-backup-YYYYMMDDTHHMMSSZ.zip \
+  --restore-dir /path/to/restore-drill/ashur-b8
+```
+
+The remote uploader targets an **already-created** S3-compatible bucket, such as an existing Cloudflare R2 bucket. It does not create a bucket and it does not contain credentials:
+
+```bash
+export ASHUR_R2_BUCKET="your-existing-bucket"
+export AWS_ENDPOINT_URL="https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com"
+export AWS_ACCESS_KEY_ID="YOUR_R2_ACCESS_KEY_ID"
+export AWS_SECRET_ACCESS_KEY="YOUR_R2_SECRET_ACCESS_KEY"
+python prospective_backup.py upload \
+  --bundle /path/to/persistent/ashur-backups/ashur-b8-backup-YYYYMMDDTHHMMSSZ.zip \
+  --key "ashur-b8/YYYYMMDD/backup.zip"
+```
+
+Remote upload requires the optional `boto3` package and valid R2 credentials. No upload has been attempted and no bucket/credentials have been configured or verified. A successful local restore is necessary but not sufficient: the off-host object must also be downloaded to a clean directory and pass the same restore verification before the backup gate can be marked complete.
