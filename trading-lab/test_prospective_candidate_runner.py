@@ -100,6 +100,39 @@ class ProspectiveRunnerTests(unittest.TestCase):
             self.assertEqual(second["unchanged_daily_records"], 48)
             self.assertTrue(second["daily_audit"]["valid"])
 
+    def test_runner_does_not_pass_preflight_before_first_complete_utc_day(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+            start_ms = int(start.timestamp() * 1000)
+            manifest = {
+                "status": "FROZEN", "registry_id": REGISTRY_ID, "baseline_id": BASELINE_ID,
+                "registry_sha256": "b" * 64, "source_commit": "a" * 40,
+                "observation_start_utc": "2026-12-01T00:00:00Z",
+                "provider": "binance-public", "live_worker_enabled": False, "leverage": False,
+            }
+
+            def partial_fetcher(symbol, timeframe, *, start_time_ms, end_time_ms, now_ms):
+                interval = INTERVALS[timeframe]
+                rows = []
+                for i in range(206):
+                    stamp = start_time_ms + i * interval
+                    close = 100.0 + i * 0.02
+                    rows.append({
+                        "open_time_ms": stamp, "close_time_ms": stamp + interval - 1,
+                        "open": close - 0.02, "high": close + 0.4,
+                        "low": close - 0.4, "close": close, "volume": 1000.0,
+                    })
+                return "binance-public", rows
+
+            result = run_candidate_cohort(
+                manifest=manifest, data_dir=root,
+                now_ms=start_ms + INTERVALS["1d"], fetcher=partial_fetcher,
+            )
+            self.assertFalse(result["daily_audit"]["valid"])
+            self.assertEqual(result["daily_audit"]["observed_records"], 0)
+            self.assertIn("no complete UTC-day", result["daily_audit"]["reason"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
