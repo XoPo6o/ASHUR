@@ -116,3 +116,12 @@ A standard-library backup module has been added:
 The expanded runner CI suite passed on `5afe67ed5f4c3adb20bfb2249ce4aa1b2b311ad4`: **47 tests passed**, including backup/restore round-trip, source immutability, missing-store rejection, corrupt-payload rejection, and mocked remote-object verification. [Workflow run](https://github.com/XoPo6o/ASHUR/actions/runs/46892837036).
 
 This closes the backup/restore code and deterministic-test gap, **not** the real infrastructure gate. No persistent host volume has been verified, no R2 bucket or credentials have been configured, and no real off-host upload/download/restore has been performed.
+
+
+## Final verification for this work session — 2026-12-02
+
+The runner now also refuses to report a passing preflight when no complete UTC-day records exist. The CLI exits non-zero for missing daily coverage, not only for broken SQLite/hash checks.
+
+Latest combined runner workflow passed on commit `34e8062fb5ab1e64407cf375ead5266e09dec939`: **48 tests passed** in 3.55 seconds, including the new incomplete-first-day rejection test. [Workflow run](https://github.com/XoPo6o/ASHUR/actions/runs/46893279398).
+
+The research PR remains open and draft. The live branch head remains unchanged at `6131938cec5642e49809bc7c045195dc03e66a43`.
