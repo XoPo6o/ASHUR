@@ -13,7 +13,7 @@ from unittest.mock import patch
 from prospective_backup import (
     DATABASE_NAMES, create_backup, decrypt_backup, encrypt_backup,
     restore_backup, snapshot_sqlite, manifest_authentication_key,
-    REGISTRY_ID, BASELINE_ID,
+    REGISTRY_ID, BASELINE_ID, create_s3_client, validate_backup_endpoint_url,
 )
 
 
@@ -52,6 +52,43 @@ def create_valid_store(path, name, sample_value=None):
 class ProspectiveBackupTests(unittest.TestCase):
     def setUp(self):
         self.key = bytes(range(32))
+
+    def test_backup_endpoint_accepts_https_and_preserves_path_and_port(self):
+        endpoint = "https://storage.example.test:9443/s3"
+        self.assertEqual(validate_backup_endpoint_url(endpoint), endpoint)
+
+    def test_backup_endpoint_rejects_plain_http(self):
+        with self.assertRaisesRegex(ValueError, "must use HTTPS"):
+            validate_backup_endpoint_url("http://storage.example.test")
+
+    def test_backup_endpoint_rejects_credentials_query_and_fragment(self):
+        invalid = (
+            "https://user:secret@storage.example.test",
+            "https://storage.example.test?token=secret",
+            "https://storage.example.test#fragment",
+        )
+        for endpoint in invalid:
+            with self.subTest(endpoint=endpoint):
+                with self.assertRaisesRegex(ValueError, "must use HTTPS"):
+                    validate_backup_endpoint_url(endpoint)
+
+    def test_backup_endpoint_rejects_malformed_urls_and_whitespace(self):
+        invalid = ("", " https://storage.example.test", "https://", "https://storage.example.test:99999")
+        for endpoint in invalid:
+            with self.subTest(endpoint=endpoint):
+                with self.assertRaises(ValueError):
+                    validate_backup_endpoint_url(endpoint)
+
+    def test_s3_client_rejects_http_before_importing_sdk_or_using_credentials(self):
+        env = {
+            "ASHUR_BACKUP_ENDPOINT_URL": "http://storage.example.test",
+            "ASHUR_BACKUP_ACCESS_KEY_ID": "test-access",
+            "ASHUR_BACKUP_SECRET_ACCESS_KEY": "test-secret",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            with patch.dict("sys.modules", {"boto3": None}):
+                with self.assertRaisesRegex(ValueError, "must use HTTPS"):
+                    create_s3_client()
 
     def test_encryption_authenticates_ciphertext_and_object_key(self):
         encrypted = encrypt_backup(b"private-data", self.key, object_key="backup/a")
