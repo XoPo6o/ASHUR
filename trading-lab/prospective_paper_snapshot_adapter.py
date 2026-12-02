@@ -231,3 +231,29 @@ def capture_existing_paper_accounts(*, paper_db_path: str | Path,
     finally:
         conn.rollback()
         conn.close()
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    import json
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--paper-db-path", required=True)
+    parser.add_argument("--daily-store-path", required=True)
+    parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--snapshot-at-utc")
+    parser.add_argument("--max-mark-age-seconds", type=int, default=900)
+    args = parser.parse_args(argv)
+    result = capture_existing_paper_accounts(
+        paper_db_path=args.paper_db_path,
+        daily_store_path=args.daily_store_path,
+        source_commit=args.source_commit,
+        snapshot_at_utc=args.snapshot_at_utc,
+        max_mark_age_seconds=args.max_mark_age_seconds,
+    )
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
