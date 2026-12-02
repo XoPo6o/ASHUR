@@ -162,6 +162,8 @@ def upload_bundle_to_s3_compatible(*, bundle_path: str | Path, bucket: str, key:
     ):
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{field} is required")
+    if not endpoint_url.startswith("https://"):
+        raise ValueError("endpoint_url must use HTTPS")
     if client is None:
         try:
             import boto3
@@ -176,7 +178,11 @@ def upload_bundle_to_s3_compatible(*, bundle_path: str | Path, bucket: str, key:
         str(bundle), bucket, key,
         ExtraArgs={"Metadata": {"sha256": digest, "bundle-type": "ashur-b8-research"}},
     )
-    return {"uploaded": True, "bucket": bucket, "key": key, "sha256": digest}
+    remote = client.head_object(Bucket=bucket, Key=key)
+    remote_digest = remote.get("Metadata", {}).get("sha256")
+    if remote_digest != digest or int(remote.get("ContentLength", -1)) != bundle.stat().st_size:
+        raise RuntimeError("remote backup object verification failed")
+    return {"uploaded": True, "remote_verified": True, "bucket": bucket, "key": key, "sha256": digest}
 
 
 def main(argv: list[str] | None = None) -> int:
