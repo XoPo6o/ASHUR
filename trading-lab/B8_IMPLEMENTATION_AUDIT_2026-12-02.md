@@ -102,3 +102,17 @@ Still blocking a real prospective run:
 Operational instructions and copy-paste commands are in [B8_RUNNER_OPERATIONS_2026-12-02.md](B8_RUNNER_OPERATIONS_2026-12-02.md).
 
 No changes were made to `ashur-live-shadow`, the worker, the existing Paper ledger, or the SillyDev deployment.
+
+
+## Progress update — backup/restore implementation
+
+A standard-library backup module has been added:
+
+- `prospective_backup.py` snapshots each SQLite database through SQLite's backup API, so committed WAL content is included consistently.
+- Every bundle contains a manifest with file sizes, SHA-256 digests, SQLite integrity results, and table row counts.
+- Restore verification checks archive paths, the complete four-database set, hashes, SQLite integrity, and foreign-key integrity.
+- Optional S3-compatible upload supports an existing Cloudflare R2 bucket, requires HTTPS, and verifies the remote object's SHA-256 metadata and content length after upload. It does not create buckets or store credentials.
+
+The expanded runner CI suite passed on `5afe67ed5f4c3adb20bfb2249ce4aa1b2b311ad4`: **47 tests passed**, including backup/restore round-trip, source immutability, missing-store rejection, corrupt-payload rejection, and mocked remote-object verification. [Workflow run](https://github.com/XoPo6o/ASHUR/actions/runs/46892837036).
+
+This closes the backup/restore code and deterministic-test gap, **not** the real infrastructure gate. No persistent host volume has been verified, no R2 bucket or credentials have been configured, and no real off-host upload/download/restore has been performed.
