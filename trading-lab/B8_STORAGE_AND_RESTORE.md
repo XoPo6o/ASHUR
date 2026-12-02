@@ -54,6 +54,16 @@ SQLite integrity, and prospective-shadow SQLite integrity. If any pre-existing s
 damaged, the run stops before appending new daily records or simulated trades. This avoids
 discovering historical corruption only after immutable results have already been written.
 
+## Transport security guard — 2026-12-02
+
+The dormant S3-compatible client validates its endpoint before importing or invoking the
+SDK: HTTPS is mandatory; malformed URLs, embedded username/password, query strings and
+fragments are rejected. This prevents backup credentials from being sent to a plaintext HTTP
+endpoint or accidentally embedded in a URL. The endpoint validator is covered by dedicated
+regression tests, including a check that an HTTP endpoint is refused before the SDK is loaded.
+This is a code-level guard only: it does not configure a destination, prove provider-side
+encryption/retention, or authorize network upload.
+
 ## Readiness status
 
 - Backup utility and offline round-trip tests: implemented.
