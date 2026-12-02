@@ -2,18 +2,20 @@ name: ASHUR prospective runner tests
 
 on:
   pull_request:
-    branches: [profit-engineering/statistical-validation]
+    branches: [profit-engineering/statistical-validation, profit-engineering/prospective-walk-forward]
     paths:
       - "trading-lab/prospective_candidate_runner.py"
       - "trading-lab/prospective_market_capture.py"
       - "trading-lab/test_prospective_candidate_runner.py"
+      - "trading-lab/sillydev_storage_preflight.py"
+      - "trading-lab/test_sillydev_storage_preflight.py"
       - "trading-lab/prospective_paper_snapshot_adapter.py"
       - "trading-lab/test_prospective_paper_snapshot_adapter.py"
       - "trading-lab/prospective_backup.py"
       - "trading-lab/test_prospective_backup.py"
       - ".github/workflows/prospective-runner-tests.yml"
   push:
-    branches: [profit-engineering/prospective-walk-forward]
+    branches: [profit-engineering/prospective-walk-forward, profit-engineering/b8-storage-preflight]
     paths:
       - "trading-lab/prospective_candidate_runner.py"
       - "trading-lab/prospective_market_capture.py"
