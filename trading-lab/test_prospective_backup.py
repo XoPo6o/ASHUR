@@ -92,11 +92,13 @@ class BackupTests(unittest.TestCase):
             with ZipFile(bundle, "r") as original, ZipFile(corrupt, "w", ZIP_DEFLATED) as changed:
                 for name in original.namelist():
                     data = original.read(name)
-                    if name == "db/" + REQUIRED_DATABASES[0]:
+                    if name == "db/" + REQUIRED_DATABASES[-1]:
                         data = data[:-1] + bytes([data[-1] ^ 0xFF])
                     changed.writestr(name, data)
+            restore_dir = root / "restore"
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
-                verify_and_restore_bundle(bundle_path=corrupt, restore_dir=root/"restore")
+                verify_and_restore_bundle(bundle_path=corrupt, restore_dir=restore_dir)
+            self.assertEqual(list(restore_dir.iterdir()), [])
 
     def test_s3_compatible_upload_uses_injected_client_and_hash_metadata(self):
         class FakeClient:
