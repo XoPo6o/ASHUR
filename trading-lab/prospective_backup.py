@@ -14,6 +14,7 @@ import shutil
 import sqlite3
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
+from urllib.parse import urlsplit
 
 REQUIRED_DATABASES = (
     "market-capture.sqlite3",
@@ -149,6 +150,29 @@ def verify_and_restore_bundle(*, bundle_path: str | Path, restore_dir: str | Pat
     return {"valid": True, "restored_count": len(restored), "files": restored}
 
 
+def validate_backup_endpoint_url(value: str) -> str:
+    """Accept only a well-formed HTTPS endpoint without embedded credentials or URL extras."""
+    if not isinstance(value, str) or not value or value != value.strip():
+        raise ValueError("endpoint_url must be a non-empty HTTPS URL without surrounding whitespace")
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port  # validates malformed and out-of-range ports
+    except ValueError as exc:
+        raise ValueError("endpoint_url is malformed") from exc
+    if (
+        parsed.scheme.lower() != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("endpoint_url must use HTTPS and contain no credentials, query, or fragment")
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError("endpoint_url has an invalid port")
+    return value
+
+
 def upload_bundle_to_s3_compatible(*, bundle_path: str | Path, bucket: str, key: str,
                                    endpoint_url: str, access_key_id: str,
                                    secret_access_key: str, client=None) -> dict:
@@ -162,8 +186,7 @@ def upload_bundle_to_s3_compatible(*, bundle_path: str | Path, bucket: str, key:
     ):
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{field} is required")
-    if not endpoint_url.startswith("https://"):
-        raise ValueError("endpoint_url must use HTTPS")
+    endpoint_url = validate_backup_endpoint_url(endpoint_url)
     if client is None:
         try:
             import boto3
