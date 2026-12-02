@@ -79,6 +79,10 @@ class BackupTests(unittest.TestCase):
                 self.args = None
             def upload_file(self, filename, bucket, key, ExtraArgs):
                 self.args = (filename, bucket, key, ExtraArgs)
+                self.metadata = ExtraArgs["Metadata"]
+                self.size = Path(filename).stat().st_size
+            def head_object(self, Bucket, Key):
+                return {"Metadata": self.metadata, "ContentLength": self.size}
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "backup.zip"
@@ -90,6 +94,7 @@ class BackupTests(unittest.TestCase):
                 secret_access_key="secret", client=client,
             )
             self.assertTrue(result["uploaded"])
+            self.assertTrue(result["remote_verified"])
             self.assertEqual(client.args[1:3], ("ashur", "b8/backup.zip"))
             self.assertEqual(client.args[3]["Metadata"]["sha256"], hashlib.sha256(b"sample backup").hexdigest())
 
