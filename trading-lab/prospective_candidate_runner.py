@@ -163,6 +163,9 @@ def run_candidate_cohort(*, manifest: dict, data_dir: str | Path,
             for row in _daily_rows_for_candidate(daily_store, candidate_id)
         }),
     )
+    if daily_audit["observed_records"] == 0:
+        daily_audit["valid"] = False
+        daily_audit["reason"] = "no complete UTC-day records have been produced yet"
     trade_audit = trade_store.audit()
     return {
         "mode": "RESEARCH_ONLY_SHADOW",
@@ -201,7 +204,11 @@ def main(argv: list[str] | None = None) -> int:
     manifest = load_frozen_manifest(args.manifest, args.registry)
     result = run_candidate_cohort(manifest=manifest, data_dir=args.data_dir)
     print(json.dumps(result, indent=2, sort_keys=True))
-    if not result["market_audit"]["valid"] or not result["trade_audit"]["valid"]:
+    if (
+        not result["market_audit"]["valid"]
+        or not result["trade_audit"]["valid"]
+        or not result["daily_audit"]["valid"]
+    ):
         return 2
     return 0
 
