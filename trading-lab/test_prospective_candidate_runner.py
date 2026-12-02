@@ -20,8 +20,7 @@ class ProspectiveRunnerTests(unittest.TestCase):
             manifest = root / "manifest.json"
             base = {
                 "status": "DRAFT", "registry_id": REGISTRY_ID, "baseline_id": BASELINE_ID,
-                "registry_sha256": hashlib.sha256(registry.read_bytes()).hexdigest(),
-                "registry_sha256": "b" * 64, "source_commit": "a" * 40, "observation_start_utc": "2026-12-01T00:00:00Z",
+                "registry_sha256": hashlib.sha256(registry.read_bytes()).hexdigest(), "source_commit": "a" * 40, "observation_start_utc": "2026-12-01T00:00:00Z",
                 "provider": "binance-public", "live_worker_enabled": False, "leverage": False,
             }
             manifest.write_text(json.dumps(base))
@@ -62,7 +61,7 @@ class ProspectiveRunnerTests(unittest.TestCase):
             cutoff = start_ms + 2 * INTERVALS["1d"]
             manifest = {
                 "status": "FROZEN", "registry_id": REGISTRY_ID, "baseline_id": BASELINE_ID,
-                "source_commit": "a" * 40, "observation_start_utc": "2026-12-01T00:00:00Z",
+                "registry_sha256": "b" * 64, "source_commit": "a" * 40, "observation_start_utc": "2026-12-01T00:00:00Z",
                 "provider": "binance-public", "live_worker_enabled": False, "leverage": False,
             }
 
