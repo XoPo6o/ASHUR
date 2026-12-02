@@ -63,6 +63,18 @@ def load_frozen_manifest(path: str | Path, registry_path: str | Path) -> dict:
 
 def run_candidate_cohort(*, manifest: dict, data_dir: str | Path,
                          now_ms: int | None = None, fetcher=fetch_binance_candles_range) -> dict:
+    if manifest.get("status") != "FROZEN":
+        raise ValueError("forward manifest is not FROZEN; prospective clock cannot run")
+    if manifest.get("registry_id") != REGISTRY_ID or manifest.get("baseline_id") != BASELINE_ID:
+        raise ValueError("manifest registry/baseline identity mismatch")
+    if not re.fullmatch(r"[0-9a-f]{64}", str(manifest.get("registry_sha256", ""))):
+        raise ValueError("manifest registry_sha256 must be a 64-character lowercase SHA-256")
+    if not re.fullmatch(r"[0-9a-f]{40}", str(manifest.get("source_commit", ""))):
+        raise ValueError("manifest source_commit must be a 40-character lowercase Git SHA")
+    if manifest.get("provider") != "binance-public":
+        raise ValueError("manifest provider must be binance-public")
+    if manifest.get("live_worker_enabled") is not False or manifest.get("leverage") is not False:
+        raise ValueError("research runner requires live_worker_enabled=false and leverage=false")
     root = Path(data_dir)
     root.mkdir(parents=True, exist_ok=True)
     start = datetime.fromisoformat(
