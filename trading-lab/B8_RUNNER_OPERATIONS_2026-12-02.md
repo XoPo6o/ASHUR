@@ -10,6 +10,25 @@ Research-only code on `profit-engineering/prospective-walk-forward`:
 - Separate stores for research candles, daily candidate records, simulated trades, and the six-account Paper snapshots.
 - Tests cover deterministic 48-candidate replay, idempotent retries, immutable records, stale marks, baseline mismatch, and read-only Paper DB behavior.
 
+## SillyDev storage path preflight
+
+A standard-library-only preflight is available as
+`trading-lab/sillydev_storage_preflight.py`. It accepts only an existing absolute data
+directory outside the project checkout. It refuses missing paths rather than creating an
+unverified location, reports free/total disk, checks process permissions, and exercises
+disposable SQLite create/integrity/online-backup/restore plus same-directory atomic rename.
+All probe files are removed before exit.
+
+The probe does not open or modify existing databases, inspect environment variables, contact
+a network endpoint, or touch the Paper worker. A successful run proves only that the selected
+path works for the current process. It cannot prove persistence across a restart/redeploy, and
+it is not an off-host backup. Do not restart or redeploy the live Paper server to test
+persistence. The actual server path and available disk remain unverified; do not guess them.
+
+The CI suite tests valid external paths and cleanup, checkout-path rejection, missing-path
+refusal, and free-space threshold enforcement. This preflight is not a start signal for the
+48-candidate observation or the 30-day clock.
+
 ## Explicit evidence limits
 
 The existing worker database contains account cash, open positions, closed trades, and the latest mark. It does **not** persist the complete OHLCV history used by each strategy, per-trade signal timestamps, or an intraday equity path.
