@@ -5,6 +5,8 @@ on:
     branches: [profit-engineering/prospective-walk-forward]
     paths:
       - "trading-lab/prospective_orchestrator.py"
+      - "trading-lab/sillydev_storage_preflight.py"
+      - "trading-lab/test_sillydev_storage_preflight.py"
       - "trading-lab/prospective_market_capture.py"
       - "trading-lab/test_prospective_market_capture.py"
       - "trading-lab/test_prospective_orchestrator.py"
@@ -23,6 +25,8 @@ on:
     branches: [profit-engineering/b8-orchestrator]
     paths:
       - "trading-lab/prospective_orchestrator.py"
+      - "trading-lab/sillydev_storage_preflight.py"
+      - "trading-lab/test_sillydev_storage_preflight.py"
       - "trading-lab/prospective_market_capture.py"
       - "trading-lab/test_prospective_market_capture.py"
       - "trading-lab/test_prospective_orchestrator.py"
@@ -63,6 +67,8 @@ jobs:
           test_prospective_paper_observer.py test_prospective_backup.py
           test_prospective_market_capture.py test_prospective_candidate_engine.py
           test_prospective_shadow_store.py
+          test_sillydev_storage_preflight.py
+          sillydev_storage_preflight.py test_sillydev_storage_preflight.py
       - name: Run orchestrator and observer tests
         working-directory: trading-lab
         run: >-
