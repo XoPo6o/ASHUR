@@ -29,6 +29,11 @@ The CI suite tests valid external paths and cleanup, checkout-path rejection, mi
 refusal, and free-space threshold enforcement. This preflight is not a start signal for the
 48-candidate observation or the 30-day clock.
 
+The restore path stages all four databases in a temporary directory, verifies every
+SHA-256 digest and SQLite integrity/foreign-key check, and only then moves the complete
+validated set into an empty destination. If a move fails, already moved files are rolled
+back. A failed hash/integrity check therefore leaves no partial restored database set.
+
 ## Backup transport URL validation
 
 The optional S3-compatible uploader validates its endpoint before creating or using the
