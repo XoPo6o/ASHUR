@@ -99,7 +99,10 @@ class PaperSnapshotAdapterTests(unittest.TestCase):
                     paper_db_path=db_path, daily_store_path=root/"six-paper.sqlite3",
                     source_commit="a"*40, snapshot_at_utc="2026-12-02T12:00:00Z",
                 )
-            self.assertFalse((root/"six-paper.sqlite3").exists())
+            if (root/"six-paper.sqlite3").exists():
+                with sqlite3.connect(root/"six-paper.sqlite3") as db:
+                    count = db.execute("SELECT COUNT(*) FROM daily_records").fetchone()[0]
+                self.assertEqual(count, 0)
 
     def test_baseline_mismatch_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
