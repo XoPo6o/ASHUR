@@ -16,6 +16,8 @@ on:
       - "trading-lab/prospective_candidate_runner.py"
       - "trading-lab/prospective_market_capture.py"
       - "trading-lab/test_prospective_candidate_runner.py"
+      - "trading-lab/prospective_paper_snapshot_adapter.py"
+      - "trading-lab/test_prospective_paper_snapshot_adapter.py"
       - ".github/workflows/prospective-runner-tests.yml"
 
 permissions:
@@ -33,7 +35,7 @@ jobs:
       - run: python -m pip install "numpy<3" "pandas<3"
       - name: Compile B8 runner and capture
         working-directory: trading-lab
-        run: python -m py_compile prospective_candidate_runner.py prospective_market_capture.py
+        run: python -m py_compile prospective_candidate_runner.py prospective_market_capture.py prospective_paper_snapshot_adapter.py
       - name: Test prospective runner
         working-directory: trading-lab
         run: python -m unittest -v test_prospective_candidate_runner.py test_prospective_paper_snapshot_adapter.py test_prospective_market_capture.py test_prospective_candidate_engine.py test_prospective_record_adapter.py test_prospective_record_validator.py test_prospective_shadow_store.py test_prospective_trade_store.py
