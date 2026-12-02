@@ -132,3 +132,6 @@ python prospective_backup.py upload \
 ```
 
 Remote upload requires the optional `boto3` package and valid R2 credentials. No upload has been attempted and no bucket/credentials have been configured or verified. A successful local restore is necessary but not sufficient: the off-host object must also be downloaded to a clean directory and pass the same restore verification before the backup gate can be marked complete.
+
+
+The uploader now requires an HTTPS endpoint and checks the uploaded object's remote SHA-256 metadata and content length with `head_object`. That verifies the remote object metadata, not the bytes after a download; the independent download-and-restore drill is still mandatory.
