@@ -19,6 +19,8 @@ on:
     paths:
       - "trading-lab/sillydev_storage_preflight.py"
       - "trading-lab/test_sillydev_storage_preflight.py"
+      - "trading-lab/prospective_backup.py"
+      - "trading-lab/test_prospective_backup.py"
       - "trading-lab/prospective_candidate_runner.py"
       - "trading-lab/prospective_market_capture.py"
       - "trading-lab/test_prospective_candidate_runner.py"
