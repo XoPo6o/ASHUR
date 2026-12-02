@@ -125,3 +125,16 @@ The runner now also refuses to report a passing preflight when no complete UTC-d
 Latest combined runner workflow passed on commit `34e8062fb5ab1e64407cf375ead5266e09dec939`: **48 tests passed** in 3.55 seconds, including the new incomplete-first-day rejection test. [Workflow run](https://github.com/XoPo6o/ASHUR/actions/runs/46893279398).
 
 The research PR remains open and draft. The live branch head remains unchanged at `6131938cec5642e49809bc7c045195dc03e66a43`.
+
+
+## Hosting research — free-tier persistence and scheduler
+
+Official Silly Development documentation was checked on 2026-12-02:
+
+- Its bot-data guide says SQLite/JSON files on the server filesystem persist across restarts, crashes, and redeploys: https://sillydev.co.uk/guides/bot-data-json-sqlite-or-database
+- Its current Terms of Service (updated 2026-11-30) state that each free server has 1 GB disk, but provider backups are not guaranteed to be complete or restorable: https://sillydev.co.uk/terms
+- Its Schedules API supports cron-timed console commands and backup tasks; cron fields are evaluated in the panel's timezone: https://sillydev.co.uk/docs/panel/schedules
+
+Updated storage plan: use a directory on the SillyDev server filesystem as the primary persistent B8 store, after verifying the actual server path and available disk. Do not treat provider-managed backups as the independent backup. The off-host R2/S3-compatible backup and clean restore remain mandatory. A daily schedule can be created through the panel after verifying its timezone and API permission; no schedule has been created or activated.
+
+This removes the need to provision a separate paid persistent-volume service. It does not prove the current ASHUR server's path, free disk headroom, schedule timezone, or backup credentials.
