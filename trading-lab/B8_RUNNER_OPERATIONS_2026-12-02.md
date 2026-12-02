@@ -135,3 +135,19 @@ Remote upload requires the optional `boto3` package and valid R2 credentials. No
 
 
 The uploader now requires an HTTPS endpoint and checks the uploaded object's remote SHA-256 metadata and content length with `head_object`. That verifies the remote object metadata, not the bytes after a download; the independent download-and-restore drill is still mandatory.
+
+
+## SillyDev free-host storage and scheduling decision
+
+The current SillyDev documentation supports using the server's own filesystem for the primary research databases: its bot-data guide states that files persist across restarts, crashes, and redeploys. The current Terms of Service (updated 30 November 2026) list 1 GB of disk for each free server, while explicitly warning that provider-held backups are not guaranteed to be complete or restorable.
+
+- Persistence guide: https://sillydev.co.uk/guides/bot-data-json-sqlite-or-database
+- Current terms: https://sillydev.co.uk/terms
+
+Use a dedicated directory inside the server's persistent project filesystem, separate from the Git checkout's tracked files and separate from the live Paper DB. Verify the actual server root and available free disk before choosing the final absolute path. Do not put SQLite files in the repository or in an ephemeral CI workspace.
+
+SillyDev's Schedules API supports cron-timed commands and backup tasks. Its cron fields use the panel's timezone, not necessarily UTC. Verify the account's panel timezone before creating a daily UTC-equivalent schedule. No schedule has been created or activated.
+
+- Schedules API: https://sillydev.co.uk/docs/panel/schedules
+
+Provider-managed backups are not the independent backup gate. Keep the B8 bundle upload to an existing off-host bucket and the clean download/restore drill as required steps.
