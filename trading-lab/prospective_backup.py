@@ -177,3 +177,43 @@ def upload_bundle_to_s3_compatible(*, bundle_path: str | Path, bucket: str, key:
         ExtraArgs={"Metadata": {"sha256": digest, "bundle-type": "ashur-b8-research"}},
     )
     return {"uploaded": True, "bucket": bucket, "key": key, "sha256": digest}
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    create = commands.add_parser("create", help="create a consistent local SQLite backup bundle")
+    create.add_argument("--source-dir", required=True)
+    create.add_argument("--backup-dir", required=True)
+    verify = commands.add_parser("verify", help="restore a bundle to a new directory and verify it")
+    verify.add_argument("--bundle", required=True)
+    verify.add_argument("--restore-dir", required=True)
+    upload = commands.add_parser("upload", help="upload a bundle to an existing S3-compatible bucket")
+    upload.add_argument("--bundle", required=True)
+    upload.add_argument("--key", required=True)
+    upload.add_argument("--bucket", default=os.environ.get("ASHUR_R2_BUCKET"))
+    upload.add_argument("--endpoint-url", default=os.environ.get("AWS_ENDPOINT_URL"))
+    upload.add_argument("--access-key-id", default=os.environ.get("AWS_ACCESS_KEY_ID"))
+    upload.add_argument("--secret-access-key", default=os.environ.get("AWS_SECRET_ACCESS_KEY"))
+    args = parser.parse_args(argv)
+
+    if args.command == "create":
+        result = {"bundle": str(create_backup_bundle(
+            source_dir=args.source_dir, backup_dir=args.backup_dir
+        ))}
+    elif args.command == "verify":
+        result = verify_and_restore_bundle(bundle_path=args.bundle, restore_dir=args.restore_dir)
+    else:
+        result = upload_bundle_to_s3_compatible(
+            bundle_path=args.bundle, bucket=args.bucket, key=args.key,
+            endpoint_url=args.endpoint_url, access_key_id=args.access_key_id,
+            secret_access_key=args.secret_access_key,
+        )
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
