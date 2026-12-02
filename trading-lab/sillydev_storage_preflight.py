@@ -90,7 +90,8 @@ def run(data_dir_arg: str, project_root_arg: str, require_free_mib: int = 0) -> 
                 db.execute("INSERT INTO probe(value) VALUES (?)", ("b8-preflight-ok",))
                 db.commit()
                 integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
-                db.backup(sqlite3.connect(backup))
+                with sqlite3.connect(backup) as backup_db:
+                    db.backup(backup_db)
 
             if integrity != "ok":
                 raise RuntimeError("source SQLite integrity_check failed")
@@ -99,7 +100,8 @@ def run(data_dir_arg: str, project_root_arg: str, require_free_mib: int = 0) -> 
                 backup_value = backup_db.execute("SELECT value FROM probe WHERE id=1").fetchone()
                 if backup_integrity != "ok" or backup_value != ("b8-preflight-ok",):
                     raise RuntimeError("SQLite online-backup verification failed")
-                backup_db.backup(sqlite3.connect(restored))
+                with sqlite3.connect(restored) as restored_db:
+                    backup_db.backup(restored_db)
 
             with sqlite3.connect(restored) as restored_db:
                 restored_integrity = restored_db.execute("PRAGMA integrity_check").fetchone()[0]
