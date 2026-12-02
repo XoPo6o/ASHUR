@@ -98,7 +98,7 @@ def run_candidate_cohort(*, manifest: dict, data_dir: str | Path,
 
     saved_daily = 0
     unchanged_daily = 0
-    saved_trades = 0
+    processed_trades = 0
     for symbol in SYMBOLS:
         for timeframe in TIMEFRAMES:
             provider, candles = capture.read_ohlcv(
@@ -133,11 +133,8 @@ def run_candidate_cohort(*, manifest: dict, data_dir: str | Path,
                             f"replay changed an immutable daily record: {candidate_id} {record['utc_date']}"
                         )
                 for trade in trades:
-                    before = trade_store.audit()["trade_count"]
                     trade_store.append(trade)
-                    after = trade_store.audit()["trade_count"]
-                    if after > before:
-                        saved_trades += 1
+                    processed_trades += 1
 
     expected_candidates = [
         f"{candidate}_{symbol.replace('/', '')}_{timeframe}"
@@ -162,7 +159,7 @@ def run_candidate_cohort(*, manifest: dict, data_dir: str | Path,
         "captured_streams": captured,
         "saved_daily_records": saved_daily,
         "unchanged_daily_records": unchanged_daily,
-        "saved_trades": saved_trades,
+        "processed_trade_records": processed_trades,
         "market_audit": market_audit,
         "trade_audit": trade_audit,
         "daily_store_integrity": daily_store.integrity_check(),
