@@ -17,6 +17,7 @@ import shutil
 import sqlite3
 import tempfile
 import uuid
+from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -134,15 +135,40 @@ def _validate_database_identity(name: str, payload: bytes) -> None:
         raise ValueError(f"{name} database identity mismatch")
 
 
+def validate_backup_endpoint_url(value: str) -> str:
+    """Require a well-formed HTTPS endpoint before credentials reach an SDK."""
+    if not isinstance(value, str) or not value or value != value.strip():
+        raise ValueError("backup endpoint URL must be a non-empty HTTPS URL without surrounding whitespace")
+    try:
+        parsed = urlsplit(value)
+        # Accessing .port also validates malformed and out-of-range port values.
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("backup endpoint URL is malformed") from exc
+    if (
+        parsed.scheme.lower() != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("backup endpoint URL must use HTTPS and contain no credentials, query, or fragment")
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError("backup endpoint URL has an invalid port")
+    return value
+
+
 def create_s3_client():
-    import boto3
     required = ("ASHUR_BACKUP_ENDPOINT_URL", "ASHUR_BACKUP_ACCESS_KEY_ID", "ASHUR_BACKUP_SECRET_ACCESS_KEY")
     missing = [name for name in required if not os.environ.get(name)]
     if missing:
         raise ValueError("missing backup transport environment variables: " + ", ".join(missing))
+    endpoint_url = validate_backup_endpoint_url(os.environ["ASHUR_BACKUP_ENDPOINT_URL"])
+    import boto3
     return boto3.client(
         "s3",
-        endpoint_url=os.environ["ASHUR_BACKUP_ENDPOINT_URL"],
+        endpoint_url=endpoint_url,
         aws_access_key_id=os.environ["ASHUR_BACKUP_ACCESS_KEY_ID"],
         aws_secret_access_key=os.environ["ASHUR_BACKUP_SECRET_ACCESS_KEY"],
         region_name="auto",
