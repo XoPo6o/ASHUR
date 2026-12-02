@@ -29,6 +29,14 @@ The CI suite tests valid external paths and cleanup, checkout-path rejection, mi
 refusal, and free-space threshold enforcement. This preflight is not a start signal for the
 48-candidate observation or the 30-day clock.
 
+## Backup transport URL validation
+
+The optional S3-compatible uploader validates its endpoint before creating or using the
+SDK client. Only a well-formed HTTPS URL is accepted; embedded credentials, query strings,
+fragments, malformed URLs, and invalid ports are rejected. This is a transport safety guard,
+not proof of remote encryption, retention, account ownership, or successful restore. No
+credentials or external upload are configured by this code change.
+
 ## Explicit evidence limits
 
 The existing worker database contains account cash, open positions, closed trades, and the latest mark. It does **not** persist the complete OHLCV history used by each strategy, per-trade signal timestamps, or an intraday equity path.
