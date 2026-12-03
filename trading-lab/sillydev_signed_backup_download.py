@@ -26,8 +26,8 @@ from prospective_remote_backup import (
 API_ROOT = "https://sillydev.co.uk/panel/api/client"
 SERVER_ID_RE = re.compile(r"^[A-Za-z0-9-]{8,36}$")
 REMOTE_PREFIX = ("/", ".local", "share", "ashur-b8")
-MAX_DATABASE_BYTES = 1_900 * 1024 * 1024
-MAX_TOTAL_BYTES = 6 * 1024 * 1024 * 1024
+MAX_DATABASE_BYTES = 512 * 1024 * 1024
+MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
 
 
 class SillyDevDownloadError(RuntimeError):
