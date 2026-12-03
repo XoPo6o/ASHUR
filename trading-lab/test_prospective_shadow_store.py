@@ -80,39 +80,40 @@ class ProspectiveShadowStoreTests(unittest.TestCase):
     def test_observation_start_and_source_commit_are_immutable_experiment_identity(self):
         start = "2026-12-03T00:00:00Z"
         source = "a" * 40
+        pinned_path = Path(self.temp.name) / "pinned-experiment.sqlite3"
         pinned = ProspectiveShadowStore(
-            self.path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
+            pinned_path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
             observation_start_utc=start, source_commit=source,
         )
-        with sqlite3.connect(self.path) as conn:
+        with sqlite3.connect(pinned_path) as conn:
             metadata = dict(conn.execute("SELECT key,value FROM store_metadata"))
         self.assertEqual(metadata["observation_start_utc"], start)
         self.assertEqual(metadata["source_commit"], source)
         # Same experiment can reopen, but neither the clock nor source revision can be rewritten.
         ProspectiveShadowStore(
-            self.path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
+            pinned_path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
             observation_start_utc=start, source_commit=source,
         )
         with self.assertRaisesRegex(ValueError, "identity mismatch"):
             ProspectiveShadowStore(
-                self.path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
+                pinned_path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
                 observation_start_utc="2026-12-02T00:00:00Z", source_commit=source,
             )
         with self.assertRaisesRegex(ValueError, "identity mismatch"):
             ProspectiveShadowStore(
-                self.path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
+                pinned_path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
                 observation_start_utc=start, source_commit="b" * 40,
             )
 
     def test_experiment_metadata_requires_both_fields_and_valid_utc_midnight(self):
         with self.assertRaisesRegex(ValueError, "must be supplied together"):
             ProspectiveShadowStore(
-                self.path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
+                pinned_path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
                 observation_start_utc="2026-12-03T00:00:00Z",
             )
         with self.assertRaisesRegex(ValueError, "UTC midnight"):
             ProspectiveShadowStore(
-                self.path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
+                pinned_path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
                 observation_start_utc="2026-12-03T00:01:00Z", source_commit="a" * 40,
             )
 
