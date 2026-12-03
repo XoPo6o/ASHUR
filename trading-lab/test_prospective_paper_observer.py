@@ -187,9 +187,9 @@ class ProspectivePaperObserverTests(unittest.TestCase):
                     VALUES('UNEXPECTED_STRATEGY','BNBUSDT',100,101,1,.2,1,'SIGNAL','2026-11-30T01:00:00Z','2026-11-30T02:00:00Z')""")
             result = audit_shadow_database(db_path.read_bytes(), payload["accounts"])
             self.assertFalse(result["valid"])
-            self.assertIn("UNEXPECTED_STRATEGY", result["trade_count_mismatches"])
+            self.assertIn("UNEXPECTED_STRATEGY", result["financial_mismatches"])
             self.assertEqual(
-                result["trade_count_mismatches"]["UNEXPECTED_STRATEGY"]["reason"],
+                result["financial_mismatches"]["UNEXPECTED_STRATEGY"]["reason"],
                 "unexpected_strategy_in_sqlite",
             )
 
