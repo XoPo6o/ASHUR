@@ -279,7 +279,7 @@ class ProspectivePaperObserverTests(unittest.TestCase):
                     extract_signed_download_url(raw)
 
     def test_runtime_database_uses_signed_url_without_forwarding_api_token(self):
-        sqlite_bytes = b"SQLite format 3\\x00" + b"test"
+        sqlite_bytes = b"SQLite format 3\x00" + b"test"
         class Response:
             def __init__(self, payload): self.payload = payload
             def __enter__(self): return self
