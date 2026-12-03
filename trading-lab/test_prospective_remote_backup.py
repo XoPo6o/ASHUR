@@ -38,7 +38,8 @@ def create_valid_store(path, name, sample_value=None):
     }
     values = {"registry_id": REGISTRY_ID, "baseline_id": BASELINE_ID}
     if name == "prospective-shadow":
-        values.update({"schema_version": "1", "cohort": "B8-PROSPECTIVE-48-RESEARCH-ONLY",\n                       "observation_start_utc": "2026-12-03T00:00:00Z", "source_commit": "a" * 40})
+        values.update({"schema_version": "1", "cohort": "B8-PROSPECTIVE-48-RESEARCH-ONLY",
+                       "observation_start_utc": "2026-12-03T00:00:00Z", "source_commit": "a" * 40})
     with sqlite3.connect(path) as db:
         db.execute(f"CREATE TABLE {metadata_table}(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
         db.executemany(f"INSERT INTO {metadata_table} VALUES (?,?)", sorted(values.items()))
