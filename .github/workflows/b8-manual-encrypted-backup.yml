@@ -1,0 +1,48 @@
+name: ASHUR B8 manual encrypted off-host backup
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type BACKUP-B8 to authorize one manual read-only download and encrypted backup"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ashur-b8-manual-backup
+  cancel-in-progress: false
+
+jobs:
+  encrypted-backup:
+    if: github.actor == 'XoPo6o' && inputs.confirm == 'BACKUP-B8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ASHUR_BACKUP_ENCRYPTION_KEY: ${{ secrets.ASHUR_BACKUP_ENCRYPTION_KEY }}
+      SILLYDEV_API_KEY: ${{ secrets.SILLYDEV_API_KEY }}
+      SILLYDEV_SERVER_ID: ${{ vars.SILLYDEV_SERVER_ID }}
+      SILLYDEV_B8_MARKET_CAPTURE_PATH: ${{ vars.SILLYDEV_B8_MARKET_CAPTURE_PATH }}
+      SILLYDEV_B8_PROSPECTIVE_SHADOW_PATH: ${{ vars.SILLYDEV_B8_PROSPECTIVE_SHADOW_PATH }}
+      SILLYDEV_B8_PROSPECTIVE_TRADES_PATH: ${{ vars.SILLYDEV_B8_PROSPECTIVE_TRADES_PATH }}
+      SILLYDEV_B8_PAPER_OBSERVER_PATH: ${{ vars.SILLYDEV_B8_PAPER_OBSERVER_PATH }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned crypto dependency
+        run: python -m pip install "cryptography==44.0.2"
+      - name: Run offline guard tests
+        working-directory: trading-lab
+        run: |
+          python -m unittest -v \
+            test_b8_manual_backup.py \
+            test_sillydev_signed_backup_download.py \
+            test_prospective_github_release_backup.py
+      - name: Validate configuration and execute one-shot backup
+        working-directory: trading-lab
+        run: python b8_manual_backup.py
