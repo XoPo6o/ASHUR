@@ -58,6 +58,23 @@ def audit_database(database_path):
             )
         ]
 
+        veto_event_rows = connection.execute(
+            "SELECT strategy_id, details FROM shadow_events WHERE event='NEWS_VETO'"
+        ).fetchall()
+        event_pairs = set()
+        event_rows_missing_news_id = 0
+        for event_row in veto_event_rows:
+            fields = {}
+            for part in str(event_row["details"]).split("; "):
+                if "=" in part:
+                    key, value = part.split("=", 1)
+                    fields[key] = value
+            news_id = fields.get("news_id")
+            if news_id and news_id != "unknown":
+                event_pairs.add((event_row["strategy_id"], news_id))
+            else:
+                event_rows_missing_news_id += 1
+
         result = {
             "database_path": str(Path(database_path).expanduser().resolve()),
             "read_only": True,
@@ -74,9 +91,11 @@ def audit_database(database_path):
                 "news_items_table_present": _has_table(connection, "news_items"),
                 "veto_outcomes_table_present": _has_table(connection, "news_veto_outcomes"),
                 "collection_runs_table_present": _has_table(connection, "news_collection_runs"),
-                "news_veto_events": int(_scalar(
-                    connection, "SELECT COUNT(*) FROM shadow_events WHERE event='NEWS_VETO'"
-                )),
+                "news_veto_events": len(veto_event_rows),
+                "unique_veto_strategy_headline_pairs": len(event_pairs),
+                "veto_event_rows_missing_news_id": event_rows_missing_news_id,
+                "veto_pairs_missing_outcome": None,
+                "outcome_pairs_without_veto_event": None,
                 "veto_outcome_rows": None,
                 "measured_1h": None,
                 "measured_4h": None,
@@ -116,6 +135,14 @@ def audit_database(database_path):
                 "avg_legacy_long_return_4h": row["avg_4h"],
                 "avg_legacy_long_return_24h": row["avg_24h"],
             })
+            outcome_pairs = set(
+                (row["strategy_id"], row["news_id"])
+                for row in connection.execute(
+                    "SELECT DISTINCT strategy_id, news_id FROM news_veto_outcomes"
+                )
+            )
+            result["news"]["veto_pairs_missing_outcome"] = len(event_pairs - outcome_pairs)
+            result["news"]["outcome_pairs_without_veto_event"] = len(outcome_pairs - event_pairs)
             if result["news"]["news_items_table_present"]:
                 result["news"]["unmatched_news_rows"] = int(_scalar(
                     connection,
