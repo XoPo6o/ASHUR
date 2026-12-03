@@ -131,8 +131,35 @@ def _validate_database_identity(name: str, payload: bytes) -> None:
                 metadata = dict(db.execute(f"SELECT key,value FROM {metadata_table}"))
             except sqlite3.Error as exc:
                 raise ValueError(f"{name} database metadata is unreadable") from exc
+    if name == "prospective-shadow":
+        observation_start = metadata.get("observation_start_utc")
+        source_commit = metadata.get("source_commit")
+        try:
+            parsed_start = datetime.fromisoformat(str(observation_start).replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("prospective-shadow observation start is invalid") from exc
+        if (parsed_start.tzinfo is None or parsed_start.utcoffset() != timezone.utc.utcoffset(parsed_start)
+                or parsed_start.hour or parsed_start.minute or parsed_start.second or parsed_start.microsecond):
+            raise ValueError("prospective-shadow observation start must be UTC midnight")
+        if (not isinstance(source_commit, str) or len(source_commit) != 40
+                or any(char not in "0123456789abcdef" for char in source_commit)):
+            raise ValueError("prospective-shadow source commit is invalid")
+        expected_metadata["observation_start_utc"] = parsed_start.isoformat().replace("+00:00", "Z")
+        expected_metadata["source_commit"] = source_commit
     if metadata != expected_metadata:
         raise ValueError(f"{name} database identity mismatch")
+
+
+def _read_shadow_experiment_identity(payload: bytes) -> dict:
+    with tempfile.NamedTemporaryFile(prefix="ashur-experiment-identity-", suffix=".sqlite3") as handle:
+        handle.write(payload)
+        handle.flush()
+        with sqlite3.connect(f"file:{handle.name}?mode=ro", uri=True) as db:
+            metadata = dict(db.execute("SELECT key,value FROM store_metadata"))
+    return {
+        "observation_start_utc": metadata.get("observation_start_utc"),
+        "source_commit": metadata.get("source_commit"),
+    }
 
 
 def validate_backup_endpoint_url(value: str) -> str:
@@ -187,9 +214,12 @@ def create_backup(s3, *, bucket: str, databases: dict[str, str | Path],
     backup_id = now.strftime("%Y%m%dT%H%M%S%fZ") + "-" + uuid.uuid4().hex[:8]
     prefix = f"ashur-b8/{backup_id}"
     objects = []
+    experiment_identity = None
     for name, source_path in sorted(databases.items()):
         plaintext = snapshot_sqlite(source_path)
         _validate_database_identity(name, plaintext)
+        if name == "prospective-shadow":
+            experiment_identity = _read_shadow_experiment_identity(plaintext)
         digest = hashlib.sha256(plaintext).hexdigest()
         object_key = f"{prefix}/{name}.sqlite3.aesgcm"
         encrypted = encrypt_backup(plaintext, encryption_key, object_key=object_key)
@@ -227,6 +257,7 @@ def create_backup(s3, *, bucket: str, databases: dict[str, str | Path],
         "format": "ASHUR-B8-S3-MANIFEST-V1",
         "registry_id": REGISTRY_ID,
         "baseline_id": BASELINE_ID,
+        **(experiment_identity or {}),
         "backup_id": backup_id,
         "created_at_utc": now.isoformat(),
         "encryption": "AES-256-GCM",
@@ -295,6 +326,7 @@ def restore_backup(s3, *, bucket: str, manifest_key: str,
 
     # Validate and decrypt every object before creating or writing the destination.
     verified = []
+    restored_experiment_identity = None
     for item in items:
         name = item["database"]
         expected_key = f"{expected_prefix}{name}.sqlite3.aesgcm"
@@ -317,7 +349,15 @@ def restore_backup(s3, *, bucket: str, manifest_key: str,
             raise ValueError(f"backup integrity metadata mismatch for {name}")
         _validate_database_bytes(plaintext)
         _validate_database_identity(name, plaintext)
+        if name == "prospective-shadow":
+            restored_experiment_identity = _read_shadow_experiment_identity(plaintext)
         verified.append((name, plaintext, digest))
+
+    if not isinstance(restored_experiment_identity, dict):
+        raise ValueError("backup is missing the prospective-shadow experiment identity")
+    if (manifest.get("observation_start_utc") != restored_experiment_identity.get("observation_start_utc")
+            or manifest.get("source_commit") != restored_experiment_identity.get("source_commit")):
+        raise ValueError("backup manifest experiment identity does not match prospective-shadow database")
 
     target_dir = Path(destination)
     # Publish the restore as one directory rename. A crash or disk error while
