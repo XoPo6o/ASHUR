@@ -63,3 +63,30 @@ Cloudflare R2 remains rejected. Backblaze B2 is not approved because usage beyon
 ## Next safe action
 
 After explicit approval of the GitHub Releases encrypted-backup design and a separately held encryption key, implement the release transport and read-back/restore verifier. Only after that can a controlled, isolated B8 data directory be provisioned and tested. Do not restart or deploy the live Paper server as part of this stage.
+
+
+## B8.2 — encrypted GitHub Releases transport (implementation in progress)
+
+Work is isolated in `profit-engineering/b8-github-release-backup`, based on B8.1 storage/DR. No changes to `ashur-live-shadow`, no SillyDev API calls, no database reads/writes, no deploy/restart, no backup upload, and no release publication were performed.
+
+Implemented:
+- `prospective_github_release_backup.py` adapts the existing authenticated B8 backup/restore pipeline to GitHub Release assets.
+- Every asset is encrypted client-side with AES-256-GCM, including the manifest. The logical object key is authenticated as associated data.
+- Release tags are constrained to a timestamped, unique B8 backup format.
+- Releases are created as drafts. Asset names are deterministic and append-only; overwrites are refused.
+- Each uploaded asset is downloaded through the GitHub Releases asset API and decrypted during the existing backup read-back stage.
+- The existing B8 restore pipeline verifies manifest HMAC, all four database identities, SQLite integrity and immutable experiment identity in a temporary isolated directory.
+- Only after the restore drill succeeds does the client request publication of the release. Any earlier failure leaves the release as a draft.
+- A dedicated pull-request/push CI workflow compiles the adapter and runs its transport tests.
+
+Important boundaries:
+- This implementation does not yet fetch databases from SillyDev. It accepts explicit local paths and is not wired to the live Paper Worker.
+- The external key is expected in `ASHUR_BACKUP_ENCRYPTION_KEY`; it has not been created or provisioned. It must never be stored on SillyDev or committed.
+- No backup workflow is enabled or scheduled. No real GitHub Release has been created.
+- GitHub remains a separate infrastructure destination but shares the GitHub account/repository failure domain.
+- Live B8 storage provisioning, SillyDev signed-download integration, key provisioning, real read-back and restore drill remain gated.
+
+Next verification:
+1. Run CI for the isolated transport branch.
+2. Fix any test findings and have the independent reviewers inspect encryption, release publication order, and API download semantics.
+3. Only then implement the read-only SillyDev signed-download bridge; keep it manual-dispatch and fail-closed until key provisioning and the B8 data path are explicitly approved.
