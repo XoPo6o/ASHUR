@@ -19,13 +19,6 @@ PATH_ENV = {
 }
 
 
-def _required_env(name: str) -> str:
-    value = os.environ.get(name, "")
-    if not value or value != value.strip():
-        raise RuntimeError(f"required GitHub Actions secret/variable is missing or malformed: {name}")
-    return value
-
-
 def run_manual_backup(*, environ=None) -> dict:
     env = os.environ if environ is None else environ
     required = (
@@ -43,7 +36,7 @@ def run_manual_backup(*, environ=None) -> dict:
     remote_paths = {database: values[env_name] for database, env_name in PATH_ENV.items()}
     remote_paths = validate_remote_database_paths(remote_paths)
     key = load_encryption_key(values["ASHUR_BACKUP_ENCRYPTION_KEY"])
-    if not __import__("re").fullmatch(r"[A-Za-z0-9-]{8,36}", values["SILLYDEV_SERVER_ID"]):
+    if not re.fullmatch(r"[A-Za-z0-9-]{8,36}", values["SILLYDEV_SERVER_ID"]):
         raise RuntimeError("SILLYDEV_SERVER_ID has an invalid format")
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
