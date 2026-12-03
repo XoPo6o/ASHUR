@@ -27,6 +27,7 @@ Source: GitHub Actions run #9, exact audit commit `5fca0373d860971c0285e8dbc4679
 - Storage preflight permits only the explicit `.local/share/ashur-b8` subtree inside the SillyDev checkout when `.local/` is ignored. Other in-checkout paths fail closed.
 - Symlink components are rejected before path resolution.
 - `sillydev_persistence_probe.py` implements a two-phase arm/verify marker with server/path identity and SHA-256. It refuses to overwrite a marker and never opens Paper databases.
+- Both S3-compatible backup URL validators now hard-reject Cloudflare R2 endpoints.
 - `sillydev_storage_audit.py` performs a read-only audit of server plan/quota/resources, file metadata, Git deploy settings and schedules.
 - Owner-only GitHub Actions workflow runs the live audit using existing GitHub secrets/variables and GET-only SillyDev API calls.
 - Python 3.12 B8 CI includes the new tools and tests.
@@ -35,7 +36,7 @@ Source: GitHub Actions run #9, exact audit commit `5fca0373d860971c0285e8dbc4679
 
 - GitHub Actions run #199: PASS.
 - Python 3.12 compile: PASS.
-- Full B8 regression suite: 134 tests passed.
+- Full B8 regression suite: 136 tests passed.
 - Exact tested branch head: `174127a30c3958ab6559bc5997b5e9f39daffc6d`.
 - Live read-only SillyDev audit: run #9 PASS (the audit data above).
 
