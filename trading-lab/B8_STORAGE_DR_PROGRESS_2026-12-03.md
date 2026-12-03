@@ -34,10 +34,10 @@ Source: GitHub Actions run #9, exact audit commit `5fca0373d860971c0285e8dbc4679
 
 ## Verification
 
-- GitHub Actions run #199: PASS.
+- GitHub Actions run #205: PASS.
 - Python 3.12 compile: PASS.
 - Full B8 regression suite: 136 tests passed.
-- Exact tested branch head: `174127a30c3958ab6559bc5997b5e9f39daffc6d`.
+- Exact tested branch head: `138b86509fc89bcf03ff9d5b519b8a88e7f9f33d`.
 - Live read-only SillyDev audit: run #9 PASS (the audit data above).
 
 ## Independent backup destination research
