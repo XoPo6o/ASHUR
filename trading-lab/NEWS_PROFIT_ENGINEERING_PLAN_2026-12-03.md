@@ -42,7 +42,13 @@ Source files inspected on branch `ashur-live-shadow`:
 8. Existing public status exposes aggregate veto counts and summary stats, but does not establish whether news improved total portfolio P&L.
 9. No live database rows were read during this review. However, a committed public status snapshot (`wall-data.json`, generated 2026-12-02 15:20:10 UTC; source updated 15:18:12 UTC) reports ledger integrity `ok`, 11 total closed trades, and includes all 11 trade rows. All 11 were from `BNB_15M_EMA_TREND`; the other five strategies had zero closed trades in that snapshot. The 11-trade sample had 2 wins, 9 losses, 18.18% win rate, net P&L -14.9258 USDT and fees 8.5119 USDT. This is a dated published snapshot, not a fresh live-DB audit. It contains no per-trade news attribution or veto-outcome reconciliation, so it cannot establish whether news helped or hurt.
 
-## Existing paper-trade evidence (published snapshot, not live DB access)\n\nThe repository's committed `wall-data.json` snapshot generated at `2026-12-02T15:20:10.951376+00:00` reports `ledger.integrity = ok`, `total_closed_trades = 11`, and includes 11 closed-trade records from 2026-11-25 through 2026-12-02. All 11 belong to `BNB_15M_EMA_TREND`; the other five strategies show zero trades. Reported aggregate results: 2 wins, 9 losses, 18.18% win rate, net P&L -14.9258 USDT, fees 8.5119 USDT, profit factor 0.236842. There were no open positions in that snapshot.\n\nThis confirms that paper trades were executed; it does **not** prove the current live database still has the same totals. The snapshot does not expose a join between news events and individual trades, so news contribution remains unknown.\n\n## Research questions
+## Existing paper-trade evidence (published snapshot, not live DB access)
+
+The repository's committed `wall-data.json` snapshot generated at `2026-12-02T15:20:10.951376+00:00` reports `ledger.integrity = ok`, `total_closed_trades = 11`, and includes 11 closed-trade records from 2026-11-25 through 2026-12-02. All 11 belong to `BNB_15M_EMA_TREND`; the other five strategies show zero trades. Reported aggregate results: 2 wins, 9 losses, 18.18% win rate, net P&L -14.9258 USDT, fees 8.5119 USDT, profit factor 0.236842. There were no open positions in that snapshot.
+
+This confirms that paper trades were executed; it does **not** prove the current live database still has the same totals. The snapshot does not expose a join between news events and individual trades, so news contribution remains unknown.
+
+## Research questions
 
 - Did the current veto avoid losses, or did it block profitable entries?
 - Does any event category predict direction and magnitude beyond the technical baseline?
@@ -169,7 +175,14 @@ Every chart must show sample count and whether values are realized, estimated or
 6. Only after tests: build replay and OOS experiment harness.
 7. Have all five expert roles review the diff and test evidence before proposing any merge.
 
-## Work completed in this branch so far\n\n- Added `trading-lab/news_research.py`, isolated from the worker and database. It classifies each horizon as `pending`, `ready`, `missed` or `complete`, with a configurable lateness tolerance; it also calculates long/short counterfactual returns with entry/exit fees and slippage separated from gross return. The helper does not place orders or access storage.\n- Added `trading-lab/test_news_research.py`: 8 unit tests cover late/missed windows, completed horizons, UTC normalization, long/short cost drag, adverse moves, invalid inputs and round-trip costs.\n- Local test execution against the helper logic: 8/8 passed. GitHub Actions has not reported a run for this draft PR yet, so CI status is **not verified**.\n- The implementation is research-only and is not imported by `live_shadow_worker.py`.\n\n## Definition of done for this research phase
+## Work completed in this branch so far
+
+- Added `trading-lab/news_research.py`, isolated from the worker and database. It classifies each horizon as `pending`, `ready`, `missed` or `complete`, with a configurable lateness tolerance; it also calculates long/short counterfactual returns with entry/exit fees and slippage separated from gross return. The helper does not place orders or access storage.
+- Added `trading-lab/test_news_research.py`: 8 unit tests cover late/missed windows, completed horizons, UTC normalization, long/short cost drag, adverse moves, invalid inputs and round-trip costs.
+- Local test execution against the helper logic: 8/8 passed. GitHub Actions has not reported a run for this draft PR yet, so CI status is **not verified**.
+- The implementation is research-only and is not imported by `live_shadow_worker.py`.
+
+## Definition of done for this research phase
 
 A reproducible report answers:
 - how many actual trades occurred in the audited period;
