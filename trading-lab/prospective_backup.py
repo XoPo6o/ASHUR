@@ -1,7 +1,8 @@
 """Verified local backup/restore bundle for isolated ASHUR B8 SQLite stores.
 
-Optional Cloudflare R2/S3-compatible upload is explicit and requires caller-provided
-credentials. This module never deletes source databases or changes the Paper worker DB.
+Optional S3-compatible upload is explicit and requires caller-provided credentials.
+Cloudflare R2 is explicitly disallowed; no billable overage provider is approved.
+This module never deletes source databases or changes the Paper worker DB.
 """
 from __future__ import annotations
 
