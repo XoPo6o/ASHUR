@@ -61,6 +61,7 @@ class StorageAuditTests(unittest.TestCase):
     def test_wrong_server_identity_fails_closed(self):
         data = self._base()
         data["/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1"]["attributes"]["identifier"] = "wrong-id"
+        data["/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1"]["attributes"]["uuid"] = "wrong-uuid"
         getter, _ = self._getter(data)
         with self.assertRaisesRegex(ValueError, "different server"):
             run_audit("fa52962a-6b4e-4b44-bb26-847c56f5afc1", "sdevc_test", getter=getter)
