@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import sqlite3
 import time
@@ -41,6 +42,18 @@ def parse_utc_midnight(value: str) -> datetime:
     if parsed.hour or parsed.minute or parsed.second or parsed.microsecond:
         raise ValueError("observation start must be exactly 00:00:00 UTC")
     return parsed
+
+
+def validate_source_revision(source_commit: str, *, expected_source_commit: str | None = None) -> str:
+    """Require the manifest SHA to identify the code revision actually running."""
+    if len(source_commit) != 40 or any(c not in "0123456789abcdef" for c in source_commit):
+        raise ValueError("source_commit must be a full lowercase 40-character Git SHA")
+    expected = expected_source_commit or os.environ.get("ASHUR_SOURCE_COMMIT") or os.environ.get("GITHUB_SHA")
+    if not isinstance(expected, str) or len(expected) != 40 or any(c not in "0123456789abcdef" for c in expected):
+        raise ValueError("ASHUR_SOURCE_COMMIT or GITHUB_SHA must identify the running source revision")
+    if source_commit != expected:
+        raise ValueError("source_commit does not match the running source revision")
+    return source_commit
 
 
 def fetch_history(symbol: str, timeframe: str, start_ms: int, *, now_ms: int,
@@ -167,8 +180,7 @@ def run_cohort(*, capture_db: str, shadow_db: str, trade_db: str,
                observation_start_utc: str, source_commit: str,
                now: datetime | None = None) -> dict:
     observation_start = parse_utc_midnight(observation_start_utc)
-    if len(source_commit) != 40 or any(c not in "0123456789abcdef" for c in source_commit):
-        raise ValueError("source_commit must be a full lowercase 40-character Git SHA")
+    validate_source_revision(source_commit)
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() != timezone.utc.utcoffset(now):
         raise ValueError("now must be timezone-aware UTC")
