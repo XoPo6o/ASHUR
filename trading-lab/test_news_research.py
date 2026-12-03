@@ -51,6 +51,12 @@ class DirectionalReturnTests(unittest.TestCase):
             directional_returns(0, 100)
         with self.assertRaises(ValueError):
             directional_returns(100, 101, "buy")
+        with self.assertRaises(ValueError):
+            directional_returns(float("nan"), 100)
+        with self.assertRaises(ValueError):
+            directional_returns(100, float("inf"))
+        with self.assertRaises(ValueError):
+            directional_returns(100, 101, fee_rate=float("nan"))
 
     def test_round_trip_cost_is_nonzero_at_flat_price(self):
         result = directional_returns(100, 100, "long")
