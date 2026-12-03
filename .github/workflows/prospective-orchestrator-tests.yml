@@ -2,7 +2,7 @@ name: ASHUR B8 orchestrator tests
 
 on:
   pull_request:
-    branches: [profit-engineering/prospective-walk-forward]
+    branches: [profit-engineering/prospective-walk-forward, profit-engineering/b8-integration]
     paths:
       - "trading-lab/prospective_orchestrator.py"
       - "trading-lab/sillydev_storage_preflight.py"
