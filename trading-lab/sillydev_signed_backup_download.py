@@ -193,7 +193,7 @@ def download_b8_databases(*, server_id: str, api_key: str, remote_paths: dict[st
     if raw_destination.is_symlink():
         raise FileExistsError("download destination must not be a symlink")
     for parent in (raw_destination, *raw_destination.parents):
-        if parent.exists() and parent.is_symlink():
+        if parent.is_symlink():
             raise ValueError("download destination path must not contain symlink components")
     destination = raw_destination.resolve()
     if destination.exists():
