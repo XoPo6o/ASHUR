@@ -7,6 +7,7 @@ from unittest.mock import Mock
 from prospective_orchestrator import (
     EXPECTED_CANDIDATE_COUNT, TIMEFRAMES, audit_stores_before_replay,
     completed_trades_before_utc_day, parse_utc_midnight, persist_record,
+    validate_source_revision,
 )
 from prospective_candidate_engine import CANDIDATES
 from prospective_market_capture import SYMBOLS
@@ -105,6 +106,14 @@ class ProspectiveOrchestratorTests(unittest.TestCase):
             changed["ending_equity_usdt"] = changed["starting_equity_usdt"] + 1.0
             with self.assertRaisesRegex(ValueError, "record conflict"):
                 persist_record(store, changed)
+
+    def test_source_commit_must_match_running_revision(self):
+        expected = "a" * 40
+        self.assertEqual(validate_source_revision(expected, expected_source_commit=expected), expected)
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            validate_source_revision("b" * 40, expected_source_commit=expected)
+        with self.assertRaisesRegex(ValueError, "full lowercase"):
+            validate_source_revision("NOT-A-SHA", expected_source_commit=expected)
 
 
 if __name__ == "__main__":
