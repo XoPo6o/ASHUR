@@ -106,14 +106,15 @@ class ProspectiveShadowStoreTests(unittest.TestCase):
             )
 
     def test_experiment_metadata_requires_both_fields_and_valid_utc_midnight(self):
+        invalid_path = Path(self.temp.name) / "invalid-experiment.sqlite3"
         with self.assertRaisesRegex(ValueError, "must be supplied together"):
             ProspectiveShadowStore(
-                pinned_path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
+                invalid_path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
                 observation_start_utc="2026-12-03T00:00:00Z",
             )
         with self.assertRaisesRegex(ValueError, "UTC midnight"):
             ProspectiveShadowStore(
-                pinned_path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
+                invalid_path, registry_id=REGISTRY, baseline_id=BASELINE, cohort="research-only",
                 observation_start_utc="2026-12-03T00:01:00Z", source_commit="a" * 40,
             )
 
