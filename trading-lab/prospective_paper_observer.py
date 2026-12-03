@@ -91,7 +91,7 @@ def normalize_status(payload: dict, *, captured_at_utc: str) -> tuple[list[dict]
         if strategy_id in seen_accounts:
             raise ValueError(f"duplicate Paper strategy account: {strategy_id}")
         seen_accounts.add(strategy_id)
-        for field in ("equity", "net_pnl", "realized_pnl", "unrealized_pnl", "fees"):
+        for field in ("starting_cash", "cash", "equity", "net_pnl", "realized_pnl", "unrealized_pnl", "fees"):
             _finite_account_number(account, field)
         trade_count = account.get("trades")
         if isinstance(trade_count, bool) or not isinstance(trade_count, int) or trade_count < 0:
@@ -106,6 +106,8 @@ def normalize_status(payload: dict, *, captured_at_utc: str) -> tuple[list[dict]
             "utc_date": captured.date().isoformat(),
             "worker_updated_at_utc": parsed.isoformat(),
             "mode": payload["mode"],
+            "starting_cash": account.get("starting_cash"),
+            "cash": account.get("cash"),
             "equity": account.get("equity"),
             "net_pnl": account.get("net_pnl"),
             "realized_pnl": account.get("realized_pnl"),
@@ -308,8 +310,8 @@ def decode_sqlite_response(raw: bytes) -> bytes:
 
 
 def audit_shadow_database(db_bytes: bytes, accounts: list[dict]) -> dict:
-    """Read-only reconciliation of status account trade counts against shadow_trades."""
-    if not db_bytes.startswith(b"SQLite format 3\x00"):
+    """Independently reconcile full trade count, realized P&L, fees and recent trade rows."""
+    if not db_bytes.startswith(b"SQLite format 3\\x00"):
         raise ValueError("invalid SQLite database header")
     path = None
     try:
@@ -323,47 +325,128 @@ def audit_shadow_database(db_bytes: bytes, accounts: list[dict]) -> dict:
         table_names = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if "shadow_trades" not in table_names:
             raise ValueError("shadow_trades table is missing")
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(shadow_trades)")}
+        required = {"id", "strategy_id", "symbol", "entry", "exit", "qty", "fees", "pnl", "reason", "opened_at", "closed_at"}
+        if not required.issubset(columns):
+            raise ValueError("shadow_trades financial schema is incomplete")
         rows = conn.execute(
-            "SELECT strategy_id,COUNT(*) AS total FROM shadow_trades GROUP BY strategy_id"
+            """SELECT id,strategy_id,symbol,entry,exit,qty,fees,pnl,reason,opened_at,closed_at
+               FROM shadow_trades ORDER BY id"""
         ).fetchall()
-        db_counts = {row["strategy_id"]: int(row["total"]) for row in rows}
-        account_counts = {a["strategy_id"]: int(a.get("trades", 0)) for a in accounts}
-        mismatches = {
-            strategy: {"status_json": count, "sqlite": db_counts.get(strategy, 0)}
-            for strategy, count in account_counts.items()
-            if db_counts.get(strategy, 0) != count
-        }
-        # Also reject orphan rows for strategies absent from the validated six-account
-        # status payload; otherwise extra ledger trades could be silently ignored.
-        for strategy in sorted(set(db_counts) - set(account_counts)):
-            mismatches[strategy] = {
-                "status_json": 0,
-                "sqlite": db_counts[strategy],
-                "reason": "unexpected_strategy_in_sqlite",
-            }
+        account_map = {a["strategy_id"]: a for a in accounts}
+        by_strategy: dict[str, list[sqlite3.Row]] = {}
+        for row in rows:
+            by_strategy.setdefault(row["strategy_id"], []).append(row)
+        mismatches = {}
+        totals = {"trade_count": 0, "realized_pnl": 0.0, "fees": 0.0}
+        def close_enough(left, right, tolerance=0.00025):
+            return math.isfinite(float(left)) and math.isfinite(float(right)) and math.isclose(
+                float(left), float(right), rel_tol=0.0, abs_tol=tolerance
+            )
+        for strategy_id, account in account_map.items():
+            trades = by_strategy.get(strategy_id, [])
+            count = len(trades)
+            realized = sum(float(row["pnl"]) for row in trades)
+            fees = sum(float(row["fees"]) for row in trades)
+            totals["trade_count"] += count
+            totals["realized_pnl"] += realized
+            totals["fees"] += fees
+            errors = {}
+            if count != account.get("trades"):
+                errors["trade_count"] = {"status": account.get("trades"), "sqlite": count}
+            if not close_enough(realized, account.get("realized_pnl", float("nan"))):
+                errors["realized_pnl"] = {"status": account.get("realized_pnl"), "sqlite": realized}
+            if not close_enough(fees, account.get("fees", float("nan"))):
+                errors["fees"] = {"status": account.get("fees"), "sqlite": fees}
+            starting_cash = account.get("starting_cash")
+            equity = account.get("equity")
+            net_pnl = account.get("net_pnl")
+            realized_status = account.get("realized_pnl")
+            unrealized = account.get("unrealized_pnl")
+            if not close_enough(float(starting_cash) + float(net_pnl), equity):
+                errors["equity_vs_starting_cash_and_net_pnl"] = {
+                    "starting_cash": starting_cash, "net_pnl": net_pnl, "equity": equity
+                }
+            if not close_enough(float(realized_status) + float(unrealized), net_pnl):
+                errors["net_pnl_vs_realized_and_unrealized"] = {
+                    "realized_pnl": realized_status, "unrealized_pnl": unrealized, "net_pnl": net_pnl
+                }
+            db_by_id = {int(row["id"]): row for row in trades}
+            seen_recent = set()
+            for item in account.get("recent_trades_30d") or []:
+                trade_id = item.get("id")
+                if isinstance(trade_id, bool) or not isinstance(trade_id, int) or trade_id in seen_recent:
+                    errors.setdefault("recent_trade_ids", []).append(trade_id)
+                    continue
+                seen_recent.add(trade_id)
+                row = db_by_id.get(trade_id)
+                if row is None:
+                    errors.setdefault("recent_trade_missing_from_sqlite", []).append(trade_id)
+                    continue
+                fields = {
+                    "entry": "entry", "exit": "exit", "qty": "qty",
+                    "fees": "fees", "net_pnl": "pnl",
+                }
+                for status_field, db_field in fields.items():
+                    if not close_enough(item.get(status_field, float("nan")), row[db_field], 0.00001):
+                        errors.setdefault("recent_trade_value_mismatch", {}).setdefault(trade_id, {})[status_field] = {
+                            "status": item.get(status_field), "sqlite": row[db_field]
+                        }
+                for field in ("opened_at", "closed_at", "reason"):
+                    if item.get(field) != row[field]:
+                        errors.setdefault("recent_trade_value_mismatch", {}).setdefault(trade_id, {})[field] = {
+                            "status": item.get(field), "sqlite": row[field]
+                        }
+            if errors:
+                mismatches[strategy_id] = errors
+        for strategy_id in sorted(set(by_strategy) - set(account_map)):
+            mismatches[strategy_id] = {"reason": "unexpected_strategy_in_sqlite"}
         baseline = meta.get("paper_baseline_id")
         valid = integrity == "ok" and baseline == BASELINE_ID and not mismatches
         conn.close()
         return {
             "available": True, "valid": valid, "sqlite_integrity": integrity,
-            "db_baseline_id": baseline, "account_trade_count": sum(account_counts.values()),
-            "sqlite_trade_count": sum(db_counts.values()),
-            "trade_count_mismatches": mismatches,
+            "db_baseline_id": baseline, "account_trade_count": sum(int(a.get("trades", 0)) for a in accounts),
+            "sqlite_trade_count": totals["trade_count"],
+            "account_realized_pnl": sum(float(a.get("realized_pnl", 0)) for a in accounts),
+            "sqlite_realized_pnl": totals["realized_pnl"],
+            "account_fees": sum(float(a.get("fees", 0)) for a in accounts),
+            "sqlite_fees": totals["fees"],
+            "financial_mismatches": mismatches,
         }
     finally:
         if path:
             Path(path).unlink(missing_ok=True)
 
 
+def extract_signed_download_url(raw: bytes) -> str:
+    """Extract SillyDev's one-time signed URL; never accept a plaintext or credential URL."""
+    payload = json.loads(raw.decode("utf-8"))
+    attributes = payload.get("attributes") if isinstance(payload, dict) else None
+    signed_url = attributes.get("url") if isinstance(attributes, dict) else None
+    if not isinstance(signed_url, str) or not signed_url:
+        raise ValueError("SillyDev download response is missing attributes.url")
+    parsed = urllib.parse.urlsplit(signed_url)
+    if (parsed.scheme.lower() != "https" or not parsed.hostname
+            or parsed.username is not None or parsed.password is not None
+            or parsed.fragment):
+        raise ValueError("SillyDev signed download URL is malformed or not HTTPS")
+    return signed_url
+
 def fetch_runtime_database(api_key: str, server_id: str, *, opener=urllib.request.urlopen) -> bytes:
+    """Download SQLite through SillyDev's signed URL flow (contents API is capped at 4 MiB)."""
     if not api_key or not server_id:
         raise ValueError("SILLYDEV_API_KEY and SILLYDEV_SERVER_ID are required")
     query = urllib.parse.urlencode({"file": "/.local/share/ashur/ashur_shadow.db"})
-    url = f"{API_BASE}/servers/{urllib.parse.quote(server_id, safe='')}/files/contents?{query}"
+    url = f"{API_BASE}/servers/{urllib.parse.quote(server_id, safe='')}/files/download?{query}"
     request = urllib.request.Request(url, headers={
         "Authorization": f"Bearer {api_key}", "Accept": "application/json",
     })
     with opener(request, timeout=30) as response:
+        signed_url = extract_signed_download_url(response.read())
+    # The signed URL is a one-time bearer capability. Do not forward the SillyDev API token.
+    signed_request = urllib.request.Request(signed_url, headers={"Accept": "application/octet-stream"})
+    with opener(signed_request, timeout=60) as response:
         raw = response.read()
     return decode_sqlite_response(raw)
 
