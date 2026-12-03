@@ -166,3 +166,22 @@ Added `.github/workflows/b8-manual-encrypted-backup.yml` and `trading-lab/b8_man
 3. No GitHub secrets or repository variables have been created/modified/read in this work.
 4. No workflow dispatch was started; no GitHub Release exists yet.
 5. No server write, restart, deploy, schedule, worker/ledger access, or 30-day experiment.
+
+## B8.5 — repeated live read-only storage audit (2026-12-03)
+
+A second owner-only GitHub Actions audit was run from the isolated backup branch after updating the audit workflow trigger. This was GET-only; no live file or server mutation was performed.
+
+- Run #10: https://github.com/XoPo6o/ASHUR/actions/runs/47093275456 — PASS.
+- The SillyDev API documentation confirms that `files/list` proxies requests to the node and that HTTP 500/502 means a node-side error, while 404 means a missing/inaccessible resource. The documented endpoint and query parameter match the implementation; there is no alternate endpoint to fix in our client.
+- Root listing confirms `.local` exists. `/.local/share` lists only `ashur`; it does not list `ashur-b8`.
+- `/.local/share/ashur-b8` again returns node HTTP 500, request ID `e3a3b507-c9f5-445d-9a1e-f17904badd5c`. This remains unavailable, not a successful empty listing.
+- The live branch `ashur-live-shadow` has no root `.gitignore` (GitHub Contents API returned 404). The `.gitignore` protecting `.local/` exists only in the isolated B8 storage branch and has not been deployed to the live server.
+- The live worker DB changed from 9,822,208 bytes at the previous audit to 9,887,744 bytes in run #10, consistent with ongoing worker activity. It was not downloaded or opened.
+
+### B8.5 conclusion / safety gate
+
+The blocker is now better isolated: the B8 directory is not listed in its parent, and the direct child listing produces a node-side 500. The documented API path is correct; this is not a client-side endpoint typo. Do not retry downloads against the worker DB and do not create the B8 directory yet.
+
+Creating `/.local/share/ashur-b8` inside the Git checkout before the live branch ignores `.local/` risks leaving runtime DB files visible as untracked repository content. Deploying a new `.gitignore` through the current SillyDev Git deployment is not an acceptable workaround at this stage because `restart_on_deploy=true` and it would interrupt/restart the live Paper Worker. A separate persistent storage location outside the checkout has not been established by the panel API.
+
+Next safe gate: identify a supported persistent directory outside the Git working tree, or schedule an explicitly approved maintenance window to deploy only the ignore rule and provision the isolated B8 directory. Until then, no B8 database paths or GitHub repository variables can be truthfully configured. No secret values were read or modified.
