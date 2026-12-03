@@ -80,6 +80,53 @@ def _list_directory(server_id: str, directory: str, api_key: str, *, getter=api_
         }
 
 
+def _audit_account_databases(api_key: str, *, getter=api_get) -> dict:
+    """Read account database capacity without ever emitting connection credentials."""
+    try:
+        payload = getter("/databases", api_key)
+        attrs = payload.get("attributes", {})
+        databases = []
+        for item in attrs.get("databases", []):
+            db = item.get("attributes", {})
+            databases.append({
+                "id": db.get("id"),
+                "label": db.get("label"),
+                "engine": db.get("engine"),
+                "status": db.get("status"),
+                "size_bytes": db.get("size_bytes"),
+                "quota_bytes": db.get("quota_bytes"),
+                "suspended": db.get("suspended"),
+                "subscription": "paid" if db.get("subscription") else "free",
+            })
+        versions = [
+            {
+                "id": v.get("id"),
+                "engine": v.get("engine"),
+                "name": v.get("name"),
+                "status": v.get("status"),
+                "label": v.get("label"),
+            }
+            for v in attrs.get("versions", [])
+        ]
+        return {
+            "status": "READ",
+            "free_database_limit": attrs.get("limit"),
+            "free_databases_owned": attrs.get("owned"),
+            "can_create_free_database": attrs.get("can_create"),
+            "free_quota_bytes_each": attrs.get("quota_bytes"),
+            "databases": databases,
+            "available_versions": versions,
+            "credentials_exposed_by_upstream_but_redacted": True,
+        }
+    except SillyDevAPIError as exc:
+        return {
+            "status": "UNAVAILABLE",
+            "http_status": exc.status,
+            "detail": str(exc),
+            "credentials_logged": False,
+        }
+
+
 def run_audit(server_id: str, api_key: str, *, getter=api_get) -> dict:
     if not SERVER_ID_RE.fullmatch(server_id):
         raise ValueError("invalid SillyDev server identifier")
@@ -109,6 +156,7 @@ def run_audit(server_id: str, api_key: str, *, getter=api_get) -> dict:
         resource_status = "READ"
     except SillyDevAPIError as exc:
         resources = {"http_status": exc.status, "detail": str(exc)}
+    account_databases = _audit_account_databases(api_key, getter=getter)
     directories = [
         _list_directory(server_id, "/", api_key, getter=getter),
         _list_directory(server_id, "/.local/share", api_key, getter=getter),
@@ -168,6 +216,7 @@ def run_audit(server_id: str, api_key: str, *, getter=api_get) -> dict:
         "resources_status": resource_status,
         "resources": resources,
         "directories": directories,
+        "account_databases": account_databases,
         "git_deploy": git_deploy,
         "schedules": schedules,
         "gates": {
