@@ -30,7 +30,7 @@ def run_manual_backup(*, environ=None) -> dict:
     env = os.environ if environ is None else environ
     required = (
         "GITHUB_REPOSITORY", "GITHUB_TOKEN", "ASHUR_BACKUP_ENCRYPTION_KEY",
-        "SILLYDEV_API_KEY", "SILLYDEV_SERVER_ID",
+        "SILLYDEV_API_KEY", "SILLYDEV_SERVER_ID", "GITHUB_SHA",
         *PATH_ENV.values(),
     )
     values = {}
@@ -46,7 +46,7 @@ def run_manual_backup(*, environ=None) -> dict:
         raise RuntimeError("SILLYDEV_SERVER_ID has an invalid format")
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    sha8 = values.get("GITHUB_SHA", "00000000")[:8].lower()
+    sha8 = values["GITHUB_SHA"][:8].lower()
     if not __import__("re").fullmatch(r"[a-f0-9]{8}", sha8):
         raise RuntimeError("GITHUB_SHA is missing or malformed")
     tag = f"ashur-b8-backup-{stamp}-{sha8}"
