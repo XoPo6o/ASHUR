@@ -58,6 +58,10 @@ class ProspectiveBackupTests(unittest.TestCase):
         endpoint = "https://storage.example.test:9443/s3"
         self.assertEqual(validate_backup_endpoint_url(endpoint), endpoint)
 
+    def test_backup_endpoint_rejects_explicitly_disallowed_cloudflare_r2(self):
+        with self.assertRaisesRegex(ValueError, "Cloudflare R2 is explicitly disallowed"):
+            validate_backup_endpoint_url("https://account.r2.cloudflarestorage.com")
+
     def test_backup_endpoint_rejects_plain_http(self):
         with self.assertRaisesRegex(ValueError, "must use HTTPS"):
             validate_backup_endpoint_url("http://storage.example.test")
