@@ -45,7 +45,8 @@ class ReadOnlyAuditTests(unittest.TestCase):
                     (2,'S1','BNB/USDT',101,99,1,0.2,-2.4,'SIGNAL','2026-12-02T00:00:00Z','2026-12-02T01:00:00Z');
                 INSERT INTO shadow_events VALUES
                     (1,'2026-12-01T00:00:00Z','S1','NEWS_VETO','candle=1; news_id=n1; title=bad news'),
-                    (2,'2026-12-01T00:15:00Z','S1','NEWS_VETO','candle=2; news_id=n1; title=bad news');
+                    (2,'2026-12-01T00:15:00Z','S1','NEWS_VETO','candle=2; news_id=n1; title=bad news'),
+                    (3,'2026-12-01T00:30:00Z','S1','NEWS_VETO','candle=3; news_id=n2; title=other bad news');
                 INSERT INTO news_items VALUES
                     ('n1','BNB/USDT','Bad news','https://example.test/1','Example','2026-12-01','2026-12-01','bearish',-0.9,0.9,1);
                 INSERT INTO news_veto_outcomes VALUES
@@ -61,7 +62,10 @@ class ReadOnlyAuditTests(unittest.TestCase):
         report = audit_database(self.path)
         self.assertEqual(report["trades"]["closed_trades"], 2)
         self.assertAlmostEqual(report["trades"]["net_pnl"], -1.6)
-        self.assertEqual(report["news"]["news_veto_events"], 2)
+        self.assertEqual(report["news"]["news_veto_events"], 3)
+        self.assertEqual(report["news"]["unique_veto_strategy_headline_pairs"], 2)
+        self.assertEqual(report["news"]["veto_pairs_missing_outcome"], 1)
+        self.assertEqual(report["news"]["outcome_pairs_without_veto_event"], 0)
         self.assertEqual(report["news"]["veto_outcome_rows"], 1)
         self.assertEqual(report["news"]["measured_1h"], 1)
         self.assertEqual(report["news"]["measured_4h"], 0)
