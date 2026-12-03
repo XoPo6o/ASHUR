@@ -173,11 +173,18 @@ class ProspectivePaperObserverTests(unittest.TestCase):
             with sqlite3.connect(db_path) as db:
                 db.execute("CREATE TABLE ashur_meta(key TEXT PRIMARY KEY,value TEXT)")
                 db.execute("INSERT INTO ashur_meta VALUES('paper_baseline_id',?)", (BASELINE_ID,))
-                db.execute("CREATE TABLE shadow_trades(strategy_id TEXT NOT NULL)")
+                db.execute("""CREATE TABLE shadow_trades(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,strategy_id TEXT NOT NULL,symbol TEXT NOT NULL,
+                    entry REAL NOT NULL,exit REAL NOT NULL,qty REAL NOT NULL,fees REAL NOT NULL,
+                    pnl REAL NOT NULL,reason TEXT NOT NULL,opened_at TEXT NOT NULL,closed_at TEXT NOT NULL)""")
                 for account in payload["accounts"]:
-                    for _ in range(account["trades"]):
-                        db.execute("INSERT INTO shadow_trades VALUES(?)", (account["strategy_id"],))
-                db.execute("INSERT INTO shadow_trades VALUES('UNEXPECTED_STRATEGY')")
+                    t = account["recent_trades_30d"][0]
+                    db.execute("INSERT INTO shadow_trades VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                        (t["id"],account["strategy_id"],"BNBUSDT",100.0,101.0,1.0,0.2,1.0,
+                         "SIGNAL",t["opened_at"],t["closed_at"]))
+                db.execute("""INSERT INTO shadow_trades
+                    (strategy_id,symbol,entry,exit,qty,fees,pnl,reason,opened_at,closed_at)
+                    VALUES('UNEXPECTED_STRATEGY','BNBUSDT',100,101,1,.2,1,'SIGNAL','2026-11-30T01:00:00Z','2026-11-30T02:00:00Z')""")
             result = audit_shadow_database(db_path.read_bytes(), payload["accounts"])
             self.assertFalse(result["valid"])
             self.assertIn("UNEXPECTED_STRATEGY", result["trade_count_mismatches"])
@@ -193,10 +200,13 @@ class ProspectivePaperObserverTests(unittest.TestCase):
             with sqlite3.connect(db_path) as db:
                 db.execute("CREATE TABLE ashur_meta(key TEXT PRIMARY KEY,value TEXT)")
                 db.execute("INSERT INTO ashur_meta VALUES('paper_baseline_id',?)", (BASELINE_ID,))
-                db.execute("CREATE TABLE shadow_trades(strategy_id TEXT NOT NULL)")
+                db.execute("""CREATE TABLE shadow_trades(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,strategy_id TEXT NOT NULL,symbol TEXT NOT NULL,
+                    entry REAL NOT NULL,exit REAL NOT NULL,qty REAL NOT NULL,fees REAL NOT NULL,
+                    pnl REAL NOT NULL,reason TEXT NOT NULL,opened_at TEXT NOT NULL,closed_at TEXT NOT NULL)""")
             result = audit_shadow_database(db_path.read_bytes(), payload["accounts"])
             self.assertFalse(result["valid"])
-            self.assertEqual(len(result["trade_count_mismatches"]), 5)
+            self.assertEqual(len(result["financial_mismatches"]), 6)
 
     def test_observer_audit_rejects_metadata_tampering(self):
         snapshots, trades, _ = normalize_status(
