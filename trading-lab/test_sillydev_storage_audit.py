@@ -48,7 +48,26 @@ class StorageAuditTests(unittest.TestCase):
             "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/files/list?directory=%2F.local%2Fshare%2Fashur-b8": {"data": []},
             "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/git": {"repository": {"repository": "XoPo6o/ASHUR", "branch": "ashur-live-shadow", "directory": "/", "auto_deploy": True, "restart_on_deploy": True}},
             "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/schedules": {"data": []},
-            "/databases": {"attributes": {"limit": 2, "owned": 1, "can_create": True, "quota_bytes": 52428800, "versions": [{"id": 3, "engine": "postgres", "name": "Postgres 17", "status": "active", "label": "recommended"}], "databases": [{"attributes": {"id": 9, "label": "Existing", "engine": "postgres", "status": "ready", "size_bytes": 1024, "quota_bytes": 52428800, "suspended": False, "subscription": None, "password": "DO_NOT_LEAK_ME", "username": "secret-user"}}]}}},
+            "/databases": {
+                "attributes": {
+                    "limit": 2,
+                    "owned": 1,
+                    "can_create": True,
+                    "quota_bytes": 52428800,
+                    "versions": [
+                        {"id": 3, "engine": "postgres", "name": "Postgres 17", "status": "active", "label": "recommended"}
+                    ],
+                    "databases": [
+                        {"attributes": {
+                            "id": 9, "label": "Existing", "engine": "postgres",
+                            "status": "ready", "size_bytes": 1024,
+                            "quota_bytes": 52428800, "suspended": False,
+                            "subscription": None, "password": "DO_NOT_LEAK_ME",
+                            "username": "secret-user"
+                        }}
+                    ]
+                }
+            },
         }
 
     def test_audit_is_read_only_and_reports_unverified_gates(self):
