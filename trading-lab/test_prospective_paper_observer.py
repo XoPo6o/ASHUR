@@ -9,6 +9,7 @@ from pathlib import Path
 from prospective_paper_observer import (
     PaperObserverStore, normalize_status, canonical_json,
     BASELINE_ID, REGISTRY_ID, audit_shadow_database, decode_sqlite_response,
+    fetch_runtime_database, extract_signed_download_url,
 )
 
 
@@ -25,17 +26,19 @@ def status_payload():
     for index, strategy_id in enumerate(strategy_ids):
         accounts.append({
             "strategy_id": strategy_id,
-            "equity": 10000.0 + index,
-            "net_pnl": float(index),
-            "realized_pnl": float(index),
+            "starting_cash": 10000.0,
+            "cash": 10001.0,
+            "equity": 10001.0,
+            "net_pnl": 1.0,
+            "realized_pnl": 1.0,
             "unrealized_pnl": 0.0,
-            "trades": index,
-            "fees": 0.1 * index,
+            "trades": 1,
+            "fees": 0.2,
             "last_price": 100.0,
             "position": None,
             "protection_status": "OK",
             "recent_trades_30d": [{
-                "id": f"trade-{index}",
+                "id": index + 1,
                 "entry": 100.0,
                 "exit": 101.0,
                 "net_pnl": 1.0,
@@ -144,10 +147,17 @@ class ProspectivePaperObserverTests(unittest.TestCase):
             with sqlite3.connect(db_path) as db:
                 db.execute("CREATE TABLE ashur_meta(key TEXT PRIMARY KEY,value TEXT)")
                 db.execute("INSERT INTO ashur_meta VALUES('paper_baseline_id',?)", (BASELINE_ID,))
-                db.execute("CREATE TABLE shadow_trades(strategy_id TEXT NOT NULL)")
+                db.execute("""CREATE TABLE shadow_trades(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,strategy_id TEXT NOT NULL,symbol TEXT NOT NULL,
+                    entry REAL NOT NULL,exit REAL NOT NULL,qty REAL NOT NULL,fees REAL NOT NULL,
+                    pnl REAL NOT NULL,reason TEXT NOT NULL,opened_at TEXT NOT NULL,closed_at TEXT NOT NULL)""")
                 for account in payload["accounts"]:
-                    for _ in range(account["trades"]):
-                        db.execute("INSERT INTO shadow_trades VALUES(?)", (account["strategy_id"],))
+                    trade = account["recent_trades_30d"][0]
+                    db.execute("""INSERT INTO shadow_trades
+                        (id,strategy_id,symbol,entry,exit,qty,fees,pnl,reason,opened_at,closed_at)
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                        (trade["id"],account["strategy_id"],"BNBUSDT",trade["entry"],trade["exit"],
+                         1.0,trade["fees"],trade["net_pnl"],trade["reason"],trade["opened_at"],trade["closed_at"]))
             raw = db_path.read_bytes()
             encoded = json.dumps({"content": base64.b64encode(raw).decode(), "encoding": "base64"}).encode()
             self.assertEqual(decode_sqlite_response(encoded), raw)
@@ -235,6 +245,64 @@ class ProspectivePaperObserverTests(unittest.TestCase):
             changed["net_pnl"] = 99.0
             with self.assertRaisesRegex(ValueError, "conflicting Paper trade"):
                 store.append([], [changed])
+
+    def test_financial_reconciliation_rejects_pnl_or_fee_mismatch(self):
+        payload = status_payload()
+        with tempfile.TemporaryDirectory() as temp:
+            db_path = Path(temp) / "shadow.db"
+            with sqlite3.connect(db_path) as db:
+                db.execute("CREATE TABLE ashur_meta(key TEXT PRIMARY KEY,value TEXT)")
+                db.execute("INSERT INTO ashur_meta VALUES('paper_baseline_id',?)", (BASELINE_ID,))
+                db.execute("""CREATE TABLE shadow_trades(
+                    id INTEGER PRIMARY KEY,strategy_id TEXT,symbol TEXT,entry REAL,exit REAL,
+                    qty REAL,fees REAL,pnl REAL,reason TEXT,opened_at TEXT,closed_at TEXT)""")
+                for account in payload["accounts"]:
+                    t = account["recent_trades_30d"][0]
+                    db.execute("INSERT INTO shadow_trades VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                        (t["id"],account["strategy_id"],"BNBUSDT",100.0,101.0,1.0,0.2,1.0,
+                         "SIGNAL",t["opened_at"],t["closed_at"]))
+            payload["accounts"][0]["realized_pnl"] = 9.0
+            payload["accounts"][0]["fees"] = 9.0
+            result = audit_shadow_database(db_path.read_bytes(), payload["accounts"])
+            self.assertFalse(result["valid"])
+            self.assertIn("realized_pnl", result["financial_mismatches"]["BNB_15M_EMA_TREND"])
+            self.assertIn("fees", result["financial_mismatches"]["BNB_15M_EMA_TREND"])
+
+    def test_signed_download_url_must_be_https_and_present(self):
+        self.assertEqual(
+            extract_signed_download_url(b'{"attributes":{"url":"https://cdn.example.test/file?sig=abc"}}'),
+            "https://cdn.example.test/file?sig=abc",
+        )
+        for raw in (b'{"attributes":{"url":"http://cdn.example.test/file"}}', b'{"attributes":{}}'):
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValueError):
+                    extract_signed_download_url(raw)
+
+    def test_runtime_database_uses_signed_url_without_forwarding_api_token(self):
+        sqlite_bytes = b"SQLite format 3\\x00" + b"test"
+        class Response:
+            def __init__(self, payload): self.payload = payload
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return self.payload
+        calls = []
+        def opener(request, timeout=0):
+            calls.append(request)
+            if len(calls) == 1:
+                return Response(b'{"attributes":{"url":"https://cdn.example.test/file?sig=abc"}}')
+            return Response(sqlite_bytes)
+        result = fetch_runtime_database("secret-token", "server-1", opener=opener)
+        self.assertEqual(result, sqlite_bytes)
+        self.assertIn("/files/download?", calls[0].full_url)
+        self.assertEqual(calls[0].get_header("Authorization"), "Bearer secret-token")
+        self.assertEqual(calls[1].full_url, "https://cdn.example.test/file?sig=abc")
+        self.assertIsNone(calls[1].get_header("Authorization"))
+
+    def test_runtime_database_propagates_download_api_failure(self):
+        def opener(request, timeout=0):
+            raise OSError("API unavailable")
+        with self.assertRaisesRegex(OSError, "API unavailable"):
+            fetch_runtime_database("secret-token", "server-1", opener=opener)
 
 
 if __name__ == "__main__":
