@@ -177,6 +177,8 @@ def validate_backup_endpoint_url(value: str) -> str:
         port = parsed.port  # validates malformed and out-of-range ports
     except ValueError as exc:
         raise ValueError("endpoint_url is malformed") from exc
+    if parsed.hostname and parsed.hostname.lower().endswith(".r2.cloudflarestorage.com"):
+        raise ValueError("Cloudflare R2 is explicitly disallowed for ASHUR backups")
     if (
         parsed.scheme.lower() != "https"
         or not parsed.hostname
@@ -194,7 +196,7 @@ def validate_backup_endpoint_url(value: str) -> str:
 def upload_bundle_to_s3_compatible(*, bundle_path: str | Path, bucket: str, key: str,
                                    endpoint_url: str, access_key_id: str,
                                    secret_access_key: str, client=None) -> dict:
-    """Upload to an existing S3-compatible bucket (e.g. Cloudflare R2); never creates buckets."""
+    """Upload to an existing S3-compatible bucket (no provider is approved by default); never creates buckets."""
     bundle = Path(bundle_path).expanduser().resolve()
     if not bundle.is_file():
         raise FileNotFoundError(bundle)
