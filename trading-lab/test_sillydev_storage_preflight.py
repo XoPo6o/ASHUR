@@ -66,7 +66,7 @@ class StoragePreflightTests(unittest.TestCase):
             project = Path(tmp) / "checkout"
             data = project / ".local" / "share" / "ashur-b8"
             data.mkdir(parents=True)
-            (project / ".gitignore").write_text(".local/\\n", encoding="utf-8")
+            (project / ".gitignore").write_text(".local/\n", encoding="utf-8")
             result = self._run(data, project)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             report = json.loads(result.stdout)
@@ -78,7 +78,7 @@ class StoragePreflightTests(unittest.TestCase):
             project = Path(tmp) / "checkout"
             data = project / ".local" / "share" / "ashur-b8"
             data.mkdir(parents=True)
-            (project / ".gitignore").write_text("*.pyc\\n", encoding="utf-8")
+            (project / ".gitignore").write_text("*.pyc\n", encoding="utf-8")
             result = self._run(data, project)
             self.assertEqual(result.returncode, 2)
             self.assertIn("git-ignored", json.loads(result.stdout)["error"])
