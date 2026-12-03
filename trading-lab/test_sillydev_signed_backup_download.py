@@ -93,7 +93,7 @@ class SillyDevSignedDownloadTests(unittest.TestCase):
             )
             self.assertTrue(result["valid"])
             self.assertEqual(result["database_count"], 4)
-            self.assertEqual(len(fake.api_calls), 4)
+            self.assertEqual(len(fake.api_calls), 5)
             self.assertEqual(len(fake.signed_calls), 4)
             self.assertTrue(all(call.get_header("Authorization") is None for call in fake.signed_calls))
             self.assertEqual(set(p.name for p in destination.glob("*.sqlite3")),
