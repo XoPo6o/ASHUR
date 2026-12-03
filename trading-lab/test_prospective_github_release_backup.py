@@ -8,7 +8,10 @@ from urllib.parse import urlsplit, parse_qs
 
 from prospective_github_release_backup import (
     GitHubReleaseObjectStore, GitHubReleaseError, SAFE_TAG,
+    backup_and_verify_release,
 )
+from prospective_remote_backup import DATABASE_NAMES
+from test_prospective_remote_backup import create_valid_store
 
 
 class Response:
@@ -95,6 +98,29 @@ class GitHubReleaseTransportTests(unittest.TestCase):
         store.put_object(Bucket="unused", Key="ashur-b8/test/manifest.json", Body=b"one")
         with self.assertRaises(FileExistsError):
             store.put_object(Bucket="unused", Key="ashur-b8/test/manifest.json", Body=b"two")
+
+    def test_end_to_end_backup_restore_then_publish(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp:
+            databases = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                create_valid_store(path, name, sample_value=name)
+                databases[name] = path
+            result = backup_and_verify_release(
+                repository="acme/ashur", token="test-token",
+                encryption_key=self.key, databases=databases,
+                tag_name="ashur-b8-backup-20261203T120000Z-a1b2c3d4",
+                opener=self.api,
+            )
+        self.assertTrue(result["remote_readback_verified"])
+        self.assertTrue(result["restore_verified"])
+        self.assertEqual(result["restored_database_count"], 4)
+        self.assertTrue(result["published"])
+        self.assertTrue(self.api.published)
+        self.assertEqual(len(self.api.assets), 5)
 
     def test_rejects_non_draft_release(self):
         release = {
