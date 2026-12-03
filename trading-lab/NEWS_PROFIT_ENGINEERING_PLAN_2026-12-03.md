@@ -36,11 +36,13 @@ Source files inspected on branch `ashur-live-shadow`:
 2. Classification is title-only keyword matching. The positive vocabulary is very small; the negative vocabulary is a small fixed dictionary.
 3. A high-risk event is currently defined by a negative keyword score >= 0.85. The live veto only considers recent headlines (nominally six hours).
 4. The worker calls the news veto only after a strategy has already generated a technical entry. News cannot independently create an entry.
-5. A veto records one row per strategy/news pair in `news_veto_outcomes`.
-6. Veto outcome sampling currently uses narrow time windows: 60–90 minutes, 4:00–4:30, and 24:00–24:30. Missing a window can leave that horizon unmeasured.
-7. The current outcome formula assumes a long entry and hardcodes fee/slippage constants. It is not a general directional event-study engine.
-8. Existing public status exposes aggregate veto counts and summary stats, but does not establish whether news improved total portfolio P&L.
-9. No live database rows were read during this review. However, a committed public status snapshot (`wall-data.json`, generated 2026-12-02 15:20:10 UTC; source updated 15:18:12 UTC) reports ledger integrity `ok`, 11 total closed trades, and includes all 11 trade rows. All 11 were from `BNB_15M_EMA_TREND`; the other five strategies had zero closed trades in that snapshot. The 11-trade sample had 2 wins, 9 losses, 18.18% win rate, net P&L -14.9258 USDT and fees 8.5119 USDT. This is a dated published snapshot, not a fresh live-DB audit. It contains no per-trade news attribution or veto-outcome reconciliation, so it cannot establish whether news helped or hurt.
+5. `news_veto_outcomes` has a uniqueness constraint on `(strategy_id, news_id)`, so it records one outcome row per strategy/headline, not every blocked candle-level opportunity. Separately, `log_news_veto_once()` records a `NEWS_VETO` event per strategy, candle and headline. The forensic report must keep these denominators separate.
+6. `high_risk_news()` returns only the first qualifying recent headline from its latest 100 fetched rows. A cycle does not evaluate a ranked set of concurrent events, so event selection can hide other simultaneous catalysts.
+7. Asset relevance is not validated with a structured entity match. Broad RSS queries and title keywords can allow an unrelated crypto headline to affect a symbol-level veto.
+8. Veto outcome sampling currently uses narrow time windows: 60–90 minutes, 4:00–4:30, and 24:00–24:30. Missing a window can leave that horizon unmeasured.
+9. The current outcome formula assumes a long entry and hardcodes fee/slippage constants. It is not a general directional event-study engine.
+10. The worker status exporter includes aggregate collection/veto counters and outcome summaries, but it does not establish whether news improved total portfolio P&L.
+11. No live database rows were read during this review. However, a committed public status snapshot (`wall-data.json`, generated 2026-12-02 15:20:10 UTC; source updated 15:18:12 UTC) reports ledger integrity `ok`, 11 total closed trades, and includes all 11 trade rows. All 11 were from `BNB_15M_EMA_TREND`; the other five strategies had zero closed trades in that snapshot. The 11-trade sample had 2 wins, 9 losses, 18.18% win rate, net P&L -14.9258 USDT and fees 8.5119 USDT. This is a dated published snapshot, not a fresh live-DB audit. It contains no per-trade news attribution or veto-outcome reconciliation, so it cannot establish whether news helped or hurt.
 
 ## Existing paper-trade evidence (published snapshot, not live DB access)
 
@@ -62,6 +64,8 @@ Before strategy development, document the existing SQLite schema and event flow 
 
 - Reconcile every `shadow_trades` row with strategy, symbol, entry/exit timestamps, fees, realized net P&L and exit reason.
 - Reconcile every `NEWS_VETO` event with its `news_veto_outcomes` row and source `news_items` record.
+- Count unique strategy/headline outcome rows separately from candle-level blocked-entry events; never use them as interchangeable counts.
+- Measure how often multiple high-risk headlines existed at one decision time and whether the current single-headline selector omitted relevant events.
 - Identify duplicate headlines, missing joins, stale/future publication timestamps and incomplete outcome horizons.
 - Report coverage: vetoes, measured outcomes per horizon, missing outcomes, actual closed trades, and the exact audited date range.
 - Never label an unmeasured outcome as avoided loss or missed gain.
