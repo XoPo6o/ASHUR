@@ -201,3 +201,7 @@ Added a read-only `/databases` inventory to `sillydev_storage_audit.py`. It deli
 To inspect the account's existing free database allowance without changing any database, the existing SillyDev API key needs the read-only `databases.read` permission. Once the owner updates that key's scope in the SillyDev panel (Account → API keys), the same secret in GitHub Actions can be used; if the key itself is replaced, the GitHub secret must be updated too. Do not grant `databases.write` for this inventory stage.
 
 Even if free DBs are available, their 2 × 50 MiB hard limits and MariaDB/Postgres engines mean they are only a candidate after a storage-size forecast and SQLite adapter review. They are not yet approved as the B8 database backend. No paid plan is proposed.
+
+### Permission recheck requested (2026-12-03)
+
+A new owner-requested read-only SillyDev account database inventory check is being triggered after the API key scope update. This note records the verification attempt only; it does not assert that the scope is active or that any database inventory has been retrieved.
