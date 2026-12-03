@@ -57,8 +57,10 @@ class StorageAuditTests(unittest.TestCase):
         self.assertTrue(result["gates"]["free_server_confirmed"])
         self.assertEqual(result["server"]["disk_limit_mib"], 512)
         self.assertEqual(result["gates"]["restore_drill"], "NOT_RUN")
+        self.assertEqual(result["git_deploy"]["deploy_directory"], "/")
+        self.assertTrue(result["git_deploy"]["auto_deploy"])
         self.assertEqual(result["safety"]["http_methods_used"], ["GET"])
-        self.assertEqual(len(calls), 7)
+        self.assertEqual(len(calls), 8)
 
     def test_wrong_server_identity_fails_closed(self):
         data = self._base()
