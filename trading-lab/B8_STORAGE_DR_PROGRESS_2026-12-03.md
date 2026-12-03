@@ -99,3 +99,38 @@ Next verification:
 - GitHub Actions run #5: PASS — Python 3.12 compile and 31/31 backup transport + existing encrypted backup tests.
 - Added a publication guard: the release client refuses to publish until the integrated backup-and-restore flow has marked the isolated restore drill successful.
 - The PR remains Draft and unmerged. No real release, upload, key, SillyDev action, or live worker change.
+
+
+## B8.3 — read-only SillyDev signed-download bridge
+
+Implemented in the same isolated branch; this is code only and has not been run against the live server.
+
+- `sillydev_signed_backup_download.py` uses the existing SillyDev client API to request a short-lived signed download URL, then downloads the bytes without forwarding the panel API key.
+- Before requesting any file URL, it lists `/.local/share/ashur-b8` and requires all four requested entries to be regular files with `is_file=true`, `is_symlink=false`, and a reported size within limits.
+- Remote paths are restricted to immediate children of `/.local/share/ashur-b8`; the live worker directory `/.local/share/ashur` cannot be selected.
+- Actual downloaded byte counts must match the panel listing. Downloads are capped at 512 MiB per database / 2 GiB total, SHA-256 hashed, SQLite integrity-checked, and validated against each store's B8 registry/baseline identity.
+- Files are staged locally and published to a new destination directory atomically. Symlink components and existing destinations are rejected.
+- Any directory listing error (including the previously observed HTTP 500), missing metadata, symlink, size mismatch, invalid SQLite file, or identity mismatch stops the process before the backup step.
+- The bridge uses GET only. It does not write/delete SillyDev files, restart the server, or access the Paper Worker/ledger.
+
+### B8.2/B8.3 verification update
+
+- GitHub Actions run #18: PASS.
+- Python 3.12 compile: PASS.
+- 38/38 tests passed across encrypted backup/restore, GitHub Release transport, and SillyDev signed-download validation.
+- The tests include an end-to-end fake GitHub Release cycle (upload, remote read-back, restore all four databases, then publish) and verify that a symlinked remote DB is rejected before any signed download.
+- Latest tested commit: `692d53328b075cb9777c8a5c9fb122d8408ac7fe`.
+
+### Three-role review
+
+- **Security reviewer:** encryption covers every public release asset; AES-GCM binds ciphertext to its logical object key; the manifest is encrypted and HMAC-authenticated; the panel API key is not sent to signed node URLs; symlinked remote database entries fail closed.
+- **SRE / disaster-recovery reviewer:** each object is read back after upload; the full set is restored into a new temporary directory and verified before publication; failed runs leave the release in draft state. The current live server remains untouched.
+- **QA reviewer:** CI covers the adapter and downloader, including the full backup/restore/publish flow, API-key isolation, path restrictions, remote symlink rejection, size checks, and corrupt SQLite rejection.
+
+### Remaining gates
+
+1. The bridge has not been run against SillyDev. The B8 directory listing previously returned HTTP 500; if that remains true, the bridge will stop safely.
+2. The exact four remote database paths must be confirmed from a successful B8 directory listing; no path is guessed or read from the live worker directory.
+3. External GitHub Actions secrets still need provisioning: `ASHUR_BACKUP_ENCRYPTION_KEY` and `SILLYDEV_API_KEY`. No secret was created or read.
+4. The workflow is not yet configured for manual dispatch; no backup schedule or live server action exists.
+5. No real release, remote backup, restore drill, deployment, restart, or 30-day experiment has been performed.
