@@ -96,7 +96,7 @@ class StoragePreflightTests(unittest.TestCase):
             data.mkdir(parents=True)
             result = self._run(data, project)
             self.assertEqual(result.returncode, 2)
-            self.assertIn("git-ignored", json.loads(result.stdout)["error"])
+            self.assertIn("symlink component", json.loads(result.stdout)["error"])
 
 
 if __name__ == "__main__":
