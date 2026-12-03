@@ -12,6 +12,7 @@ on:
       - "trading-lab/test_sillydev_persistence_probe.py"
       - "trading-lab/sillydev_storage_audit.py"
       - "trading-lab/test_sillydev_storage_audit.py"
+      - "trading-lab/B8_STORAGE_DR_PROGRESS_2026-12-03.md"
       - "trading-lab/prospective_market_capture.py"
       - "trading-lab/test_prospective_market_capture.py"
       - "trading-lab/test_prospective_orchestrator.py"
