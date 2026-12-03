@@ -21,6 +21,7 @@ from prospective_remote_backup import (
     DATABASE_NAMES,
     create_backup,
     decrypt_backup,
+    encrypt_backup,
     load_encryption_key,
     restore_backup,
 )
@@ -78,6 +79,10 @@ class GitHubReleaseObjectStore:
     @classmethod
     def create_draft(cls, *, repository: str, token: str, encryption_key: bytes,
                      tag_name: str, opener=urlopen):
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+            raise ValueError("repository must use owner/name form")
+        if not token:
+            raise ValueError("GitHub token is required")
         if not SAFE_TAG.fullmatch(tag_name):
             raise ValueError("backup release tag has an invalid format")
         url = f"{API_ROOT}/repos/{repository}/releases"
@@ -138,9 +143,7 @@ class GitHubReleaseObjectStore:
         if any(asset.get("name") == asset_name for asset in self._assets()):
             raise FileExistsError("backup release assets are append-only; refusing overwrite")
         plaintext = Body.read() if hasattr(Body, "read") else bytes(Body)
-        ciphertext = __import__(
-            "prospective_remote_backup"
-        ).encrypt_backup(plaintext, self.encryption_key, object_key=Key)
+        ciphertext = encrypt_backup(plaintext, self.encryption_key, object_key=Key)
         url = self.upload_url + "?name=" + quote(asset_name, safe="")
         with self._request(url, method="POST", data=ciphertext,
                            accept="application/vnd.github+json") as response:
