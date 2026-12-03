@@ -19,7 +19,8 @@ SCHEMA_VERSION = 1
 
 
 class ProspectiveShadowStore:
-    def __init__(self, path: str | Path, *, registry_id: str, baseline_id: str, cohort: str):
+    def __init__(self, path: str | Path, *, registry_id: str, baseline_id: str, cohort: str,
+                 observation_start_utc: str | None = None, source_commit: str | None = None):
         self.path = Path(path)
         if str(path) == ":memory:":
             raise ValueError("prospective store must use a durable file path, not :memory:")
@@ -29,6 +30,19 @@ class ProspectiveShadowStore:
         self.registry_id = registry_id
         self.baseline_id = baseline_id
         self.cohort = cohort
+        if (observation_start_utc is None) != (source_commit is None):
+            raise ValueError("observation_start_utc and source_commit must be supplied together")
+        if observation_start_utc is not None:
+            parsed_start = datetime.fromisoformat(observation_start_utc.replace("Z", "+00:00"))
+            if (parsed_start.tzinfo is None or parsed_start.utcoffset() != timezone.utc.utcoffset(parsed_start)
+                    or parsed_start.hour or parsed_start.minute or parsed_start.second or parsed_start.microsecond):
+                raise ValueError("observation_start_utc must be UTC midnight")
+            if len(source_commit) != 40 or any(c not in "0123456789abcdef" for c in source_commit):
+                raise ValueError("source_commit must be a full lowercase 40-character Git SHA")
+        self.observation_start_utc = (
+            parsed_start.isoformat().replace("+00:00", "Z") if observation_start_utc is not None else None
+        )
+        self.source_commit = source_commit
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
@@ -87,6 +101,9 @@ class ProspectiveShadowStore:
                     "baseline_id": self.baseline_id,
                     "cohort": self.cohort,
                 }
+                if self.observation_start_utc is not None:
+                    expected["observation_start_utc"] = self.observation_start_utc
+                    expected["source_commit"] = self.source_commit
                 existing = {row["key"]: row["value"] for row in conn.execute("SELECT key, value FROM store_metadata")}
                 if existing and existing != expected:
                     raise ValueError(f"store identity mismatch: existing={existing}, requested={expected}")
@@ -185,6 +202,50 @@ class ProspectiveShadowStore:
             "missing_records": missing,
             "unexpected_records": unexpected,
             "integrity_errors": integrity_errors,
+        }
+
+    def audit_integrity(self) -> dict[str, Any]:
+        """Verify SQLite structure, immutable record hashes, schemas and store identity."""
+        with self._connect() as conn:
+            integrity_rows = conn.execute("PRAGMA integrity_check").fetchall()
+            metadata = {
+                row["key"]: row["value"]
+                for row in conn.execute("SELECT key, value FROM store_metadata")
+            }
+            rows = conn.execute(
+                "SELECT candidate_id, utc_date, record_json, record_sha256 FROM daily_records"
+            ).fetchall()
+        integrity = "; ".join(row[0] for row in integrity_rows)
+        expected_metadata = {
+            "schema_version": str(SCHEMA_VERSION),
+            "registry_id": self.registry_id,
+            "baseline_id": self.baseline_id,
+            "cohort": self.cohort,
+        }
+        errors = []
+        if metadata != expected_metadata:
+            errors.append("store metadata identity/schema mismatch")
+        for row in rows:
+            key = (row["candidate_id"], row["utc_date"])
+            raw = row["record_json"]
+            if hashlib.sha256(raw.encode("utf-8")).hexdigest() != row["record_sha256"]:
+                errors.append(f"record hash mismatch: {key}")
+                continue
+            try:
+                record = json.loads(raw)
+                validate_daily_record(record)
+                if (record["registry_id"] != self.registry_id
+                        or record["baseline_id"] != self.baseline_id
+                        or record["candidate_id"] != row["candidate_id"]
+                        or record["utc_date"] != row["utc_date"]):
+                    raise ValueError("record/store identity mismatch")
+            except (TypeError, ValueError, json.JSONDecodeError) as exc:
+                errors.append(f"invalid stored record {key}: {exc}")
+        return {
+            "valid": integrity == "ok" and not errors,
+            "sqlite_integrity": integrity,
+            "record_count": len(rows),
+            "errors": errors,
         }
 
     def integrity_check(self) -> str:
