@@ -42,8 +42,10 @@ class StorageAuditTests(unittest.TestCase):
                 }
             },
             "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/files/list?directory=%2F": {"data": []},
+            "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/files/list?directory=%2F.local%2Fshare": {"data": []},
             "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/files/list?directory=%2F.local%2Fshare%2Fashur": {"data": []},
-            "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/files/list?directory=%2Fashur-b8-data": {"data": []},
+            "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/files/list?directory=%2F.local%2Fshare%2Fashur-b8": {"data": []},
+            "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/git": {"repository": {"repository": "XoPo6o/ASHUR", "branch": "ashur-live-shadow", "directory": "/", "auto_deploy": True, "restart_on_deploy": True}},
             "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/schedules": {"data": []},
         }
 
@@ -56,7 +58,7 @@ class StorageAuditTests(unittest.TestCase):
         self.assertEqual(result["server"]["disk_limit_mib"], 512)
         self.assertEqual(result["gates"]["restore_drill"], "NOT_RUN")
         self.assertEqual(result["safety"]["http_methods_used"], ["GET"])
-        self.assertEqual(len(calls), 6)
+        self.assertEqual(len(calls), 7)
 
     def test_wrong_server_identity_fails_closed(self):
         data = self._base()
@@ -83,11 +85,11 @@ class StorageAuditTests(unittest.TestCase):
 
     def test_missing_directory_is_not_claimed_to_be_empty(self):
         data = self._base()
-        data["/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/files/list?directory=%2Fashur-b8-data"] = SillyDevAPIError(404, "not found")
+        data["/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/files/list?directory=%2F.local%2Fshare%2Fashur-b8"] = SillyDevAPIError(404, "not found")
         getter, _ = self._getter(data)
         result = run_audit("fa52962a-6b4e-4b44-bb26-847c56f5afc1", "sdevc_test", getter=getter)
-        self.assertEqual(result["directories"][2]["status"], "UNAVAILABLE")
-        self.assertEqual(result["directories"][2]["http_status"], 404)
+        self.assertEqual(result["directories"][3]["status"], "UNAVAILABLE")
+        self.assertEqual(result["directories"][3]["http_status"], 404)
 
     def test_invalid_server_id_and_missing_token_rejected(self):
         with self.assertRaisesRegex(ValueError, "identifier"):
