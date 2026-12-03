@@ -40,9 +40,9 @@ Source files inspected on branch `ashur-live-shadow`:
 6. Veto outcome sampling currently uses narrow time windows: 60–90 minutes, 4:00–4:30, and 24:00–24:30. Missing a window can leave that horizon unmeasured.
 7. The current outcome formula assumes a long entry and hardcodes fee/slippage constants. It is not a general directional event-study engine.
 8. Existing public status exposes aggregate veto counts and summary stats, but does not establish whether news improved total portfolio P&L.
-9. No live database rows were read during this review. Actual historical trade counts, veto counts and P&L remain unverified.
+9. No live database rows were read during this review. However, a committed public status snapshot (`wall-data.json`, generated 2026-12-02 15:20:10 UTC; source updated 15:18:12 UTC) reports ledger integrity `ok`, 11 total closed trades, and includes all 11 trade rows. All 11 were from `BNB_15M_EMA_TREND`; the other five strategies had zero closed trades in that snapshot. The 11-trade sample had 2 wins, 9 losses, 18.18% win rate, net P&L -14.9258 USDT and fees 8.5119 USDT. This is a dated published snapshot, not a fresh live-DB audit. It contains no per-trade news attribution or veto-outcome reconciliation, so it cannot establish whether news helped or hurt.
 
-## Research questions
+## Existing paper-trade evidence (published snapshot, not live DB access)\n\nThe repository's committed `wall-data.json` snapshot generated at `2026-12-02T15:20:10.951376+00:00` reports `ledger.integrity = ok`, `total_closed_trades = 11`, and includes 11 closed-trade records from 2026-11-25 through 2026-12-02. All 11 belong to `BNB_15M_EMA_TREND`; the other five strategies show zero trades. Reported aggregate results: 2 wins, 9 losses, 18.18% win rate, net P&L -14.9258 USDT, fees 8.5119 USDT, profit factor 0.236842. There were no open positions in that snapshot.\n\nThis confirms that paper trades were executed; it does **not** prove the current live database still has the same totals. The snapshot does not expose a join between news events and individual trades, so news contribution remains unknown.\n\n## Research questions
 
 - Did the current veto avoid losses, or did it block profitable entries?
 - Does any event category predict direction and magnitude beyond the technical baseline?
