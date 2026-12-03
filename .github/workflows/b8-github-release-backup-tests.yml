@@ -1,0 +1,65 @@
+name: ASHUR B8 GitHub Release backup transport tests
+
+on:
+  pull_request:
+    branches: [profit-engineering/b8-storage-dr]
+    paths:
+      - "trading-lab/b8_manual_backup.py"
+      - "trading-lab/test_b8_manual_backup.py"
+      - ".github/workflows/b8-manual-encrypted-backup.yml"
+      - "trading-lab/prospective_github_release_backup.py"
+      - "trading-lab/test_prospective_github_release_backup.py"
+      - "trading-lab/sillydev_signed_backup_download.py"
+      - "trading-lab/test_sillydev_signed_backup_download.py"
+      - "trading-lab/prospective_remote_backup.py"
+      - "trading-lab/test_prospective_remote_backup.py"
+      - "trading-lab/prospective_orchestrator.py"
+      - ".github/workflows/b8-github-release-backup-tests.yml"
+  push:
+    branches: [profit-engineering/b8-github-release-backup]
+    paths:
+      - "trading-lab/b8_manual_backup.py"
+      - "trading-lab/test_b8_manual_backup.py"
+      - ".github/workflows/b8-manual-encrypted-backup.yml"
+      - "trading-lab/sillydev_signed_backup_download.py"
+      - "trading-lab/test_sillydev_signed_backup_download.py"
+      - "trading-lab/prospective_github_release_backup.py"
+      - "trading-lab/test_prospective_github_release_backup.py"
+      - "trading-lab/prospective_remote_backup.py"
+      - "trading-lab/test_prospective_remote_backup.py"
+      - ".github/workflows/b8-github-release-backup-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  transport-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install isolated backup dependencies
+        run: python -m pip install "cryptography<47"
+      - name: Compile backup modules
+        working-directory: trading-lab
+        run: >-
+          python -m py_compile
+          prospective_remote_backup.py
+          prospective_github_release_backup.py
+          b8_manual_backup.py
+          test_b8_manual_backup.py
+          sillydev_signed_backup_download.py
+          test_sillydev_signed_backup_download.py
+          test_prospective_remote_backup.py
+          test_prospective_github_release_backup.py
+      - name: Test encrypted backup and GitHub Release transport
+        working-directory: trading-lab
+        run: >-
+          python -m unittest -v
+          test_prospective_remote_backup.py
+          test_prospective_github_release_backup.py
+          test_b8_manual_backup.py
+          test_sillydev_signed_backup_download.py
