@@ -87,9 +87,9 @@ def run_audit(server_id: str, api_key: str, *, getter=api_get) -> dict:
         raise ValueError("SILLYDEV_API_KEY is missing or malformed")
     server_data = getter(f"/servers/{quote(server_id, safe='')}", api_key)
     attrs = server_data.get("attributes", {})
-    if attrs.get("identifier") != server_id:
-        raise ValueError("SillyDev returned a different server identifier")
     uuid = attrs.get("uuid")
+    if attrs.get("identifier") != server_id and uuid != server_id:
+        raise ValueError("SillyDev returned a different server identifier")
     if not isinstance(uuid, str) or not uuid:
         raise ValueError("SillyDev server response omitted UUID")
     limits = attrs.get("limits", {})
@@ -137,7 +137,7 @@ def run_audit(server_id: str, api_key: str, *, getter=api_get) -> dict:
     return {
         "audit": "READ_ONLY",
         "server": {
-            "identifier": server_id,
+            "identifier": attrs.get("identifier"),
             "uuid": uuid,
             "name": attrs.get("name"),
             "node": attrs.get("node"),
