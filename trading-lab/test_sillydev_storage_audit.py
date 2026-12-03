@@ -31,9 +31,9 @@ class StorageAuditTests(unittest.TestCase):
                     "feature_limits": {"backups": 2},
                 }
             },
-            "/resources?servers=11111111-2222-4333-8444-555555555555": {
+            "/resources?servers=fa52962a-6b4e-4b44-bb26-847c56f5afc1": {
                 "data": {
-                    "11111111-2222-4333-8444-555555555555": {
+                    "fa52962a-6b4e-4b44-bb26-847c56f5afc1": {
                         "attributes": {
                             "current_state": "running",
                             "resources": {"disk_bytes": 1234, "memory_bytes": 456, "uptime": 789},
