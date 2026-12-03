@@ -4,6 +4,7 @@ This module is deliberately isolated from the live Paper Worker. It does not
 read a database, fetch market data, or place orders.
 """
 from datetime import datetime, timedelta, timezone
+import math
 
 HORIZONS_SECONDS = {
     "5m": 5 * 60,
@@ -34,8 +35,8 @@ def horizon_statuses(event_at, observed_at, completed=(), max_lateness_seconds=6
     configured lateness tolerance. A delayed worker must not silently assign a
     much later price to an old horizon.
     """
-    if max_lateness_seconds < 0:
-        raise ValueError("max_lateness_seconds must be non-negative")
+    if not math.isfinite(float(max_lateness_seconds)) or max_lateness_seconds < 0:
+        raise ValueError("max_lateness_seconds must be finite and non-negative")
     event_time = parse_utc(event_at)
     observed_time = parse_utc(observed_at)
     completed = set(completed)
@@ -64,10 +65,11 @@ def directional_returns(entry_price, exit_price, direction="long",
     exit_ = float(exit_price)
     fee = float(fee_rate)
     slippage = float(slippage_rate)
-    if entry <= 0 or exit_ <= 0:
-        raise ValueError("prices must be positive")
-    if not 0 <= fee < 1 or not 0 <= slippage < 1:
-        raise ValueError("fee and slippage rates must be in [0, 1)")
+    if not math.isfinite(entry) or not math.isfinite(exit_) or entry <= 0 or exit_ <= 0:
+        raise ValueError("prices must be finite and positive")
+    if (not math.isfinite(fee) or not math.isfinite(slippage)
+            or not 0 <= fee < 1 or not 0 <= slippage < 1):
+        raise ValueError("fee and slippage rates must be finite and in [0, 1)")
     if direction == "long":
         gross = exit_ / entry - 1.0
         net = (exit_ * (1 - slippage) * (1 - fee)) / (
