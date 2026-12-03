@@ -1,0 +1,241 @@
+import base64
+import hashlib
+import json
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from prospective_paper_observer import (
+    PaperObserverStore, normalize_status, canonical_json,
+    BASELINE_ID, REGISTRY_ID, audit_shadow_database, decode_sqlite_response,
+)
+
+
+def status_payload():
+    accounts = []
+    strategy_ids = [
+        "BNB_15M_EMA_TREND",
+        "BNB_1H_DONCHIAN_ADX25",
+        "BNB_4H_ADX_TREND",
+        "BNB_4H_KELTNER_ADX",
+        "SOL_4H_DONCHIAN_VOL",
+        "BNB_1D_DONCHIAN55",
+    ]
+    for index, strategy_id in enumerate(strategy_ids):
+        accounts.append({
+            "strategy_id": strategy_id,
+            "equity": 10000.0 + index,
+            "net_pnl": float(index),
+            "realized_pnl": float(index),
+            "unrealized_pnl": 0.0,
+            "trades": index,
+            "fees": 0.1 * index,
+            "last_price": 100.0,
+            "position": None,
+            "protection_status": "OK",
+            "recent_trades_30d": [{
+                "id": f"trade-{index}",
+                "entry": 100.0,
+                "exit": 101.0,
+                "net_pnl": 1.0,
+                "fees": 0.2,
+                "reason": "SIGNAL",
+                "opened_at": "2026-11-30T01:00:00Z",
+                "closed_at": "2026-11-30T02:00:00Z",
+            }],
+        })
+    return {
+        "mode": "PAPER_ONLY",
+        "updated_at": "2026-12-01T09:00:00Z",
+        "experiment": {"baseline_id": BASELINE_ID},
+        "worker_health": {"all_strategies_ok": True, "error_count": 0},
+        "accounts": accounts,
+    }
+
+
+class ProspectivePaperObserverTests(unittest.TestCase):
+    def test_normalizes_exactly_six_paper_accounts(self):
+        snapshots, trades, health = normalize_status(
+            status_payload(), captured_at_utc="2026-12-01T09:05:00Z"
+        )
+        self.assertEqual(len(snapshots), 6)
+        self.assertEqual(len(trades), 6)
+        self.assertEqual(health["account_count"], 6)
+        self.assertEqual(snapshots[0]["registry_id"], REGISTRY_ID)
+
+    def test_rejects_wrong_mode_baseline_or_account_count(self):
+        payload = status_payload()
+        payload["mode"] = "LIVE"
+        with self.assertRaisesRegex(ValueError, "non-PAPER_ONLY"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+        payload = status_payload()
+        payload["experiment"]["baseline_id"] = "wrong"
+        with self.assertRaisesRegex(ValueError, "baseline ID"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+        payload = status_payload()
+        payload["accounts"].pop()
+        with self.assertRaisesRegex(ValueError, "exactly six"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+
+
+    def test_rejects_unknown_strategy_identity_even_when_count_is_six(self):
+        payload = status_payload()
+        payload["accounts"][0]["strategy_id"] = "UNKNOWN_STRATEGY"
+        with self.assertRaisesRegex(ValueError, "strategy identity set mismatch"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+
+    def test_rejects_stale_or_future_worker_heartbeat(self):
+        payload = status_payload()
+        with self.assertRaisesRegex(ValueError, "heartbeat is stale"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:16:00Z")
+        payload = status_payload()
+        payload["updated_at"] = "2026-12-01T09:06:01Z"
+        with self.assertRaisesRegex(ValueError, "unexpectedly in the future"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+
+    def test_rejects_non_finite_or_boolean_financial_fields(self):
+        payload = status_payload()
+        payload["accounts"][0]["equity"] = float("nan")
+        with self.assertRaisesRegex(ValueError, "equity must be finite"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+        payload = status_payload()
+        payload["accounts"][0]["fees"] = True
+        with self.assertRaisesRegex(ValueError, "fees must be numeric, not boolean"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+
+    def test_rejects_invalid_trade_count_and_worker_error_count_types(self):
+        payload = status_payload()
+        payload["accounts"][0]["trades"] = True
+        with self.assertRaisesRegex(ValueError, "non-negative integer"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+        payload = status_payload()
+        payload["worker_health"]["error_count"] = False
+        with self.assertRaisesRegex(ValueError, "worker health is not clean"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+
+    def test_rejects_degraded_worker_health(self):
+        payload = status_payload()
+        payload["worker_health"]["error_count"] = 1
+        with self.assertRaisesRegex(ValueError, "worker health is not clean"):
+            normalize_status(payload, captured_at_utc="2026-12-01T09:05:00Z")
+
+    def test_observer_store_is_retry_safe_and_append_only(self):
+        snapshots, trades, _ = normalize_status(
+            status_payload(), captured_at_utc="2026-12-01T09:05:00Z"
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            store = PaperObserverStore(Path(temp) / "paper-observer.sqlite3")
+            first = store.append(snapshots, trades)
+            later_snapshots, later_trades, _ = normalize_status(
+                status_payload(), captured_at_utc="2026-12-01T09:15:00Z"
+            )
+            second = store.append(later_snapshots, later_trades)
+            self.assertEqual(first["snapshots_inserted"], 6)
+            self.assertEqual(first["trades_inserted"], 6)
+            self.assertEqual(second["snapshots_unchanged_retries"], 6)
+            self.assertEqual(second["trades_unchanged_retries"], 6)
+            self.assertTrue(store.audit()["valid"])
+
+    def test_read_only_sqlite_trade_count_reconciliation(self):
+        payload = status_payload()
+        with tempfile.TemporaryDirectory() as temp:
+            db_path = Path(temp) / "shadow.db"
+            with sqlite3.connect(db_path) as db:
+                db.execute("CREATE TABLE ashur_meta(key TEXT PRIMARY KEY,value TEXT)")
+                db.execute("INSERT INTO ashur_meta VALUES('paper_baseline_id',?)", (BASELINE_ID,))
+                db.execute("CREATE TABLE shadow_trades(strategy_id TEXT NOT NULL)")
+                for account in payload["accounts"]:
+                    for _ in range(account["trades"]):
+                        db.execute("INSERT INTO shadow_trades VALUES(?)", (account["strategy_id"],))
+            raw = db_path.read_bytes()
+            encoded = json.dumps({"content": base64.b64encode(raw).decode(), "encoding": "base64"}).encode()
+            self.assertEqual(decode_sqlite_response(encoded), raw)
+            result = audit_shadow_database(raw, payload["accounts"])
+            self.assertTrue(result["valid"])
+            self.assertEqual(result["account_trade_count"], result["sqlite_trade_count"])
+
+
+    def test_sqlite_reconciliation_rejects_orphan_strategy_trades(self):
+        payload = status_payload()
+        with tempfile.TemporaryDirectory() as temp:
+            db_path = Path(temp) / "shadow.db"
+            with sqlite3.connect(db_path) as db:
+                db.execute("CREATE TABLE ashur_meta(key TEXT PRIMARY KEY,value TEXT)")
+                db.execute("INSERT INTO ashur_meta VALUES('paper_baseline_id',?)", (BASELINE_ID,))
+                db.execute("CREATE TABLE shadow_trades(strategy_id TEXT NOT NULL)")
+                for account in payload["accounts"]:
+                    for _ in range(account["trades"]):
+                        db.execute("INSERT INTO shadow_trades VALUES(?)", (account["strategy_id"],))
+                db.execute("INSERT INTO shadow_trades VALUES('UNEXPECTED_STRATEGY')")
+            result = audit_shadow_database(db_path.read_bytes(), payload["accounts"])
+            self.assertFalse(result["valid"])
+            self.assertIn("UNEXPECTED_STRATEGY", result["trade_count_mismatches"])
+            self.assertEqual(
+                result["trade_count_mismatches"]["UNEXPECTED_STRATEGY"]["reason"],
+                "unexpected_strategy_in_sqlite",
+            )
+
+    def test_sqlite_reconciliation_fails_on_trade_count_mismatch(self):
+        payload = status_payload()
+        with tempfile.TemporaryDirectory() as temp:
+            db_path = Path(temp) / "shadow.db"
+            with sqlite3.connect(db_path) as db:
+                db.execute("CREATE TABLE ashur_meta(key TEXT PRIMARY KEY,value TEXT)")
+                db.execute("INSERT INTO ashur_meta VALUES('paper_baseline_id',?)", (BASELINE_ID,))
+                db.execute("CREATE TABLE shadow_trades(strategy_id TEXT NOT NULL)")
+            result = audit_shadow_database(db_path.read_bytes(), payload["accounts"])
+            self.assertFalse(result["valid"])
+            self.assertEqual(len(result["trade_count_mismatches"]), 5)
+
+    def test_observer_audit_rejects_metadata_tampering(self):
+        snapshots, trades, _ = normalize_status(
+            status_payload(), captured_at_utc="2026-12-01T09:05:00Z"
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "observer.sqlite3"
+            store = PaperObserverStore(path)
+            store.append(snapshots, trades)
+            with sqlite3.connect(path) as db:
+                db.execute("DROP TRIGGER metadata_no_update")
+                db.execute("UPDATE metadata SET value='wrong' WHERE key='baseline_id'")
+            self.assertFalse(store.audit()["valid"])
+            self.assertFalse(store.audit()["metadata_valid"])
+
+    def test_observer_audit_rejects_rehashed_wrong_identity(self):
+        snapshots, trades, _ = normalize_status(
+            status_payload(), captured_at_utc="2026-12-01T09:05:00Z"
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "observer.sqlite3"
+            store = PaperObserverStore(path)
+            store.append(snapshots, trades)
+            changed = dict(snapshots[0])
+            changed["baseline_id"] = "wrong-baseline"
+            raw = canonical_json(changed)
+            digest = hashlib.sha256(raw.encode()).hexdigest()
+            with sqlite3.connect(path) as db:
+                db.execute("DROP TRIGGER account_snapshots_no_update")
+                db.execute(
+                    "UPDATE account_snapshots SET snapshot_json=?,snapshot_sha256=? WHERE strategy_id=?",
+                    (raw, digest, snapshots[0]["strategy_id"]),
+                )
+            result = store.audit()
+            self.assertFalse(result["valid"])
+            self.assertTrue(result["snapshot_errors"])
+
+    def test_conflicting_trade_retry_fails_closed(self):
+        snapshots, trades, _ = normalize_status(
+            status_payload(), captured_at_utc="2026-12-01T09:05:00Z"
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            store = PaperObserverStore(Path(temp) / "paper-observer.sqlite3")
+            store.append(snapshots, trades)
+            changed = dict(trades[0])
+            changed["net_pnl"] = 99.0
+            with self.assertRaisesRegex(ValueError, "conflicting Paper trade"):
+                store.append([], [changed])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
