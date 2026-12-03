@@ -182,7 +182,9 @@ def run_cohort(*, capture_db: str, shadow_db: str, trade_db: str,
 
     capture = MarketCaptureStore(capture_db)
     shadow = ProspectiveShadowStore(
-        shadow_db, registry_id=REGISTRY_ID, baseline_id=BASELINE_ID, cohort=COHORT
+        shadow_db, registry_id=REGISTRY_ID, baseline_id=BASELINE_ID, cohort=COHORT,
+        observation_start_utc=observation_start.isoformat().replace("+00:00", "Z"),
+        source_commit=source_commit,
     )
     trades_store = ProspectiveTradeStore(
         trade_db, registry_id=REGISTRY_ID, baseline_id=BASELINE_ID
