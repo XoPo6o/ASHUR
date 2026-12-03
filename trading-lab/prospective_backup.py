@@ -14,6 +14,7 @@ import shutil
 import sqlite3
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
+from urllib.parse import urlsplit
 
 REQUIRED_DATABASES = (
     "market-capture.sqlite3",
@@ -126,27 +127,68 @@ def verify_and_restore_bundle(*, bundle_path: str | Path, restore_dir: str | Pat
         expected = {item["file"]: item for item in manifest.get("files", [])}
         if set(expected) != set(REQUIRED_DATABASES):
             raise ValueError("backup does not contain the complete required database set")
-        restored = []
-        for filename, details in expected.items():
-            member = f"db/{filename}"
-            if member not in names:
+        for filename in expected:
+            if f"db/{filename}" not in names:
                 raise ValueError(f"backup database missing: {filename}")
             target = destination / filename
             if target.exists():
                 raise FileExistsError(f"restore target already exists: {target}")
-            data = archive.read(member)
-            target.write_bytes(data)
-            if _sha256(target) != details["sha256"]:
-                target.unlink(missing_ok=True)
-                raise ValueError(f"SHA-256 mismatch for restored database: {filename}")
-            with sqlite3.connect(target) as db:
-                integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
-                fk_errors = db.execute("PRAGMA foreign_key_check").fetchall()
-                if integrity != "ok" or fk_errors:
+
+        restored = []
+        committed = []
+        with tempfile.TemporaryDirectory(prefix=".ashur-restore-", dir=destination) as temp:
+            staging = Path(temp)
+            for filename, details in expected.items():
+                staged_file = staging / filename
+                staged_file.write_bytes(archive.read(f"db/{filename}"))
+                if _sha256(staged_file) != details["sha256"]:
+                    raise ValueError(f"SHA-256 mismatch for restored database: {filename}")
+                with sqlite3.connect(staged_file) as db:
+                    integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
+                    fk_errors = db.execute("PRAGMA foreign_key_check").fetchall()
+                    if integrity != "ok" or fk_errors:
+                        raise RuntimeError(f"restored database failed integrity check: {filename}")
+                restored.append({
+                    "file": filename,
+                    "sha256": details["sha256"],
+                    "sqlite_integrity": integrity,
+                })
+
+            try:
+                for filename in expected:
+                    staged_file = staging / filename
+                    target = destination / filename
+                    os.replace(staged_file, target)
+                    committed.append(target)
+            except Exception:
+                for target in committed:
                     target.unlink(missing_ok=True)
-                    raise RuntimeError(f"restored database failed integrity check: {filename}")
-            restored.append({"file": filename, "sha256": details["sha256"], "sqlite_integrity": integrity})
+                raise
+
     return {"valid": True, "restored_count": len(restored), "files": restored}
+
+
+def validate_backup_endpoint_url(value: str) -> str:
+    """Accept only a well-formed HTTPS endpoint without embedded credentials or URL extras."""
+    if not isinstance(value, str) or not value or value != value.strip():
+        raise ValueError("endpoint_url must be a non-empty HTTPS URL without surrounding whitespace")
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port  # validates malformed and out-of-range ports
+    except ValueError as exc:
+        raise ValueError("endpoint_url is malformed") from exc
+    if (
+        parsed.scheme.lower() != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("endpoint_url must use HTTPS and contain no credentials, query, or fragment")
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError("endpoint_url has an invalid port")
+    return value
 
 
 def upload_bundle_to_s3_compatible(*, bundle_path: str | Path, bucket: str, key: str,
@@ -162,8 +204,7 @@ def upload_bundle_to_s3_compatible(*, bundle_path: str | Path, bucket: str, key:
     ):
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{field} is required")
-    if not endpoint_url.startswith("https://"):
-        raise ValueError("endpoint_url must use HTTPS")
+    endpoint_url = validate_backup_endpoint_url(endpoint_url)
     if client is None:
         try:
             import boto3

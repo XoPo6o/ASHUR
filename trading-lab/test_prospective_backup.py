@@ -7,7 +7,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from prospective_backup import (
     REQUIRED_DATABASES, create_backup_bundle, upload_bundle_to_s3_compatible,
-    verify_and_restore_bundle,
+    verify_and_restore_bundle, validate_backup_endpoint_url,
 )
 
 
@@ -18,6 +18,31 @@ def make_db(path: Path, label: str):
 
 
 class BackupTests(unittest.TestCase):
+    def test_backup_endpoint_accepts_https_with_port_and_path(self):
+        endpoint = "https://storage.example.test:9443/s3"
+        self.assertEqual(validate_backup_endpoint_url(endpoint), endpoint)
+
+    def test_backup_endpoint_rejects_http_and_non_urls(self):
+        for endpoint in ("http://storage.example.test", "", "https://", " https://storage.example.test"):
+            with self.subTest(endpoint=endpoint):
+                with self.assertRaises(ValueError):
+                    validate_backup_endpoint_url(endpoint)
+
+    def test_backup_endpoint_rejects_embedded_credentials_query_and_fragment(self):
+        invalid = (
+            "https://user:secret@storage.example.test",
+            "https://storage.example.test?token=secret",
+            "https://storage.example.test#fragment",
+        )
+        for endpoint in invalid:
+            with self.subTest(endpoint=endpoint):
+                with self.assertRaisesRegex(ValueError, "must use HTTPS"):
+                    validate_backup_endpoint_url(endpoint)
+
+    def test_backup_endpoint_rejects_invalid_port(self):
+        with self.assertRaises(ValueError):
+            validate_backup_endpoint_url("https://storage.example.test:99999")
+
     def test_backup_restore_round_trip_and_source_unchanged(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -67,11 +92,13 @@ class BackupTests(unittest.TestCase):
             with ZipFile(bundle, "r") as original, ZipFile(corrupt, "w", ZIP_DEFLATED) as changed:
                 for name in original.namelist():
                     data = original.read(name)
-                    if name == "db/" + REQUIRED_DATABASES[0]:
+                    if name == "db/" + REQUIRED_DATABASES[-1]:
                         data = data[:-1] + bytes([data[-1] ^ 0xFF])
                     changed.writestr(name, data)
+            restore_dir = root / "restore"
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
-                verify_and_restore_bundle(bundle_path=corrupt, restore_dir=root/"restore")
+                verify_and_restore_bundle(bundle_path=corrupt, restore_dir=restore_dir)
+            self.assertEqual(list(restore_dir.iterdir()), [])
 
     def test_s3_compatible_upload_uses_injected_client_and_hash_metadata(self):
         class FakeClient:

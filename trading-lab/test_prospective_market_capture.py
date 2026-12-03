@@ -41,6 +41,34 @@ class MarketCaptureTests(unittest.TestCase):
                 store.append("BTCUSDT", "15m", "other-provider", batch)
             self.assertTrue(store.audit()["valid"])
 
+    def test_audit_rejects_semantically_invalid_candle_even_with_recomputed_hash(self):
+        import hashlib
+        import json
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "capture.sqlite"
+            store = MarketCaptureStore(path)
+            store.append("BTCUSDT", "15m", "binance-public", [candle(0)])
+            invalid = candle(0, high=1, low=9)
+            raw = json.dumps(invalid, sort_keys=True, separators=(",", ":"), allow_nan=False)
+            digest = hashlib.sha256(raw.encode()).hexdigest()
+            with sqlite3.connect(path) as db:
+                db.execute("DROP TRIGGER candles_no_update")
+                db.execute("UPDATE candles SET candle_json=?, sha256=?", (raw, digest))
+            result = store.audit()
+            self.assertFalse(result["valid"])
+            self.assertTrue(result["semantic_errors"])
+
+    def test_audit_rejects_metadata_identity_tampering(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "capture.sqlite"
+            store = MarketCaptureStore(path)
+            with sqlite3.connect(path) as db:
+                db.execute("DROP TRIGGER IF EXISTS metadata_no_update")
+                db.execute("UPDATE metadata SET value='wrong' WHERE key='baseline_id'")
+            self.assertFalse(store.audit()["valid"])
+
     def test_store_identity_is_pinned(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "capture.sqlite"
