@@ -18,6 +18,9 @@ on:
   push:
     branches: [profit-engineering/b8-github-release-backup]
     paths:
+      - "trading-lab/b8_manual_backup.py"
+      - "trading-lab/test_b8_manual_backup.py"
+      - ".github/workflows/b8-manual-encrypted-backup.yml"
       - "trading-lab/sillydev_signed_backup_download.py"
       - "trading-lab/test_sillydev_signed_backup_download.py"
       - "trading-lab/prospective_github_release_backup.py"
