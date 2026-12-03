@@ -90,3 +90,12 @@ Next verification:
 1. Run CI for the isolated transport branch.
 2. Fix any test findings and have the independent reviewers inspect encryption, release publication order, and API download semantics.
 3. Only then implement the read-only SillyDev signed-download bridge; keep it manual-dispatch and fail-closed until key provisioning and the B8 data path are explicitly approved.
+
+
+### B8.2 verification update
+
+- Draft PR: https://github.com/XoPo6o/ASHUR/pull/32
+- Latest tested branch commit: `79ace7f02a5f828456f704ea260b80106bf496fd`.
+- GitHub Actions run #5: PASS — Python 3.12 compile and 31/31 backup transport + existing encrypted backup tests.
+- Added a publication guard: the release client refuses to publish until the integrated backup-and-restore flow has marked the isolated restore drill successful.
+- The PR remains Draft and unmerged. No real release, upload, key, SillyDev action, or live worker change.
