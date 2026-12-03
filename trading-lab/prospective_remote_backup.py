@@ -204,6 +204,21 @@ def create_backup(s3, *, bucket: str, databases: dict[str, str | Path],
                 "baseline-id": BASELINE_ID,
             },
         )
+        # A successful PUT is not proof of durable storage: read the exact remote
+        # ciphertext back, authenticate it, and verify the restored SQLite identity.
+        try:
+            remote_response = s3.get_object(Bucket=bucket, Key=object_key)
+            remote_body = remote_response["Body"]
+            remote_encrypted = remote_body.read() if hasattr(remote_body, "read") else bytes(remote_body)
+            remote_plaintext = decrypt_backup(remote_encrypted, encryption_key, object_key=object_key)
+            if hashlib.sha256(remote_plaintext).hexdigest() != digest:
+                raise ValueError("remote plaintext digest mismatch")
+            if len(remote_plaintext) != len(plaintext):
+                raise ValueError("remote plaintext size mismatch")
+            _validate_database_bytes(remote_plaintext)
+            _validate_database_identity(name, remote_plaintext)
+        except Exception as exc:
+            raise RuntimeError(f"remote read-back verification failed for {name}") from exc
         objects.append({
             "database": name, "key": object_key,
             "sha256": digest, "size_bytes": len(plaintext),
@@ -222,13 +237,22 @@ def create_backup(s3, *, bucket: str, databases: dict[str, str | Path],
     manifest["hmac_sha256"] = hmac.new(
         manifest_authentication_key(encryption_key), manifest_canonical, hashlib.sha256
     ).hexdigest()
+    manifest_payload = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
     s3.put_object(
-        Bucket=bucket, Key=manifest_key,
-        Body=json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode(),
+        Bucket=bucket, Key=manifest_key, Body=manifest_payload,
         ContentType="application/json",
         Metadata={"registry-id": REGISTRY_ID, "baseline-id": BASELINE_ID},
     )
-    return {"backup_id": backup_id, "manifest_key": manifest_key, "objects": objects}
+    try:
+        remote_manifest_response = s3.get_object(Bucket=bucket, Key=manifest_key)
+        remote_manifest_body = remote_manifest_response["Body"]
+        remote_manifest = remote_manifest_body.read() if hasattr(remote_manifest_body, "read") else bytes(remote_manifest_body)
+        if remote_manifest != manifest_payload:
+            raise ValueError("remote manifest differs from uploaded manifest")
+    except Exception as exc:
+        raise RuntimeError("remote manifest read-back verification failed") from exc
+    return {"backup_id": backup_id, "manifest_key": manifest_key, "objects": objects,
+            "remote_readback_verified": True}
 
 
 def _fsync_directory(path: str | Path) -> None:
