@@ -173,8 +173,8 @@ Every chart must show sample count and whether values are realized, estimated or
 
 1. **Done in this research branch:** add unit tests reproducing missed sampling windows and explicit horizon status.
 2. **Done in this research branch:** implement pure deterministic horizon status and directional gross/net return helpers in `trading-lab/news_research.py`.
-3. Next: add schema/contract tests for event records and outcome completeness.
-4. Add reconciliation SQL/report code that can run against a **user-authorized read-only snapshot**, never the live DB by default.
+3. **Done in this research branch:** add `trading-lab/news_audit.py`, a read-only SQLite snapshot auditor. It requires an explicit `--database` path, opens SQLite with `mode=ro` and `query_only`, and reports trade totals, news/veto counts, horizon coverage, missing source-news joins, and mismatches between candle-level veto events and unique strategy/headline outcome rows.
+4. **Partially done:** synthetic tests cover read-only enforcement and reconciliation denominators; broader schema-compatibility tests remain.
 5. Build event taxonomy/classification evaluation fixtures from labelled synthetic examples and a small manually reviewed dataset.
 6. Only after tests: build replay and OOS experiment harness.
 7. Have all five expert roles review the diff and test evidence before proposing any merge.
@@ -183,7 +183,8 @@ Every chart must show sample count and whether values are realized, estimated or
 
 - Added `trading-lab/news_research.py`, isolated from the worker and database. It classifies each horizon as `pending`, `ready`, `missed` or `complete`, with a configurable lateness tolerance; it also calculates long/short counterfactual returns with entry/exit fees and slippage separated from gross return. The helper does not place orders or access storage.
 - Added `trading-lab/test_news_research.py`: 8 unit tests cover late/missed windows, completed horizons, UTC normalization, long/short cost drag, adverse moves, invalid inputs and round-trip costs.
-- Local test execution against the helper logic: 8/8 passed. GitHub Actions has not reported a run for this draft PR yet, so CI status is **not verified**.
+- Added `trading-lab/news_audit.py` and `trading-lab/test_news_audit.py`: the auditor requires an explicit snapshot path, opens in SQLite read-only/query-only mode, and reconciles candle-level `NEWS_VETO` events against unique strategy/headline outcome rows.
+- Local unit tests: 11/11 passed across both research test files, including synthetic SQLite fixtures. GitHub Actions has not reported a run for this draft PR yet, so CI status is **not verified**.
 - The implementation is research-only and is not imported by `live_shadow_worker.py`.
 
 ## Definition of done for this research phase
