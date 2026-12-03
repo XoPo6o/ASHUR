@@ -80,6 +80,9 @@ class GitHubReleaseTransportTests(unittest.TestCase):
             tag_name="ashur-b8-backup-20261203T120000Z-a1b2c3d4", opener=self.api,
         )
         self.assertFalse(self.api.published)
+        with self.assertRaisesRegex(GitHubReleaseError, "restore drill"):
+            store.publish_after_restore()
+        store._restore_verified = True
         result = store.publish_after_restore()
         self.assertTrue(result["published"])
         self.assertTrue(self.api.published)
