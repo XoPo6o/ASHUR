@@ -9,7 +9,7 @@ import tempfile
 
 from prospective_github_release_backup import backup_and_verify_release, load_encryption_key
 from prospective_remote_backup import DATABASE_NAMES
-from sillydev_signed_backup_download import download_b8_databases
+from sillydev_signed_backup_download import download_b8_databases, validate_remote_database_paths
 
 PATH_ENV = {
     "market-capture": "SILLYDEV_B8_MARKET_CAPTURE_PATH",
@@ -41,6 +41,7 @@ def run_manual_backup(*, environ=None) -> dict:
         values[name] = value
 
     remote_paths = {database: values[env_name] for database, env_name in PATH_ENV.items()}
+    remote_paths = validate_remote_database_paths(remote_paths)
     key = load_encryption_key(values["ASHUR_BACKUP_ENCRYPTION_KEY"])
     if not __import__("re").fullmatch(r"[A-Za-z0-9-]{8,36}", values["SILLYDEV_SERVER_ID"]):
         raise RuntimeError("SILLYDEV_SERVER_ID has an invalid format")
