@@ -1,4 +1,5 @@
 import unittest
+import json
 from unittest.mock import Mock
 
 from sillydev_storage_audit import run_audit, SillyDevAPIError
@@ -47,6 +48,7 @@ class StorageAuditTests(unittest.TestCase):
             "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/files/list?directory=%2F.local%2Fshare%2Fashur-b8": {"data": []},
             "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/git": {"repository": {"repository": "XoPo6o/ASHUR", "branch": "ashur-live-shadow", "directory": "/", "auto_deploy": True, "restart_on_deploy": True}},
             "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/schedules": {"data": []},
+            "/databases": {"attributes": {"limit": 2, "owned": 1, "can_create": True, "quota_bytes": 52428800, "versions": [{"id": 3, "engine": "postgres", "name": "Postgres 17", "status": "active", "label": "recommended"}], "databases": [{"attributes": {"id": 9, "label": "Existing", "engine": "postgres", "status": "ready", "size_bytes": 1024, "quota_bytes": 52428800, "suspended": False, "subscription": None, "password": "DO_NOT_LEAK_ME", "username": "secret-user"}}]}}},
         }
 
     def test_audit_is_read_only_and_reports_unverified_gates(self):
@@ -60,7 +62,11 @@ class StorageAuditTests(unittest.TestCase):
         self.assertEqual(result["git_deploy"]["deploy_directory"], "/")
         self.assertTrue(result["git_deploy"]["auto_deploy"])
         self.assertEqual(result["safety"]["http_methods_used"], ["GET"])
-        self.assertEqual(len(calls), 8)
+        self.assertEqual(len(calls), 9)
+        self.assertEqual(result["account_databases"]["free_database_limit"], 2)
+        self.assertEqual(result["account_databases"]["databases"][0]["size_bytes"], 1024)
+        self.assertNotIn("DO_NOT_LEAK_ME", json.dumps(result))
+        self.assertNotIn("secret-user", json.dumps(result))
 
     def test_wrong_server_identity_fails_closed(self):
         data = self._base()
@@ -92,6 +98,15 @@ class StorageAuditTests(unittest.TestCase):
         result = run_audit("fa52962a-6b4e-4b44-bb26-847c56f5afc1", "sdevc_test", getter=getter)
         self.assertEqual(result["directories"][3]["status"], "UNAVAILABLE")
         self.assertEqual(result["directories"][3]["http_status"], 404)
+
+    def test_database_scope_denial_is_reported_without_secrets(self):
+        data = self._base()
+        data["/databases"] = SillyDevAPIError(403, "permission denied")
+        getter, _ = self._getter(data)
+        result = run_audit("fa52962a-6b4e-4b44-bb26-847c56f5afc1", "sdevc_test", getter=getter)
+        self.assertEqual(result["account_databases"]["status"], "UNAVAILABLE")
+        self.assertEqual(result["account_databases"]["http_status"], 403)
+        self.assertFalse(result["account_databases"]["credentials_logged"])
 
     def test_invalid_server_id_and_missing_token_rejected(self):
         with self.assertRaisesRegex(ValueError, "identifier"):
