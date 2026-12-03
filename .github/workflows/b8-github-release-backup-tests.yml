@@ -6,6 +6,8 @@ on:
     paths:
       - "trading-lab/prospective_github_release_backup.py"
       - "trading-lab/test_prospective_github_release_backup.py"
+      - "trading-lab/sillydev_signed_backup_download.py"
+      - "trading-lab/test_sillydev_signed_backup_download.py"
       - "trading-lab/prospective_remote_backup.py"
       - "trading-lab/test_prospective_remote_backup.py"
       - "trading-lab/prospective_orchestrator.py"
@@ -39,8 +41,11 @@ jobs:
           python -m py_compile
           prospective_remote_backup.py
           prospective_github_release_backup.py
+          sillydev_signed_backup_download.py
+          test_sillydev_signed_backup_download.py
           test_prospective_remote_backup.py
           test_prospective_github_release_backup.py
+          test_sillydev_signed_backup_download.py
       - name: Test encrypted backup and GitHub Release transport
         working-directory: trading-lab
         run: >-
