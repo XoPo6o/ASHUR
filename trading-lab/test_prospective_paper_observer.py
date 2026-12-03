@@ -41,6 +41,7 @@ def status_payload():
                 "id": index + 1,
                 "entry": 100.0,
                 "exit": 101.0,
+                "qty": 1.0,
                 "net_pnl": 1.0,
                 "fees": 0.2,
                 "reason": "SIGNAL",
