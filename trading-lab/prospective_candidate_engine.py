@@ -205,8 +205,6 @@ def replay_daily(x: pd.DataFrame, candidate: str, symbol: str, timeframe: str,
                 reason, exit_price = "SIGNAL", float(bar.open)
             if reason:
                 close_position(i, exit_price, reason)
-        # Entries are decided at this bar's open. If an existing position is
-        # stopped/targeted intrabar, do not retroactively re-enter at that same open.
         if was_flat_at_open and position is None and bool(prev[entry_col]):
             atr = float(prev.atr) if pd.notna(prev.atr) else float("nan")
             raw_entry = float(bar.open)
