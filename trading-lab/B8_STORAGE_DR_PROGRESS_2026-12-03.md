@@ -185,3 +185,19 @@ The blocker is now better isolated: the B8 directory is not listed in its parent
 Creating `/.local/share/ashur-b8` inside the Git checkout before the live branch ignores `.local/` risks leaving runtime DB files visible as untracked repository content. Deploying a new `.gitignore` through the current SillyDev Git deployment is not an acceptable workaround at this stage because `restart_on_deploy=true` and it would interrupt/restart the live Paper Worker. A separate persistent storage location outside the checkout has not been established by the panel API.
 
 Next safe gate: identify a supported persistent directory outside the Git working tree, or schedule an explicitly approved maintenance window to deploy only the ignore rule and provision the isolated B8 directory. Until then, no B8 database paths or GitHub repository variables can be truthfully configured. No secret values were read or modified.
+## B8.6 — account-level database alternative audit (2026-12-03)
+
+Official SillyDev database documentation was reviewed. The service offers account-level MariaDB/Postgres databases independent of a server, but the free tier is capped at 2 databases per account, 50 MiB each, and writes fail at the hard quota. The feature can also be disabled and return 404. This is not SQLite-compatible: adopting it would require a deliberate storage adapter/migration, not just changing a path.
+
+Added a read-only `/databases` inventory to `sillydev_storage_audit.py`. It deliberately redacts database passwords, usernames, connection strings and all credential-bearing fields. Only quota, owned count, engine, status, size and version metadata can appear in logs. Added tests for credential redaction and missing scope.
+
+- Read-only audit run #13: https://github.com/XoPo6o/ASHUR/actions/runs/47094474731 — PASS.
+- Storage audit unit tests: 7/7 PASS.
+- The live API answered HTTP 403: the existing `SILLYDEV_API_KEY` does not have the `databases.read` scope. No account database inventory could be retrieved. No database was created, modified, moved, or deleted.
+- This is a precise permissions blocker, not proof that the account has no databases or that the feature is disabled.
+
+### Next gate
+
+To inspect the account's existing free database allowance without changing any database, the existing SillyDev API key needs the read-only `databases.read` permission. Once the owner updates that key's scope in the SillyDev panel (Account → API keys), the same secret in GitHub Actions can be used; if the key itself is replaced, the GitHub secret must be updated too. Do not grant `databases.write` for this inventory stage.
+
+Even if free DBs are available, their 2 × 50 MiB hard limits and MariaDB/Postgres engines mean they are only a candidate after a storage-size forecast and SQLite adapter review. They are not yet approved as the B8 database backend. No paid plan is proposed.
