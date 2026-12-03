@@ -174,3 +174,91 @@ def capture_stream(store: MarketCaptureStore, symbol: str, timeframe: str,
     return {"symbol": symbol, "timeframe": timeframe, "provider": provider,
             "received": len(candles), "inserted": inserted,
             "last_candle_open_ms": candles[-1]["open_time_ms"]}
+
+
+def fetch_binance_candles_range(symbol: str, timeframe: str, *, start_time_ms: int,
+                               end_time_ms: int | None = None, now_ms: int | None = None,
+                               opener=urllib.request.urlopen, page_limit: int = 1000,
+                               max_pages: int = 100) -> tuple[str, list[dict]]:
+    """Paginate a single-provider contiguous closed-candle range from Binance public data."""
+    if timeframe not in INTERVALS:
+        raise ValueError(f"unsupported timeframe: {timeframe}")
+    if page_limit < 1 or page_limit > 1000 or max_pages < 1:
+        raise ValueError("invalid pagination limits")
+    interval = INTERVALS[timeframe]
+    cutoff = int(now_ms if now_ms is not None else time.time() * 1000)
+    end = min(int(end_time_ms) if end_time_ms is not None else cutoff, cutoff)
+    cursor = int(start_time_ms)
+    if cursor < 0 or cursor % interval or end <= cursor:
+        raise ValueError("range boundaries must be positive, aligned UTC milliseconds")
+    collected: list[dict] = []
+    for _ in range(max_pages):
+        query = urllib.parse.urlencode({
+            "symbol": symbol, "interval": timeframe, "limit": page_limit,
+            "startTime": cursor, "endTime": end,
+        })
+        request = urllib.request.Request(
+            "https://data-api.binance.vision/api/v3/klines?" + query,
+            headers={"User-Agent": "ASHUR-B8-Research/1.0"},
+        )
+        with opener(request, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        if not payload:
+            break
+        page = [{
+            "open_time_ms": int(row[0]), "open": float(row[1]), "high": float(row[2]),
+            "low": float(row[3]), "close": float(row[4]), "volume": float(row[5]),
+            "close_time_ms": int(row[6]),
+        } for row in payload]
+        page = [row for row in page if row["close_time_ms"] < cutoff and row["open_time_ms"] < end]
+        if not page:
+            break
+        collected.extend(page)
+        next_cursor = max(row["open_time_ms"] for row in page) + interval
+        if next_cursor <= cursor:
+            raise RuntimeError("Binance pagination did not advance")
+        cursor = next_cursor
+        if cursor >= end or len(payload) < page_limit:
+            break
+    else:
+        raise RuntimeError("Binance pagination exceeded max_pages; refusing partial history")
+    if not collected:
+        raise ValueError("no closed candles returned for requested range")
+    # Full-range validation deliberately rejects gaps; do not bridge outages silently.
+    validated = validate_closed_candles(collected, timeframe, now_ms=cutoff)
+    if validated[0]["open_time_ms"] != start_time_ms:
+        raise ValueError("requested range start candle is missing")
+    return "binance-public", validated
+
+
+def _read_ohlcv(self, symbol: str, timeframe: str, *, start_time_ms: int | None = None,
+                end_time_ms: int | None = None) -> tuple[str, list[dict]]:
+    query = "SELECT provider,candle_json,sha256 FROM candles WHERE symbol=? AND timeframe=?"
+    params: list = [symbol, timeframe]
+    if start_time_ms is not None:
+        query += " AND open_time_ms>=?"
+        params.append(int(start_time_ms))
+    if end_time_ms is not None:
+        query += " AND open_time_ms<?"
+        params.append(int(end_time_ms))
+    query += " ORDER BY open_time_ms"
+    with sqlite3.connect(self.path) as db:
+        rows = db.execute(query, params).fetchall()
+    if not rows:
+        raise ValueError(f"no captured candles for {symbol} {timeframe}")
+    providers = {row[0] for row in rows}
+    if len(providers) != 1:
+        raise ValueError("provider changed inside one candle series; refusing mixed-source replay")
+    candles = []
+    for provider, raw, digest in rows:
+        if hashlib.sha256(raw.encode()).hexdigest() != digest:
+            raise RuntimeError("stored candle SHA-256 integrity check failed")
+        candle = json.loads(raw)
+        candle["timestamp"] = datetime.fromtimestamp(
+            int(candle["open_time_ms"]) / 1000, tz=timezone.utc
+        ).isoformat()
+        candles.append(candle)
+    return next(iter(providers)), candles
+
+
+MarketCaptureStore.read_ohlcv = _read_ohlcv
