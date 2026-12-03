@@ -1,0 +1,181 @@
+# ASHUR News Profit Engineering — Research Plan
+Date: 2026-12-03
+Status: research plan only; no production changes authorized
+
+## Mission
+
+Determine whether news can add measurable, repeatable **net** trading edge to ASHUR Spot PAPER/Shadow strategies. News must earn its place through out-of-sample evidence after fees, spread and slippage. The objective is not to maximize the number of news-triggered trades; it is to improve risk-adjusted net expectancy without weakening existing risk controls.
+
+## Safety boundary
+
+- Research and tests only on this branch.
+- No live exchange orders; no leverage.
+- Do not edit or restart the running Paper Worker.
+- Do not read, copy, mutate, reset, or migrate the live SQLite database without separate explicit authorization.
+- No paid news/API services and no new paid infrastructure.
+- No merge or deployment from this plan without review and explicit approval.
+- Keep the existing technical-only strategies as the control group.
+
+## Five expert review roles
+
+1. **Quant Researcher** — event-study design, sample size, expectancy, confidence intervals, OOS and walk-forward validation.
+2. **News/NLP Engineer** — event taxonomy, entity/symbol mapping, deduplication, source reliability, context and uncertainty.
+3. **Market Microstructure Analyst** — reaction latency, spread, liquidity, volatility, realistic fills, fees and slippage.
+4. **Senior Algo Engineer** — isolated strategy adapters, deterministic replay, data contracts, idempotency and observability.
+5. **Independent Risk Auditor** — lookahead/survivorship leakage, multiple-testing bias, false positives, drawdown, kill switches and fail-closed behavior.
+
+These are review disciplines, not claims that external human reviewers were contacted.
+
+## Verified current implementation findings
+
+Source files inspected on branch `ashur-live-shadow`:
+- `trading-lab/news_intelligence.py`
+- `trading-lab/live_shadow_worker.py`
+
+1. Collection currently uses Google News RSS with four broad symbol queries: BTC, ETH, BNB and SOL.
+2. Classification is title-only keyword matching. The positive vocabulary is very small; the negative vocabulary is a small fixed dictionary.
+3. A high-risk event is currently defined by a negative keyword score >= 0.85. The live veto only considers recent headlines (nominally six hours).
+4. The worker calls the news veto only after a strategy has already generated a technical entry. News cannot independently create an entry.
+5. A veto records one row per strategy/news pair in `news_veto_outcomes`.
+6. Veto outcome sampling currently uses narrow time windows: 60–90 minutes, 4:00–4:30, and 24:00–24:30. Missing a window can leave that horizon unmeasured.
+7. The current outcome formula assumes a long entry and hardcodes fee/slippage constants. It is not a general directional event-study engine.
+8. Existing public status exposes aggregate veto counts and summary stats, but does not establish whether news improved total portfolio P&L.
+9. No live database rows were read during this review. Actual historical trade counts, veto counts and P&L remain unverified.
+
+## Research questions
+
+- Did the current veto avoid losses, or did it block profitable entries?
+- Does any event category predict direction and magnitude beyond the technical baseline?
+- How quickly is the information reflected in price, and is there enough executable edge after costs?
+- Does performance persist by symbol, timeframe, market regime, source and event type?
+- Does adding news improve portfolio net P&L and drawdown, not merely standalone event accuracy?
+
+## Phase 0 — Data contract and forensic audit
+
+Before strategy development, document the existing SQLite schema and event flow using code/tests only. When separately authorized to access a read-only database snapshot:
+
+- Reconcile every `shadow_trades` row with strategy, symbol, entry/exit timestamps, fees, realized net P&L and exit reason.
+- Reconcile every `NEWS_VETO` event with its `news_veto_outcomes` row and source `news_items` record.
+- Identify duplicate headlines, missing joins, stale/future publication timestamps and incomplete outcome horizons.
+- Report coverage: vetoes, measured outcomes per horizon, missing outcomes, actual closed trades, and the exact audited date range.
+- Never label an unmeasured outcome as avoided loss or missed gain.
+
+Deliverable: a reconciliation report with row counts and coverage denominators, not just averages.
+
+## Phase 1 — Repair outcome measurement
+
+Build a separate research measurement module, not a production worker change.
+
+Required behavior:
+- Persist each veto's event timestamp, reference price, symbol, strategy, event ID, event category, direction hypothesis and source metadata.
+- Use scheduled due-times and update any overdue horizon on the first subsequent valid market-data observation. Do not require the worker to hit a 30-minute sampling window.
+- Store actual observation timestamp and elapsed seconds for every horizon.
+- Keep unavailable observations explicitly NULL with a reason; never silently convert missing data to zero.
+- Make updates idempotent and safe to rerun.
+- Make transaction costs configurable and sourced from the same documented assumptions as the paper execution engine.
+- Support both long and short *counterfactual research calculations* without enabling shorting or leverage in the trading worker.
+- Preserve raw gross return, estimated fees, estimated slippage and net return separately.
+
+Initial horizons: 5m, 15m, 1h, 4h, 24h. Add 72h only if sample size and data retention justify it.
+
+## Phase 2 — Event intelligence
+
+Replace the binary keyword-only concept in research with a structured event record:
+
+- entity and affected asset(s)
+- event category and subcategory
+- direction hypothesis: bullish / bearish / mixed / unknown
+- severity and confidence, stored separately
+- source identity and reliability tier
+- first-seen, published and ingested timestamps
+- duplicate/near-duplicate cluster ID
+- evidence phrases and classification version
+- expected impact horizon and expiry
+
+Initial event taxonomy:
+1. Security: exploit, hack, breach, funds loss, recovery.
+2. Exchange/market access: listing, delisting, suspension, withdrawals, outage.
+3. Regulation/legal: approval, rejection, enforcement, lawsuit, court decision.
+4. Institutional/flows: ETF, treasury purchase/sale, large verified flows.
+5. Protocol/product: upgrade, mainnet, outage, governance, major release.
+6. Partnerships/adoption: distinguish material integrations from promotional announcements.
+7. Macro: rates, inflation, central-bank decisions, major risk events.
+8. Rumor/manipulation: unverified claims; default to no directional trade.
+
+Do not infer bullishness from words such as “partnership” or “launch” without context and source validation. A hack article about a different asset must not veto the queried symbol.
+
+## Phase 3 — Event-study and signal research
+
+Run four independent shadow hypotheses with deterministic replay:
+- **News Momentum:** enter only when a verified event has directional confirmation and price/volume continuation.
+- **News Reversal:** test overreaction and reversal after extreme initial moves; never assume reversal by category alone.
+- **Listing/Event Momentum:** separately evaluate confirmed listings and material access changes; account for announcement-to-effective-time ambiguity.
+- **Macro Shock:** use a separate cross-asset regime/event model; do not mix macro and token-specific events.
+
+For each event, evaluate forward returns at all horizons, realized volatility, maximum favorable/adverse excursion, spread/liquidity proxy and post-cost return. Compare event windows with matched non-event control windows for the same asset/timeframe/regime.
+
+## Phase 4 — Validation protocol
+
+- Freeze event definitions and thresholds before each holdout.
+- Split chronologically: train, validation, untouched test; then walk-forward.
+- Deduplicate syndicated copies before splitting to prevent leakage.
+- Use publication time, not ingestion time, as the information-availability boundary; account for delayed or corrected articles.
+- Prevent lookahead in both classification and price alignment.
+- Report confidence intervals, sample counts and missingness with every metric.
+- Correct for multiple hypotheses / parameter searches; reject tiny-sample winners.
+- Stress fees and slippage above baseline and test delayed execution.
+- Compare the same period and capital model across:
+  A. technical-only control;
+  B. technical + existing news veto;
+  C. technical + improved risk filter;
+  D. isolated news strategies;
+  E. combined model.
+- Measure net expectancy, total net P&L, profit factor, drawdown, turnover, exposure, trade count, tail loss and stability by symbol/category/regime.
+
+## Phase 5 — Admission gates
+
+A research strategy may move to isolated PAPER shadow only if:
+- no known lookahead or data leakage;
+- positive net expectancy on untouched out-of-sample data after conservative costs;
+- enough independent events/trades for meaningful uncertainty estimates;
+- no single headline/source/event cluster dominates results;
+- stable walk-forward behavior across more than one market regime;
+- drawdown and tail risk fit existing portfolio limits;
+- deterministic replay and failure-mode tests pass.
+
+If a strategy fails, record the rejection and reason. Do not relax thresholds simply to force admission.
+
+## Phase 6 — Dashboard and reporting
+
+Add research-only metrics after the data contract is validated:
+- total events / unique event clusters / source coverage;
+- vetoes and measured-veto coverage by horizon;
+- avoided-loss estimate vs missed-gain estimate, clearly labelled counterfactual;
+- event-category net expectancy and confidence interval;
+- reaction curves by horizon;
+- net P&L comparison against technical-only control;
+- source reliability and false-positive rate;
+- last update timestamp and exact data window.
+
+Every chart must show sample count and whether values are realized, estimated or counterfactual.
+
+## Immediate implementation backlog
+
+1. Add unit tests reproducing the missed-horizon defect.
+2. Implement a pure, deterministic horizon scheduler/calculator in an isolated research module.
+3. Add schema/contract tests for event records and outcome completeness.
+4. Add reconciliation SQL/report code that can run against a **user-authorized read-only snapshot**, never the live DB by default.
+5. Build event taxonomy/classification evaluation fixtures from labelled synthetic examples and a small manually reviewed dataset.
+6. Only after tests: build replay and OOS experiment harness.
+7. Have all five expert roles review the diff and test evidence before proposing any merge.
+
+## Definition of done for this research phase
+
+A reproducible report answers:
+- how many actual trades occurred in the audited period;
+- how many news vetoes occurred and what fraction have valid horizon observations;
+- whether the current veto improved or worsened net results versus the technical-only counterfactual;
+- which event categories, if any, have robust post-cost predictive value;
+- which hypotheses were rejected and why.
+
+Until those questions are answered, no claim that “news makes money” is permitted.
