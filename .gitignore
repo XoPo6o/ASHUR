@@ -1,0 +1,2 @@
+# Runtime databases and generated ASHUR state must never be deployed from Git.
+.local/
