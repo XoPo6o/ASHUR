@@ -1,0 +1,33 @@
+name: ASHUR B8 SillyDev read-only storage audit
+
+on:
+  push:
+    branches: [profit-engineering/b8-storage-dr]
+    paths:
+      - "trading-lab/sillydev_storage_audit.py"
+      - "trading-lab/test_sillydev_storage_audit.py"
+      - ".github/workflows/b8-sillydev-readonly-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  readonly-storage-audit:
+    if: github.actor == 'XoPo6o'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run offline tests
+        working-directory: trading-lab
+        run: python -m unittest -v test_sillydev_storage_audit.py
+      - name: Inspect SillyDev server, disk, file metadata and schedules (GET only)
+        env:
+          SILLYDEV_API_KEY: ${{ secrets.SILLYDEV_API_KEY }}
+          SILLYDEV_SERVER_ID: ${{ vars.SILLYDEV_SERVER_ID }}
+        working-directory: trading-lab
+        run: python sillydev_storage_audit.py

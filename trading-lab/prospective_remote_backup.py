@@ -172,6 +172,8 @@ def validate_backup_endpoint_url(value: str) -> str:
         port = parsed.port
     except ValueError as exc:
         raise ValueError("backup endpoint URL is malformed") from exc
+    if parsed.hostname and parsed.hostname.lower().endswith(".r2.cloudflarestorage.com"):
+        raise ValueError("Cloudflare R2 is explicitly disallowed for ASHUR backups")
     if (
         parsed.scheme.lower() != "https"
         or not parsed.hostname

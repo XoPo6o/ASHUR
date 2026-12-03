@@ -38,7 +38,7 @@ class StoragePreflightTests(unittest.TestCase):
             data.mkdir(parents=True)
             result = self._run(data, project)
             self.assertEqual(result.returncode, 2)
-            self.assertIn("outside the tracked project checkout", json.loads(result.stdout)["error"])
+            self.assertIn("git-ignored", json.loads(result.stdout)["error"])
 
     def test_missing_directory_is_not_created(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -60,6 +60,43 @@ class StoragePreflightTests(unittest.TestCase):
             result = self._run(data, project, "--require-free-mib", "999999999")
             self.assertEqual(result.returncode, 2)
             self.assertIn("below --require-free-mib", json.loads(result.stdout)["error"])
+
+    def test_dedicated_git_ignored_b8_directory_passes_inside_sillydev_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "checkout"
+            data = project / ".local" / "share" / "ashur-b8"
+            data.mkdir(parents=True)
+            (project / ".gitignore").write_text(".local/\n", encoding="utf-8")
+            result = self._run(data, project)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["status"], "PASS")
+            self.assertTrue(report["checks"]["not_tracked_by_git"])
+
+    def test_local_b8_directory_requires_gitignore_rule(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "checkout"
+            data = project / ".local" / "share" / "ashur-b8"
+            data.mkdir(parents=True)
+            (project / ".gitignore").write_text("*.pyc\n", encoding="utf-8")
+            result = self._run(data, project)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("git-ignored", json.loads(result.stdout)["error"])
+
+    def test_local_b8_path_rejects_symlink_components(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project = root / "checkout"
+            project.mkdir()
+            (project / ".gitignore").write_text(".local/\\n", encoding="utf-8")
+            outside = root / "outside"
+            outside.mkdir()
+            (project / ".local").symlink_to(outside, target_is_directory=True)
+            data = project / ".local" / "share" / "ashur-b8"
+            data.mkdir(parents=True)
+            result = self._run(data, project)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("symlink component", json.loads(result.stdout)["error"])
 
 
 if __name__ == "__main__":
