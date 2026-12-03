@@ -19,10 +19,10 @@ class StorageAuditTests(unittest.TestCase):
 
     def _base(self):
         return {
-            "/servers/fa52962a": {
+            "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1": {
                 "attributes": {
                     "identifier": "fa52962a",
-                    "uuid": "11111111-2222-4333-8444-555555555555",
+                    "uuid": "fa52962a-6b4e-4b44-bb26-847c56f5afc1",
                     "name": "ASHUR-PAPER-TRADING",
                     "node": "test-node",
                     "is_paid": False,
@@ -41,15 +41,15 @@ class StorageAuditTests(unittest.TestCase):
                     }
                 }
             },
-            "/servers/fa52962a/files/list?directory=%2F": {"data": []},
-            "/servers/fa52962a/files/list?directory=%2F.local%2Fshare%2Fashur": {"data": []},
-            "/servers/fa52962a/files/list?directory=%2Fashur-b8-data": {"data": []},
-            "/servers/fa52962a/schedules": {"data": []},
+            "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/files/list?directory=%2F": {"data": []},
+            "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/files/list?directory=%2F.local%2Fshare%2Fashur": {"data": []},
+            "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/files/list?directory=%2Fashur-b8-data": {"data": []},
+            "/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/schedules": {"data": []},
         }
 
     def test_audit_is_read_only_and_reports_unverified_gates(self):
         getter, calls = self._getter(self._base())
-        result = run_audit("fa52962a", "sdevc_test", getter=getter)
+        result = run_audit("fa52962a-6b4e-4b44-bb26-847c56f5afc1", "sdevc_test", getter=getter)
         self.assertEqual(result["audit"], "READ_ONLY")
         self.assertTrue(result["gates"]["server_identity_confirmed"])
         self.assertTrue(result["gates"]["free_server_confirmed"])
@@ -60,31 +60,31 @@ class StorageAuditTests(unittest.TestCase):
 
     def test_wrong_server_identity_fails_closed(self):
         data = self._base()
-        data["/servers/fa52962a"]["attributes"]["identifier"] = "wrong-id"
+        data["/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1"]["attributes"]["identifier"] = "wrong-id"
         getter, _ = self._getter(data)
         with self.assertRaisesRegex(ValueError, "different server"):
-            run_audit("fa52962a", "sdevc_test", getter=getter)
+            run_audit("fa52962a-6b4e-4b44-bb26-847c56f5afc1", "sdevc_test", getter=getter)
 
     def test_paid_server_is_reported_not_mislabeled_free(self):
         data = self._base()
-        data["/servers/fa52962a"]["attributes"]["is_paid"] = True
+        data["/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1"]["attributes"]["is_paid"] = True
         getter, _ = self._getter(data)
-        result = run_audit("fa52962a", "sdevc_test", getter=getter)
+        result = run_audit("fa52962a-6b4e-4b44-bb26-847c56f5afc1", "sdevc_test", getter=getter)
         self.assertFalse(result["gates"]["free_server_confirmed"])
 
     def test_missing_schedule_permission_is_reported_as_unavailable(self):
         data = self._base()
-        data["/servers/fa52962a/schedules"] = SillyDevAPIError(403, "permission denied")
+        data["/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/schedules"] = SillyDevAPIError(403, "permission denied")
         getter, _ = self._getter(data)
-        result = run_audit("fa52962a", "sdevc_test", getter=getter)
+        result = run_audit("fa52962a-6b4e-4b44-bb26-847c56f5afc1", "sdevc_test", getter=getter)
         self.assertEqual(result["schedules"]["status"], "UNAVAILABLE")
         self.assertEqual(result["schedules"]["http_status"], 403)
 
     def test_missing_directory_is_not_claimed_to_be_empty(self):
         data = self._base()
-        data["/servers/fa52962a/files/list?directory=%2Fashur-b8-data"] = SillyDevAPIError(404, "not found")
+        data["/servers/fa52962a-6b4e-4b44-bb26-847c56f5afc1/files/list?directory=%2Fashur-b8-data"] = SillyDevAPIError(404, "not found")
         getter, _ = self._getter(data)
-        result = run_audit("fa52962a", "sdevc_test", getter=getter)
+        result = run_audit("fa52962a-6b4e-4b44-bb26-847c56f5afc1", "sdevc_test", getter=getter)
         self.assertEqual(result["directories"][2]["status"], "UNAVAILABLE")
         self.assertEqual(result["directories"][2]["http_status"], 404)
 
@@ -92,7 +92,7 @@ class StorageAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identifier"):
             run_audit("bad", "sdevc_test", getter=lambda *_: {})
         with self.assertRaisesRegex(ValueError, "API_KEY"):
-            run_audit("fa52962a", "", getter=lambda *_: {})
+            run_audit("fa52962a-6b4e-4b44-bb26-847c56f5afc1", "", getter=lambda *_: {})
 
 
 if __name__ == "__main__":
