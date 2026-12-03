@@ -151,9 +151,12 @@ Added `.github/workflows/b8-manual-encrypted-backup.yml` and `trading-lab/b8_man
 
 ### B8.4 CI update
 
-- GitHub Actions run #30: PASS.
+- GitHub Actions run #30: PASS (42/42 tests).
+- A subsequent cleanup commit exposed a missing `re` import in the manual orchestrator (run #32 failed); the import was corrected.
+- Final GitHub Actions run #35: PASS.
 - Python 3.12 compile: PASS.
-- 42/42 tests passed, including the manual orchestrator's missing-secret, malformed-key, path-escape, and download-then-release sequencing tests.
+- 42/42 tests passed on the final tested code, including missing-secret, malformed-key, path-escape, and download-then-release sequencing tests.
+- Final tested commit: `2cafda51be4cf2c09e99f2de2164b501e385e9f5`.
 - One earlier CI run #28 exposed a test harness issue (the mocked downloader bypassed path validation). The production orchestrator was strengthened to validate all four remote paths itself before any network call; run #30 passed after the fix.
 
 ### Remaining blockers
