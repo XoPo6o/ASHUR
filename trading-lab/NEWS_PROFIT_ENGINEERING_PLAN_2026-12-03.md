@@ -161,15 +161,15 @@ Every chart must show sample count and whether values are realized, estimated or
 
 ## Immediate implementation backlog
 
-1. Add unit tests reproducing the missed-horizon defect.
-2. Implement a pure, deterministic horizon scheduler/calculator in an isolated research module.
-3. Add schema/contract tests for event records and outcome completeness.
+1. **Done in this research branch:** add unit tests reproducing missed sampling windows and explicit horizon status.
+2. **Done in this research branch:** implement pure deterministic horizon status and directional gross/net return helpers in `trading-lab/news_research.py`.
+3. Next: add schema/contract tests for event records and outcome completeness.
 4. Add reconciliation SQL/report code that can run against a **user-authorized read-only snapshot**, never the live DB by default.
 5. Build event taxonomy/classification evaluation fixtures from labelled synthetic examples and a small manually reviewed dataset.
 6. Only after tests: build replay and OOS experiment harness.
 7. Have all five expert roles review the diff and test evidence before proposing any merge.
 
-## Definition of done for this research phase
+## Work completed in this branch so far\n\n- Added `trading-lab/news_research.py`, isolated from the worker and database. It classifies each horizon as `pending`, `ready`, `missed` or `complete`, with a configurable lateness tolerance; it also calculates long/short counterfactual returns with entry/exit fees and slippage separated from gross return. The helper does not place orders or access storage.\n- Added `trading-lab/test_news_research.py`: 8 unit tests cover late/missed windows, completed horizons, UTC normalization, long/short cost drag, adverse moves, invalid inputs and round-trip costs.\n- Local test execution against the helper logic: 8/8 passed. GitHub Actions has not reported a run for this draft PR yet, so CI status is **not verified**.\n- The implementation is research-only and is not imported by `live_shadow_worker.py`.\n\n## Definition of done for this research phase
 
 A reproducible report answers:
 - how many actual trades occurred in the audited period;
