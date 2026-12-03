@@ -111,9 +111,26 @@ def run_audit(server_id: str, api_key: str, *, getter=api_get) -> dict:
         resources = {"http_status": exc.status, "detail": str(exc)}
     directories = [
         _list_directory(server_id, "/", api_key, getter=getter),
+        _list_directory(server_id, "/.local/share", api_key, getter=getter),
         _list_directory(server_id, "/.local/share/ashur", api_key, getter=getter),
-        _list_directory(server_id, "/ashur-b8-data", api_key, getter=getter),
+        _list_directory(server_id, "/.local/share/ashur-b8", api_key, getter=getter),
     ]
+    git_deploy = {"status": "UNAVAILABLE"}
+    try:
+        git_data = getter(f"/servers/{quote(server_id, safe='')}/git", api_key)
+        linked = git_data.get("repository")
+        git_deploy = {
+            "status": "READ",
+            "linked": bool(linked),
+            "repository": linked.get("repository") if isinstance(linked, dict) else None,
+            "branch": linked.get("branch") if isinstance(linked, dict) else None,
+            "deploy_directory": linked.get("directory") if isinstance(linked, dict) else None,
+            "auto_deploy": linked.get("auto_deploy") if isinstance(linked, dict) else None,
+            "restart_on_deploy": linked.get("restart_on_deploy") if isinstance(linked, dict) else None,
+            "last_deployed_at": linked.get("last_deployed_at") if isinstance(linked, dict) else None,
+        }
+    except SillyDevAPIError as exc:
+        git_deploy = {"status": "UNAVAILABLE", "http_status": exc.status, "detail": str(exc)}
     schedules = {"status": "UNAVAILABLE"}
     try:
         schedule_data = getter(f"/servers/{quote(server_id, safe='')}/schedules", api_key)
@@ -151,6 +168,7 @@ def run_audit(server_id: str, api_key: str, *, getter=api_get) -> dict:
         "resources_status": resource_status,
         "resources": resources,
         "directories": directories,
+        "git_deploy": git_deploy,
         "schedules": schedules,
         "gates": {
             "server_identity_confirmed": True,
