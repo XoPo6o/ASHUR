@@ -26,6 +26,31 @@ def _inside(child: Path, parent: Path) -> bool:
         return False
 
 
+def _allowed_ignored_b8_path(data_dir: Path, project_root: Path) -> bool:
+    """Allow only the dedicated ignored .local/share/ashur-b8 subtree inside SillyDev's checkout."""
+    try:
+        relative = data_dir.relative_to(project_root)
+    except ValueError:
+        return True
+    if relative.parts[:3] != (".local", "share", "ashur-b8"):
+        return False
+    ignore_file = project_root / ".gitignore"
+    if not ignore_file.is_file():
+        return False
+    patterns = {
+        line.strip() for line in ignore_file.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+    if ".local/" not in patterns:
+        return False
+    current = project_root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            return False
+    return True
+
+
 def run(data_dir_arg: str, project_root_arg: str, require_free_mib: int = 0) -> dict:
     data_dir_input = Path(data_dir_arg).expanduser()
     project_root_input = Path(project_root_arg).expanduser()
@@ -56,8 +81,13 @@ def run(data_dir_arg: str, project_root_arg: str, require_free_mib: int = 0) -> 
     if not data_dir.is_dir():
         result["error"] = "data directory must already exist; refusing to create an unverified path"
         return result
-    if data_dir == project_root or _inside(data_dir, project_root):
-        result["error"] = "data directory must be outside the tracked project checkout"
+    if data_dir == project_root or (
+        _inside(data_dir, project_root) and not _allowed_ignored_b8_path(data_dir, project_root)
+    ):
+        result["error"] = (
+            "data directory must be outside the checkout or inside the explicitly git-ignored "
+            ".local/share/ashur-b8 directory"
+        )
         return result
     if not os.access(data_dir, os.R_OK | os.W_OK | os.X_OK):
         result["error"] = "data directory lacks read/write/search permission for this process"
@@ -75,7 +105,7 @@ def run(data_dir_arg: str, project_root_arg: str, require_free_mib: int = 0) -> 
         result["error"] = "free disk space is below --require-free-mib"
         return result
 
-    result["checks"]["outside_project_checkout"] = True
+    result["checks"]["not_tracked_by_git"] = True
     result["checks"]["directory_permissions"] = True
     result["checks"]["disk_threshold"] = True
 
