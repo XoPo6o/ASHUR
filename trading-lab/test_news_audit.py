@@ -49,7 +49,7 @@ class ReadOnlyAuditTests(unittest.TestCase):
                 INSERT INTO news_items VALUES
                     ('n1','BNB/USDT','Bad news','https://example.test/1','Example','2026-12-01','2026-12-01','bearish',-0.9,0.9,1);
                 INSERT INTO news_veto_outcomes VALUES
-                    (1,'S1','BNB/USDT','n1','Bad news','Example','2026-12-01T00:00:00Z',100,99,-0.01,NULL,NULL,NULL);
+                    (1,'S1','BNB/USDT','n1','Bad news','Example','2026-12-01T00:00:00Z',100,99,-0.01,NULL,NULL,NULL,NULL);
                 INSERT INTO news_collection_runs VALUES
                     (1,'2026-12-01','2026-12-01',1,10,8,1,'[]');
             """)
