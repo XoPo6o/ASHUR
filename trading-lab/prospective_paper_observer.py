@@ -311,7 +311,7 @@ def decode_sqlite_response(raw: bytes) -> bytes:
 
 def audit_shadow_database(db_bytes: bytes, accounts: list[dict]) -> dict:
     """Independently reconcile full trade count, realized P&L, fees and recent trade rows."""
-    if not db_bytes.startswith(b"SQLite format 3\\x00"):
+    if not db_bytes.startswith(b"SQLite format 3\x00"):
         raise ValueError("invalid SQLite database header")
     path = None
     try:
