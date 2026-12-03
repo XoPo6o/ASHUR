@@ -74,6 +74,7 @@ class GitHubReleaseObjectStore:
         self.release = release
         self.release_id = release["id"]
         self.upload_url = upload_url
+        self._restore_verified = False
         self.opener = opener
 
     @classmethod
@@ -169,7 +170,9 @@ class GitHubReleaseObjectStore:
         return {"Body": BytesIO(plaintext)}
 
     def publish_after_restore(self) -> dict:
-        """Publish only after caller has completed restore verification."""
+        """Publish only after the integrated restore drill has succeeded."""
+        if self._restore_verified is not True:
+            raise GitHubReleaseError("refusing to publish before a verified restore drill")
         if self.release.get("draft") is not True:
             raise GitHubReleaseError("refusing to publish a release that is not a draft")
         url = f"{API_ROOT}/repos/{self.repository}/releases/{self.release_id}"
@@ -212,6 +215,7 @@ def backup_and_verify_release(*, repository: str, token: str, encryption_key: by
         )
         if restored.get("valid") is not True or len(restored.get("restored", [])) != 4:
             raise GitHubReleaseError("isolated restore drill did not verify all four databases")
+    store._restore_verified = True
     publication = store.publish_after_restore()
     return {
         "backup_id": backup["backup_id"],
