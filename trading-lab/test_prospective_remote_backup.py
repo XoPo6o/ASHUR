@@ -122,6 +122,7 @@ class ProspectiveBackupTests(unittest.TestCase):
                 now=datetime(2026, 12, 1, tzinfo=timezone.utc),
             )
             self.assertEqual(len(backup["objects"]), 4)
+            self.assertTrue(backup["remote_readback_verified"])
             self.assertTrue(backup["manifest_key"].endswith("manifest.json"))
             restored = restore_backup(
                 s3, bucket="ashur-private", manifest_key=backup["manifest_key"],
@@ -267,7 +268,7 @@ class ProspectiveBackupTests(unittest.TestCase):
                 now=datetime(2026, 12, 1, tzinfo=timezone.utc),
             )
             destination = Path(temp) / "durable-restore"
-            with patch("prospective_backup.os.fsync", wraps=os.fsync) as sync:
+            with patch("prospective_remote_backup.os.fsync", wraps=os.fsync) as sync:
                 result = restore_backup(
                     s3, bucket="ashur-private", manifest_key=backup["manifest_key"],
                     encryption_key=self.key, destination=destination,
@@ -291,7 +292,7 @@ class ProspectiveBackupTests(unittest.TestCase):
                 now=datetime(2026, 12, 1, tzinfo=timezone.utc),
             )
             destination = Path(temp) / "atomic-restore"
-            with patch("prospective_backup.os.replace", side_effect=OSError("simulated publish failure")):
+            with patch("prospective_remote_backup.os.replace", side_effect=OSError("simulated publish failure")):
                 with self.assertRaisesRegex(OSError, "simulated publish failure"):
                     restore_backup(
                         s3, bucket="ashur-private", manifest_key=backup["manifest_key"],
@@ -397,6 +398,77 @@ class ProspectiveBackupTests(unittest.TestCase):
                     now=datetime(2026, 12, 1, tzinfo=timezone.utc),
                 )
             self.assertFalse(any(key.endswith("/manifest.json") for _, key in s3.objects))
+
+    def test_partial_object_upload_fails_without_manifest(self):
+        class PartialFailure(FakeS3):
+            def __init__(self): super().__init__(); self.put_count = 0
+            def put_object(self, *, Bucket, Key, Body, **kwargs):
+                self.put_count += 1
+                if self.put_count == 2:
+                    raise OSError("simulated partial upload")
+                return super().put_object(Bucket=Bucket, Key=Key, Body=Body, **kwargs)
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                create_valid_store(path, name)
+                sources[name] = path
+            s3 = PartialFailure()
+            with self.assertRaisesRegex(OSError, "partial upload"):
+                create_backup(s3, bucket="ashur-private", databases=sources, encryption_key=self.key)
+            self.assertFalse(any(key.endswith("/manifest.json") for _, key in s3.objects))
+
+    def test_remote_object_readback_mismatch_fails_closed(self):
+        class CorruptReadback(FakeS3):
+            def get_object(self, *, Bucket, Key):
+                raw = self.objects[(Bucket, Key)]
+                if not Key.endswith("/manifest.json"):
+                    raw = raw[:-1] + bytes([raw[-1] ^ 1])
+                return {"Body": io.BytesIO(raw)}
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                create_valid_store(path, name)
+                sources[name] = path
+            s3 = CorruptReadback()
+            with self.assertRaisesRegex(RuntimeError, "remote read-back verification failed"):
+                create_backup(s3, bucket="ashur-private", databases=sources, encryption_key=self.key)
+            self.assertFalse(any(key.endswith("/manifest.json") for _, key in s3.objects))
+
+    def test_manifest_upload_failure_does_not_report_backup_success(self):
+        class ManifestFailure(FakeS3):
+            def put_object(self, *, Bucket, Key, Body, **kwargs):
+                if Key.endswith("/manifest.json"):
+                    raise OSError("manifest upload failed")
+                return super().put_object(Bucket=Bucket, Key=Key, Body=Body, **kwargs)
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                create_valid_store(path, name)
+                sources[name] = path
+            s3 = ManifestFailure()
+            with self.assertRaisesRegex(OSError, "manifest upload failed"):
+                create_backup(s3, bucket="ashur-private", databases=sources, encryption_key=self.key)
+            self.assertFalse(any(key.endswith("/manifest.json") for _, key in s3.objects))
+
+    def test_manifest_readback_mismatch_fails_closed(self):
+        class CorruptManifestReadback(FakeS3):
+            def get_object(self, *, Bucket, Key):
+                raw = self.objects[(Bucket, Key)]
+                if Key.endswith("/manifest.json"):
+                    raw = raw + b" "
+                return {"Body": io.BytesIO(raw)}
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                create_valid_store(path, name)
+                sources[name] = path
+            s3 = CorruptManifestReadback()
+            with self.assertRaisesRegex(RuntimeError, "manifest read-back verification failed"):
+                create_backup(s3, bucket="ashur-private", databases=sources, encryption_key=self.key)
 
 
 if __name__ == "__main__":
