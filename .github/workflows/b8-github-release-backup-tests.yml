@@ -47,10 +47,10 @@ jobs:
           test_sillydev_signed_backup_download.py
           test_prospective_remote_backup.py
           test_prospective_github_release_backup.py
-          test_sillydev_signed_backup_download.py
       - name: Test encrypted backup and GitHub Release transport
         working-directory: trading-lab
         run: >-
           python -m unittest -v
           test_prospective_remote_backup.py
           test_prospective_github_release_backup.py
+          test_sillydev_signed_backup_download.py
