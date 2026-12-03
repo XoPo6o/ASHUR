@@ -26,6 +26,19 @@ def _inside(child: Path, parent: Path) -> bool:
         return False
 
 
+def _has_symlink_component(data_dir: Path, project_root: Path) -> bool:
+    try:
+        relative = data_dir.relative_to(project_root)
+    except ValueError:
+        return False
+    current = project_root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
+
+
 def _allowed_ignored_b8_path(data_dir: Path, project_root: Path) -> bool:
     """Allow only the dedicated ignored .local/share/ashur-b8 subtree inside SillyDev's checkout."""
     try:
@@ -68,6 +81,10 @@ def run(data_dir_arg: str, project_root_arg: str, require_free_mib: int = 0) -> 
 
     if not data_dir_input.is_absolute() or not project_root_input.is_absolute():
         result["error"] = "--data-dir and --project-root must both be absolute paths"
+        return result
+
+    if _has_symlink_component(data_dir_input, project_root_input):
+        result["error"] = "data directory path contains a symlink component"
         return result
 
     data_dir = data_dir_input.resolve()
