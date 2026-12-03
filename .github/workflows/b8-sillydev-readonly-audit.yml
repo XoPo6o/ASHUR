@@ -2,7 +2,7 @@ name: ASHUR B8 SillyDev read-only storage audit
 
 on:
   push:
-    branches: [profit-engineering/b8-storage-dr]
+    branches: [profit-engineering/b8-github-release-backup]
     paths:
       - "trading-lab/sillydev_storage_audit.py"
       - "trading-lab/test_sillydev_storage_audit.py"
