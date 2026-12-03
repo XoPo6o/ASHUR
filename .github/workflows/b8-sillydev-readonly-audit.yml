@@ -7,6 +7,7 @@ on:
       - "trading-lab/sillydev_storage_audit.py"
       - "trading-lab/test_sillydev_storage_audit.py"
       - ".github/workflows/b8-sillydev-readonly-audit.yml"
+      - "trading-lab/B8_STORAGE_DR_PROGRESS_2026-12-03.md"
   workflow_dispatch:
 
 permissions:
