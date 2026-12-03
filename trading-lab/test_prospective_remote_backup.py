@@ -38,7 +38,7 @@ def create_valid_store(path, name, sample_value=None):
     }
     values = {"registry_id": REGISTRY_ID, "baseline_id": BASELINE_ID}
     if name == "prospective-shadow":
-        values.update({"schema_version": "1", "cohort": "B8-PROSPECTIVE-48-RESEARCH-ONLY"})
+        values.update({"schema_version": "1", "cohort": "B8-PROSPECTIVE-48-RESEARCH-ONLY",\n                       "observation_start_utc": "2026-12-03T00:00:00Z", "source_commit": "a" * 40})
     with sqlite3.connect(path) as db:
         db.execute(f"CREATE TABLE {metadata_table}(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
         db.executemany(f"INSERT INTO {metadata_table} VALUES (?,?)", sorted(values.items()))
@@ -469,6 +469,36 @@ class ProspectiveBackupTests(unittest.TestCase):
             s3 = CorruptManifestReadback()
             with self.assertRaisesRegex(RuntimeError, "manifest read-back verification failed"):
                 create_backup(s3, bucket="ashur-private", databases=sources, encryption_key=self.key)
+
+    def test_manifest_binds_immutable_experiment_identity(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sources = {}
+            for name in sorted(DATABASE_NAMES):
+                path = Path(temp) / f"{name}.sqlite3"
+                create_valid_store(path, name)
+                sources[name] = path
+            s3 = FakeS3()
+            backup = create_backup(
+                s3, bucket="ashur-private", databases=sources,
+                encryption_key=self.key, now=datetime(2026, 12, 3, tzinfo=timezone.utc),
+            )
+            manifest_id = ("ashur-private", backup["manifest_key"])
+            manifest = json.loads(s3.objects[manifest_id])
+            self.assertEqual(manifest["observation_start_utc"], "2026-12-03T00:00:00Z")
+            self.assertEqual(manifest["source_commit"], "a" * 40)
+            manifest["observation_start_utc"] = "2026-12-02T00:00:00Z"
+            manifest.pop("hmac_sha256")
+            canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+            manifest["hmac_sha256"] = hmac.new(
+                manifest_authentication_key(self.key), canonical, hashlib.sha256
+            ).hexdigest()
+            s3.objects[manifest_id] = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+            with self.assertRaisesRegex(ValueError, "experiment identity does not match"):
+                restore_backup(
+                    s3, bucket="ashur-private", manifest_key=backup["manifest_key"],
+                    encryption_key=self.key, destination=Path(temp) / "tampered-restore",
+                )
+            self.assertFalse((Path(temp) / "tampered-restore").exists())
 
 
 if __name__ == "__main__":
