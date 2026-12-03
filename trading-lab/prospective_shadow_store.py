@@ -222,6 +222,9 @@ class ProspectiveShadowStore:
             "baseline_id": self.baseline_id,
             "cohort": self.cohort,
         }
+        if self.observation_start_utc is not None:
+            expected_metadata["observation_start_utc"] = self.observation_start_utc
+            expected_metadata["source_commit"] = self.source_commit
         errors = []
         if metadata != expected_metadata:
             errors.append("store metadata identity/schema mismatch")
