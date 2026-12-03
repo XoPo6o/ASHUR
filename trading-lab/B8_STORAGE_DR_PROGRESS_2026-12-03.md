@@ -134,3 +134,32 @@ Implemented in the same isolated branch; this is code only and has not been run 
 3. External GitHub Actions secrets still need provisioning: `ASHUR_BACKUP_ENCRYPTION_KEY` and `SILLYDEV_API_KEY`. No secret was created or read.
 4. The workflow is not yet configured for manual dispatch; no backup schedule or live server action exists.
 5. No real release, remote backup, restore drill, deployment, restart, or 30-day experiment has been performed.
+
+
+## B8.4 — owner-confirmed manual backup workflow
+
+Added `.github/workflows/b8-manual-encrypted-backup.yml` and `trading-lab/b8_manual_backup.py`.
+
+- Workflow is `workflow_dispatch` only: no push trigger, cron, scheduler, or automatic run.
+- Job runs only for repository owner `XoPo6o` and only when the operator types the exact confirmation `BACKUP-B8`.
+- Required external secrets: `ASHUR_BACKUP_ENCRYPTION_KEY`, `SILLYDEV_API_KEY`. Required repository variables: `SILLYDEV_SERVER_ID` and the four exact paths `SILLYDEV_B8_MARKET_CAPTURE_PATH`, `SILLYDEV_B8_PROSPECTIVE_SHADOW_PATH`, `SILLYDEV_B8_PROSPECTIVE_TRADES_PATH`, `SILLYDEV_B8_PAPER_OBSERVER_PATH`.
+- The orchestrator validates every required secret/variable, base64 key length, server ID, source commit, and all four paths before any network request. Paths must be immediate children of `/.local/share/ashur-b8`.
+- Then it performs SillyDev GET-only download, validates all four DB identities, creates an encrypted draft GitHub Release, reads every asset back, restores all four databases in an isolated temporary directory, and publishes only if every check succeeds.
+- Plaintext downloads are held only in the ephemeral GitHub-hosted runner's temporary directory and removed when the run exits. No DB artifacts are uploaded to Actions.
+- The workflow has `contents: write` only for creating/publishing the encrypted release. No SillyDev write permissions or calls are used.
+- Confirmation and owner checks are in the workflow job condition; a missing secret/variable or invalid path causes a fail-closed stop.
+
+### B8.4 CI update
+
+- GitHub Actions run #30: PASS.
+- Python 3.12 compile: PASS.
+- 42/42 tests passed, including the manual orchestrator's missing-secret, malformed-key, path-escape, and download-then-release sequencing tests.
+- One earlier CI run #28 exposed a test harness issue (the mocked downloader bypassed path validation). The production orchestrator was strengthened to validate all four remote paths itself before any network call; run #30 passed after the fix.
+
+### Remaining blockers
+
+1. B8 directory listing on SillyDev previously returned HTTP 500. No real download was attempted.
+2. The four exact B8 database paths are not yet confirmed; do not fill repository variables by guessing.
+3. No GitHub secrets or repository variables have been created/modified/read in this work.
+4. No workflow dispatch was started; no GitHub Release exists yet.
+5. No server write, restart, deploy, schedule, worker/ledger access, or 30-day experiment.
