@@ -116,7 +116,19 @@ jobs:
               assert.ok(/LEDGER RECONCILED|LEDGER MISMATCH/.test(d.freshnessFooter),'ledger reconciliation state must be visible');
               assert.ok(d.overflow<=2,'horizontal overflow: '+d.overflow+'px');
               assert.equal(d.charts,4,'all four financial charts must render');
-              results.push({name,...d,errors});
+              await page.goto('http://127.0.0.1:8765/index.html',{waitUntil:'domcontentloaded'});
+              await page.screenshot({path:'qa/home-'+name+'.png',fullPage:true,animations:'disabled'});
+              const home=await page.evaluate(()=>({
+                title:document.title,
+                terminalLink:Array.from(document.querySelectorAll('a')).some(a=>a.textContent.includes('ТОРГОВЫЙ ТЕРМИНАЛ')&&a.getAttribute('href')==='wall.html'),
+                sharedSigil:!!document.querySelector('.brand svg path[d^="M18 14"]'),
+                overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth)
+              }));
+              assert.ok(home.title.includes('Market Chronicles'),'home page must identify the game concept');
+              assert.ok(home.terminalLink,'home page must link to the trading terminal with a clear label');
+              assert.ok(home.sharedSigil,'home page must use the shared ASHUR sigil');
+              assert.ok(home.overflow<=2,'home page horizontal overflow: '+home.overflow+'px');
+              results.push({name,...d,home,errors});
               await context.close();
             }
             require('node:fs').writeFileSync('qa/results.json',JSON.stringify(results,null,2));
