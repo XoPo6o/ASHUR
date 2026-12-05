@@ -1,0 +1,135 @@
+name: ASHUR 2.0 Rebrand QA
+
+on:
+  push:
+    branches: [ashur-rebrand-audit-2026-12-06]
+    paths:
+      - 'wall.html'
+      - 'index.html'
+      - 'wall-data.json'
+      - 'wall-history.json'
+      - '.github/workflows/ashur-rebrand-qa.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ashur-rebrand-qa
+  cancel-in-progress: true
+
+jobs:
+  audit-and-visual-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate dashboard script syntax
+        run: |
+          node - <<'JS'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const html = fs.readFileSync('wall.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+          if (scripts.length !== 1) throw new Error('Expected exactly one inline dashboard script');
+          new vm.Script(scripts[0][1], { filename: 'wall-inline.js' });
+          console.log('Inline dashboard JavaScript syntax: OK');
+          JS
+      - name: Reconcile published paper snapshot
+        run: |
+          node - <<'JS'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const d = JSON.parse(fs.readFileSync('wall-data.json', 'utf8'));
+          const h = JSON.parse(fs.readFileSync('wall-history.json', 'utf8'));
+          assert.equal(d.mode, 'PAPER_ONLY');
+          assert.equal(d.accounts.length, 6);
+          assert.equal(d.trade_stats.length, 6);
+          assert.ok(h.points.length > 0);
+          const sum = key => d.accounts.reduce((s, a) => s + Number(a[key] || 0), 0);
+          assert.ok(Math.abs(sum('equity') - sum('starting_cash') - sum('net_pnl')) < 0.03,
+            'account equity, starting cash and net P&L must reconcile');
+          assert.ok(Math.abs(sum('net_pnl') - d.accounts.reduce((s,a)=>s+Number(a.realized_pnl||0)+Number(a.unrealized_pnl||0),0)) < 0.03,
+            'net P&L must reconcile to realized plus unrealized P&L');
+          const tradeCount = d.trade_stats.reduce((s,x)=>s+Number(x.closed_trades||0),0);
+          assert.equal(tradeCount, d.closed_trades.length, 'trade statistics must reconcile to closed ledger rows');
+          const pnl = d.closed_trades.reduce((s,t)=>s+Number(t.pnl||0),0);
+          assert.ok(Math.abs(pnl - sum('realized_pnl')) < 0.03,
+            'closed trade net P&L must reconcile to realized account P&L');
+          console.log(JSON.stringify({
+            accounts:d.accounts.length, closedTrades:tradeCount,
+            equity:sum('equity'), netPnl:sum('net_pnl'),
+            fees:sum('fees'), sourceUpdatedAt:d.source_updated_at
+          }, null, 2));
+          JS
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Start local preview
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ashur-preview.log 2>&1 &
+          echo $! >/tmp/ashur-preview.pid
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8765/wall.html >/dev/null && exit 0
+            sleep 1
+          done
+          cat /tmp/ashur-preview.log
+          exit 1
+      - name: Capture desktop and mobile evidence
+        run: |
+          mkdir -p qa
+          cat > qa/rebrand.cjs <<'JS'
+          const { chromium } = require('playwright');
+          const assert = require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            const results=[];
+            for(const [name,viewport,isMobile] of [
+              ['desktop',{width:1440,height:1000},false],
+              ['mobile',{width:390,height:844},true]
+            ]){
+              const context=await browser.newContext({viewport,isMobile,hasTouch:isMobile});
+              const page=await context.newPage(),errors=[];
+              page.on('pageerror',e=>errors.push(String(e)));
+              await page.goto('http://127.0.0.1:8765/wall.html',{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>document.querySelector('#total-equity')?.textContent.trim()!=='—',{timeout:20000});
+              await page.screenshot({path:'qa/'+name+'.png',fullPage:true,animations:'disabled'});
+              const d=await page.evaluate(()=>({
+                title:document.title,
+                equity:document.querySelector('#total-equity')?.textContent.trim(),
+                pnl:document.querySelector('#net-pnl')?.textContent.trim(),
+                feed:document.querySelector('#feed-status')?.textContent.trim(),
+                freshnessFooter:document.querySelector('#footer-state')?.textContent.trim(),
+                strategyCount:document.querySelectorAll('#strategy-grid > *').length,
+                tradeRows:document.querySelectorAll('#trade-rows tr').length,
+                overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),
+                chart:!!document.querySelector('#equity-chart')?.children.length
+              }));
+              assert.equal(errors.length,0,errors.join('\n'));
+              assert.equal(d.strategyCount,6);
+              assert.ok(d.equity && d.equity!=='—');
+              assert.ok(!/\bLIVE\b/i.test(d.feed),'Paper UI must not claim LIVE trading');
+              assert.ok(/FRESH|STALE/.test(d.freshnessFooter),'freshness state must be visible');
+              assert.ok(/LEDGER RECONCILED|LEDGER MISMATCH/.test(d.freshnessFooter),'ledger reconciliation state must be visible');
+              assert.ok(d.overflow<=2,'horizontal overflow: '+d.overflow+'px');
+              assert.ok(d.chart,'equity chart must render');
+              results.push({name,...d,errors});
+              await context.close();
+            }
+            require('node:fs').writeFileSync('qa/results.json',JSON.stringify(results,null,2));
+            await browser.close();
+            console.log(JSON.stringify(results,null,2));
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node qa/rebrand.cjs
+      - name: Upload QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ashur-2-rebrand-qa
+          path: qa/
+          if-no-files-found: warn
+          retention-days: 14
