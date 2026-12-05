@@ -99,14 +99,14 @@ jobs:
               await page.screenshot({path:'qa/'+name+'.png',fullPage:true,animations:'disabled'});
               const d=await page.evaluate(()=>({
                 title:document.title,
-                equity:document.querySelector('#total-equity')?.textContent.trim(),
-                pnl:document.querySelector('#net-pnl')?.textContent.trim(),
-                feed:document.querySelector('#feed-status')?.textContent.trim(),
+                equity:document.querySelector('#equity')?.textContent.trim(),
+                pnl:document.querySelector('#pnl')?.textContent.trim(),
+                feed:document.querySelector('#health')?.textContent.trim(),
                 freshnessFooter:document.querySelector('#footer-state')?.textContent.trim(),
                 strategyCount:document.querySelectorAll('#strategy-grid > *').length,
                 tradeRows:document.querySelectorAll('#trade-rows tr').length,
                 overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),
-                chart:!!document.querySelector('#equity-chart')?.children.length
+                charts:['equity-chart','strategy-pnl-chart','drawdown-chart','trade-outcome-chart'].filter(id=>!!document.querySelector('#'+id)?.children.length).length
               }));
               assert.equal(errors.length,0,errors.join('\n'));
               assert.equal(d.strategyCount,6);
