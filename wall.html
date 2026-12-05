@@ -2,238 +2,371 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b141d">
-<title>ASHUR · BABYLON INVENTORY</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#241b2a">
+<title>ASHUR · Babylon Inventory | The Wall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=IBM+Plex+Mono:wght@400;500;600;700&family=Pixelify+Sans:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0b141d;--panel:#142633;--panel2:#1b3340;--line:#365564;--gold:#e4b86a;--cyan:#65d8d0;--green:#65d69a;--red:#ed7774;--ink:#e9e5d6;--muted:#9ab0b6;--pixel:'Press Start 2P',monospace;--mono:'IBM Plex Mono',monospace;--shadow:#050a0e}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 14% 0%,#65d8d01c,transparent 38%),radial-gradient(ellipse at 88% 12%,#e4b86a18,transparent 32%),linear-gradient(145deg,#09121a,#101e2a 48%,#0b141d);background-attachment:fixed;color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}
-a{color:inherit;text-decoration:none}.shell{width:min(1440px,calc(100% - 36px));margin:auto}
-.topbar{position:sticky;top:0;z-index:20;background:#0b151ef2;border-bottom:2px solid #3a5963;box-shadow:0 5px 0 #050a0e;backdrop-filter:blur(12px)}
-.topinner{min-height:70px;display:flex;align-items:center;justify-content:space-between;gap:18px}.brand{display:flex;align-items:center;gap:12px;color:#f4d99d}.sig{width:39px;height:39px;display:grid;place-items:center}.sig svg{width:100%;filter:drop-shadow(0 0 10px #65d8d055)}.sig svg path{stroke-linejoin:round;stroke-linecap:round}.brandname{font:13px var(--pixel)}.brandname small{display:block;margin-top:7px;font:9px var(--mono);letter-spacing:.18em;color:var(--muted)}
-.nav{display:flex;gap:6px;flex-wrap:wrap}.nav a{padding:10px 11px;color:var(--muted);font:8px var(--pixel);border:1px solid transparent}.nav a:hover{color:var(--cyan);border-color:#416c78;background:#132a35}
-.live{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #497b69;color:var(--green);font:8px var(--pixel);white-space:nowrap}.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
-main{padding:26px 0 55px}.hero{display:flex;justify-content:space-between;align-items:center;gap:20px;margin:6px 0 20px}.eyebrow{font:8px var(--pixel);color:var(--gold);letter-spacing:.1em}h1{font:clamp(16px,2.2vw,23px)/1.8 var(--pixel);color:#f0d8a5;margin:10px 0}.subtitle{color:var(--muted);font-size:11px}.daystamp{border:2px solid #9c7746;padding:11px 14px;text-align:right;background:#152733;box-shadow:3px 3px 0 var(--shadow)}.daystamp strong{display:block;color:var(--gold);font:10px var(--pixel);line-height:1.8}.daystamp span{font:10px var(--mono);color:var(--muted)}
-.data-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px;max-width:900px}.data-chip{min-width:0;padding:9px 11px;background:#10232e;border:1px solid #365564;box-shadow:2px 2px 0 var(--shadow)}.data-chip span{display:block;color:var(--muted);font:7px/1.7 var(--pixel)}.data-chip b{display:block;margin-top:5px;color:var(--cyan);font:11px var(--mono);font-weight:600;overflow-wrap:anywhere}
-.grid{display:grid;gap:13px}.metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:13px}.panel{position:relative;min-width:0;background:linear-gradient(145deg,#192f3c,#11232e);border:2px solid var(--line);box-shadow:4px 4px 0 var(--shadow)}.panel:before{content:"";position:absolute;inset:4px;border:1px solid #41606a;pointer-events:none;opacity:.35}
-.metric{padding:17px;min-height:116px}.label{font:7px/1.8 var(--pixel);color:var(--muted);min-height:26px}.value{font:clamp(20px,2.3vw,29px) var(--mono);font-weight:700;color:var(--gold);margin-top:8px;letter-spacing:-.04em}.foot{font:10px var(--mono);color:var(--muted);margin-top:5px}.positive{color:var(--green)!important}.negative{color:var(--red)!important}.cyan{color:var(--cyan)!important}
-.twocol{grid-template-columns:minmax(0,1.5fr) minmax(280px,.85fr);margin-bottom:13px}.threecol{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:13px}.panelhead{padding:14px 16px 11px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #355260}.paneltitle{font:9px/1.8 var(--pixel);color:#f0d8a5}.tag{font:7px var(--pixel);color:var(--cyan);border:1px solid #376d76;padding:6px 7px;white-space:nowrap}.panelbody{padding:15px}.chart{width:100%;height:auto;display:block;overflow:visible}.chart text{font-family:var(--mono);fill:#9ab0b6;font-size:10px}.chart .gridline{stroke:#385361;stroke-dasharray:3 5}.chart .axis{stroke:#6b8a91}.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font:10px var(--mono);margin-top:8px}.legend b{color:var(--cyan)}
-.donut-wrap{display:flex;align-items:center;justify-content:center;gap:16px;min-height:190px}.donut{width:min(165px,45%);height:auto;overflow:visible}.donut .track{fill:none;stroke:#294451;stroke-width:15}.donut .arc{fill:none;stroke:var(--cyan);stroke-width:15;stroke-linecap:butt;transform:rotate(-90deg);transform-origin:60px 60px}.donut .arc.gold{stroke:var(--gold)}.donut .arc.green{stroke:var(--green)}.donut .arc.red{stroke:var(--red)}.donut .center{font:700 17px var(--mono);fill:var(--ink);text-anchor:middle}.donut .center-sub{font:7px var(--pixel);fill:var(--muted);text-anchor:middle}.donut-legend{display:grid;gap:9px;min-width:0}.donut-legend div{display:flex;align-items:center;gap:7px;color:var(--muted);font:10px var(--mono)}.swatch{width:8px;height:8px;display:inline-block;background:var(--cyan);flex:none}.swatch.gold{background:var(--gold)}.swatch.green{background:var(--green)}.swatch.red{background:var(--red)}
-.strategy-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:13px}.matrix-wrap{overflow-x:auto}.matrix{width:100%;border-collapse:collapse;min-width:900px;font:10px var(--mono)}.matrix th[data-sort]{cursor:pointer;user-select:none}.matrix th[data-sort]:hover{color:var(--cyan)}.matrix th,.matrix td{padding:11px 9px;border-bottom:1px solid #304b58;text-align:right;white-space:nowrap}.matrix th:first-child,.matrix td:first-child{text-align:left}.matrix th{font:7px var(--pixel);color:var(--muted)}.matrix td:first-child{color:#f0d8a5}.grade{display:inline-block;padding:4px 6px;border:1px solid #45616b;color:var(--gold);font:7px var(--mono)}.sample-note{padding:10px 13px;border-top:1px solid #355260;color:var(--muted);font:9px var(--mono)}.mini-positive{color:var(--green)}.mini-negative{color:var(--red)}.strategy{padding:14px}.strategy-top{display:flex;justify-content:space-between;gap:8px;align-items:start}.strategy-name{font:8px/1.8 var(--pixel);color:#f0d8a5}.status{font:7px var(--pixel);padding:5px 6px;border:1px solid #4b806c;color:var(--green);white-space:nowrap}.strategy-meta{margin:9px 0 11px;color:var(--muted);font:10px var(--mono)}.strategy-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.strategy-stat{padding:8px 7px;background:#10212b;border:1px solid #385965}.strategy-stat span{display:block;color:var(--muted);font:8px var(--mono)}.strategy-stat b{display:block;margin-top:5px;color:var(--gold);font:12px var(--mono)}
-.table-wrap{overflow-x:auto}.trades{width:100%;border-collapse:collapse;min-width:620px;font:10px var(--mono)}.trades th,.trades td{padding:10px 9px;border-bottom:1px solid #304b58;text-align:left;white-space:nowrap}.trades th{font:7px var(--pixel);color:var(--muted)}.trades td{color:var(--ink)}.empty{padding:22px;text-align:center;color:var(--muted);font:10px var(--mono)}
-.footer{padding:18px 0;border-top:1px solid #34505d;color:#829ba2;font:9px var(--mono);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.footer b{color:var(--gold)}
-@media(max-width:1000px){.metrics{grid-template-columns:repeat(2,1fr)}.twocol,.threecol{grid-template-columns:1fr 1fr}.strategy-grid{grid-template-columns:repeat(2,1fr)}.topinner{flex-wrap:wrap;padding:10px 0}.nav{order:3;width:100%}}
-@media(max-width:650px){.data-meta{grid-template-columns:1fr;gap:6px}.data-chip{padding:8px 10px}.data-chip b{font-size:10px}.shell{width:calc(100% - 20px)}.topinner{gap:8px}.brandname{font-size:11px}.live{margin-left:auto;font-size:7px}.nav{overflow-x:auto;flex-wrap:nowrap}.nav a{white-space:nowrap;padding:10px 9px;font-size:7px}.hero{display:block}.daystamp{display:inline-block;text-align:left;margin-top:9px}.metrics{gap:8px}.metric{padding:12px;min-height:100px}.metric .label{font-size:6px}.metric .value{font-size:19px}.twocol,.threecol{grid-template-columns:1fr}.strategy-grid{grid-template-columns:1fr}.matrix{min-width:900px}.panelbody{padding:12px}.panelhead{padding:12px}.paneltitle{font-size:8px}.donut-wrap{min-height:160px}.donut{width:145px}.footer{font-size:8px}}
-body.skin-babylon .hero{background-image:linear-gradient(90deg,#08152be8 0%,#0c1a306b 55%,#08152b30),url('/ASHUR/assets/scene-babylon.svg');background-position:center;background-size:cover;background-repeat:no-repeat}</style>
-<style id="ashur-skin-1">body{background:#090f20;color:#f8e5bd;background-image:radial-gradient(ellipse at 50% 0%,#244b82 0,transparent 55%),linear-gradient(#0b1730,#101a2b 60%,#090f20)}body:before{content:"";position:fixed;inset:0;z-index:-1;opacity:.28;background:linear-gradient(180deg,transparent 55%,#07101e 100%),repeating-linear-gradient(90deg,transparent 0 47px,#d6a64a18 48px 50px),linear-gradient(90deg,#111c36,#172d50 20%,#111c36 40%,#1a3155 60%,#111c36 80%)}.topbar{background:linear-gradient(180deg,#08152c,#10264a 70%,#081326);border-bottom:5px ridge #d9a94e;box-shadow:0 7px 0 #050914,0 0 28px #d69b3c55}.topinner{min-height:88px}.brandname{color:#ffe2a0}.sig{border:2px solid #e6b858;box-shadow:0 0 0 3px #392a18,0 0 18px #d7a64b88}.hero{min-height:250px;align-items:end;padding:26px 24px;margin:14px 0 22px;border:7px ridge #d5a24b;outline:2px solid #523c23;box-shadow:0 10px 0 #050914,inset 0 0 0 4px #5a472c;background:linear-gradient(90deg,#08152beF 0%,#0c1a30b8 45%,#08152b55),linear-gradient(0deg,#07101e 0%,transparent 55%),radial-gradient(circle at 75% 22%,#e7bb5d 0 2px,transparent 3px),linear-gradient(135deg,#244d7d,#10294d 48%,#09182f);position:relative;overflow:hidden}.hero:after{content:"";position:absolute;right:3%;bottom:0;width:48%;height:92%;opacity:.75;background:linear-gradient(180deg,transparent 0 15%,#081326 15% 100%);clip-path:polygon(0 100%,0 42%,8% 42%,8% 30%,17% 30%,17% 20%,25% 20%,25% 9%,32% 9%,32% 0,40% 0,40% 20%,48% 20%,48% 34%,60% 34%,60% 15%,70% 15%,70% 29%,80% 29%,80% 44%,100% 44%,100% 100%);border-top:3px solid #d9a94e;filter:drop-shadow(0 0 10px #d9a94e)}.hero>*{position:relative;z-index:1}.daystamp{border:4px double #e0b35f;background:#0b1a31;box-shadow:4px 4px 0 #050914, inset 0 0 0 3px #6e4e28}.panel{background:linear-gradient(145deg,#1b3455,#101f39);border:5px ridge #c99643;box-shadow:5px 6px 0 #050914,0 0 0 2px #4b351f,inset 0 0 0 2px #f0ce83}.panel:before{inset:7px;border:1px solid #f0ce8370;opacity:.8}.panelhead{background:linear-gradient(90deg,#6b4824,#1d3451 40%,#6b4824);border-bottom:3px ridge #d7a64b;padding:14px 18px}.paneltitle{color:#ffe2a0}.tag{border:2px solid #d5a24b;background:#0a1a32;color:#f8d88f}.metric{background:linear-gradient(135deg,#24466b,#101c32);padding:20px;min-height:130px}.metric .value{color:#ffd16c;text-shadow:2px 2px #4d2d11}.data-chip{border:3px double #b9853c;background:#10213a;box-shadow:3px 3px 0 #050914}.strategy{border:3px ridge #c99643;background:linear-gradient(145deg,#213e60,#101d34)}.strategy-stat{border:2px solid #87612f;background:#0c1b30}.strategy-name{color:#ffe2a0}.matrix th,.trades th{color:#f0c96f}.matrix td,.trades td{border-color:#6d5634}.footer{border-top:5px ridge #c99643;background:#0b1a31;padding:24px;margin-top:20px;color:#d7bb83}.skin-dock{background:#0a1730;border:3px ridge #d2a04d;box-shadow:0 5px 0 #050914;padding:8px;display:flex;gap:7px;justify-content:center;flex-wrap:wrap}.skin-dock a{border:2px solid #78572d;padding:7px 10px;color:#e9c77f;font:8px var(--pixel);background:#132849}.skin-dock a.active{background:#e0b45e;color:#1b1b24;border-color:#fff0bd}.strategy-grid{gap:15px}.panel.metric{border-width:6px}.skin-dock{margin:0 auto 12px}.skin-label{align-self:center;padding:0 8px;color:#aeb9c8;font:7px var(--pixel)}@media(max-width:650px){.skin-dock{gap:5px;padding:6px}.skin-dock a{font-size:6px;padding:7px 6px}.skin-label{width:100%;text-align:center;padding:4px}}</style><style id="ashur-layout-wall-html">.metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.strategy-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.panelhead:after{content:"✦  ✦  ✦";color:#d9a94e;font-size:12px;letter-spacing:8px}.hero h1{max-width:620px}.footer:after{content:"𒀭 𒆠 𒈗 𒀸";color:#d9a94e;letter-spacing:8px}@media(max-width:1000px){.strategy-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:650px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.strategy-grid{grid-template-columns:1fr}.threecol{grid-template-columns:1fr}.panelhead:after{display:none}}</style><style id="ashur-data-trust-fix">.live.stale,.live.mismatch{border-color:#ed7774;color:#ed7774;background:#351c25}.live.stale .dot,.live.mismatch .dot{background:#ed7774;box-shadow:0 0 10px #ed7774}.live.stale .dot{animation:none}</style></head>
-<body class="skin-babylon">
-<header class="topbar"><div class="shell topinner">
-<a class="brand" href="index.html"><span class="sig"><svg viewBox="0 0 40 40"><path d="M20 1l5 10 11-5-5 11 8 3-8 4 5 11-11-5-5 9-5-9-11 5 5-11-8-4 8-3-5-11 11 5z" fill="#e4b86a" stroke="#fff0c2" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 9l4 8 8 3-8 4-4 8-4-8-8-4 8-3z" fill="#65d8d0" stroke="#65d8d0" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="brandname">ASHUR<small>THE WALL · PIXEL TRADING TERMINAL</small></span></a>
-<nav class="nav"><a href="#overview">OVERVIEW</a><a href="#charts">ANALYTICS</a><a href="#strategies">STRATEGIES</a><a href="#trades">TRADES</a></nav>
-<div class="live"><i class="dot"></i><span id="feed-status">PAPER ONLY · CONNECTING</span></div>
-</div><nav class="skin-dock shell" aria-label="Выбор оформления"><span class="skin-label">CHOOSE YOUR REALM</span><a href="wall-variants/01-babylon-inventory.html" class="active" aria-current="page">01 · BABYLON</a><a href="wall-variants/02-arcade-dendy.html">02 · CASTLE</a><a href="wall-variants/03-assyrian-royal.html">03 · ARCADE</a><a href="wall-variants/04-neon-night-market.html">04 · BAZAAR</a><a href="wall-variants/05-obsidian-analytics.html">05 · NEON</a></nav></header>
-<main class="shell" id="overview">
-<div class="hero"><div><div class="eyebrow">ASHUR / THE WALL / COMMAND CENTER</div><h1>СТЕНА ТОРГОВОЙ ИМПЕРИИ</h1><div class="subtitle">30-DAY PAPER EXPERIMENT · BASELINE V2 · READ-ONLY</div><div class="data-meta" aria-label="Data timestamps"><div class="data-chip"><span>SNAPSHOT PUBLISHED</span><b id="snapshot-time">WAITING FOR DATA</b></div><div class="data-chip"><span>WORKER DATA UPDATED</span><b id="worker-time">WAITING FOR DATA</b></div><div class="data-chip"><span>EXPERIMENT STARTED · DATA FROM</span><b id="experiment-time">WAITING FOR DATA</b></div><div class="data-chip"><span>HISTORY CAPTURE STARTED</span><b id="history-time">WAITING FOR DATA</b></div></div></div><div class="daystamp"><strong>BASELINE V2</strong><span id="updated">PAPER ONLY · 6 STRATEGIES</span></div></div>
-<section class="grid metrics">
-<article class="panel metric"><div class="label">TOTAL EQUITY</div><div class="value" id="total-equity">—</div><div class="foot">USDT · 6 ISOLATED ACCOUNTS</div></article>
-<article class="panel metric"><div class="label">NET P&amp;L</div><div class="value" id="net-pnl">—</div><div class="foot" id="pnl-foot">SINCE BASELINE</div></article>
-<article class="panel metric"><div class="label">CLOSED TRADES</div><div class="value" id="closed-trades">—</div><div class="foot" id="trades-foot">SQLITE LEDGER</div></article>
-<article class="panel metric"><div class="label">OPEN POSITIONS</div><div class="value" id="open-positions">—</div><div class="foot" id="positions-foot">PAPER PORTFOLIO</div></article>
+:root{--night:#151a31;--ink:#f7e8c5;--muted:#c3a982;--gold:#f1c66f;--gold2:#a86d37;--cyan:#64d8d0;--green:#8de0a2;--red:#ef7775;--stone:#5b3540;--panel:#18273a;--deep:#0b1424;--pixel:"Press Start 2P",monospace;--mono:"IBM Plex Mono",monospace;--display:"Pixelify Sans",monospace}
+*{box-sizing:border-box}html{background:#11182a;scroll-behavior:smooth}body{margin:0;color:var(--ink);font:13px/1.5 var(--mono);background:radial-gradient(ellipse at 50% 0,#784b53 0,transparent 44%),linear-gradient(#1b2036,#182339 38%,#0c1424 100%);min-height:100vh}
+a{color:inherit;text-decoration:none}.wrap{width:min(1360px,calc(100% - 32px));margin:auto}
+.top{height:68px;background:linear-gradient(#101a2c,#111b2c);border-bottom:4px ridge #bb884b;box-shadow:0 5px 0 #080e19;position:relative;z-index:5}
+.topin{height:100%;display:flex;align-items:center;justify-content:space-between;gap:20px}.brand{display:flex;align-items:center;gap:12px;color:#ffe1a0}.brand-mark{width:39px;height:39px;border:3px ridge #e7b960;background:#35283a;display:grid;place-items:center;color:#ffe09a}.brand-mark svg{width:32px;height:32px;image-rendering:pixelated}.brand-name{font:12px var(--pixel);letter-spacing:1px}.brand-name small{display:block;margin-top:7px;font:9px var(--mono);letter-spacing:2px;color:#b5b6aa}.nav{display:flex;gap:7px}.nav a{padding:9px 12px;border:2px solid #735637;background:#17273a;color:#d7c29c;font:8px var(--pixel);box-shadow:2px 2px #080e19}.nav a.active{background:#d2a354;color:#241b25;border-color:#ffe1a0}.status{border:2px solid #4e8c76;background:#102c32;padding:8px 10px;color:var(--green);font:8px var(--pixel);white-space:nowrap}.status i{display:inline-block;width:7px;height:7px;background:var(--green);box-shadow:0 0 9px var(--green);margin-right:7px}
+main{padding:18px 0 42px}.scene{height:315px;position:relative;overflow:hidden;border:7px ridge #d4a052;outline:2px solid #4b3026;box-shadow:0 9px 0 #070d17,inset 0 0 0 4px #2c1d22;margin-bottom:17px;background:#3c3548}
+.scene svg{width:100%;height:100%;display:block;image-rendering:pixelated;shape-rendering:crispEdges}.scene-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,15,31,.08) 0%,rgba(9,15,31,.03) 48%,rgba(9,15,31,.46) 100%),linear-gradient(0deg,rgba(7,13,24,.65),transparent 48%);pointer-events:none}
+.scene-title{position:absolute;right:28px;top:28px;width:min(42%,480px);text-align:right;text-shadow:3px 3px #261b2a,0 0 12px #101629}.eyebrow{font:8px var(--pixel);color:#75e0d4;letter-spacing:2px}.scene-title h1{margin:12px 0 6px;color:#ffe1a0;font:clamp(22px,3vw,39px)/1.3 var(--pixel);letter-spacing:2px;text-shadow:4px 4px #4b2c2e,0 0 18px #ffcc75}.scene-title p{margin:0;color:#f5d9ad;font:11px var(--mono)}.scene-seal{display:inline-block;margin-top:18px;border:3px double #e5bd70;padding:7px 12px;background:#1a273bcc;color:#f8d98e;font:8px var(--pixel)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}.frame{position:relative;min-width:0;background:linear-gradient(145deg,#263c4d,#142638 70%);border:5px ridge #c8954e;box-shadow:inset 0 0 0 3px #172031,0 5px 0 #070d16,0 0 0 1px #4e382b}.frame:before{content:"";position:absolute;inset:5px;border:1px solid #e5be78;opacity:.35;pointer-events:none}.metric{padding:14px 16px;min-height:100px}.metric .label{font:7px/1.8 var(--pixel);color:#c9b894;min-height:26px}.metric strong{display:block;margin-top:8px;color:#ffe09a;font:700 clamp(18px,2.1vw,27px) var(--mono);letter-spacing:-1px;overflow-wrap:anywhere}.metric small{display:block;margin-top:4px;color:#a7c3b7;font:10px var(--mono)}
+.sectionhead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 15px;background:linear-gradient(90deg,#563b32,#26374a 42%,#563b32);border-bottom:4px ridge #b98547}.sectionhead h2{margin:0;color:#ffe1a0;font:9px var(--pixel);letter-spacing:.4px}.sectionhead span{color:#70d9d1;font:8px var(--pixel)}.strategybox{margin-bottom:14px}.strategies{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:11px;background:linear-gradient(135deg,#101d30,#342b32)}.strategy{min-width:0;padding:10px 8px 9px;background:linear-gradient(150deg,#294355,#17283a);border:4px ridge #bd8c4b;box-shadow:inset 0 0 0 2px #101a2b,3px 4px #080e17;text-align:center;position:relative}.strategy:after{content:"";position:absolute;left:7px;right:7px;top:5px;height:1px;background:#f4d38c55}.sprite{height:46px;display:grid;place-items:center;margin-bottom:5px}.sprite svg{width:42px;height:42px;image-rendering:pixelated;filter:drop-shadow(2px 2px #101827)}.strategy h3{min-height:32px;margin:4px 0 5px;color:#ffe1a0;font:7px/1.7 var(--pixel);overflow-wrap:anywhere}.strategy .symbol{color:#8ed8d0;font:10px var(--mono)}.strategy .ret{margin:6px 0 3px;font:700 13px var(--mono)}.strategy .meta{font:9px var(--mono);color:#b9c4b7}.strategy .grade{display:block;margin-top:7px;padding:4px 3px;border-top:1px solid #b68a53;color:#e1c38a;font:7px var(--mono);overflow-wrap:anywhere}
+.content{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(270px,.8fr);gap:12px;margin-bottom:14px}.panelbody{padding:12px 14px}.chart{display:block;width:100%;height:auto;min-height:190px}.chart text{font:10px var(--mono);fill:#a8b9b3}.legend{display:flex;flex-wrap:wrap;gap:15px;margin-top:7px;color:#aebcb4;font:9px var(--mono)}.legend b{color:var(--cyan)}.trade-list{width:100%;border-collapse:collapse;font:10px var(--mono)}.trade-list th,.trade-list td{padding:10px 7px;border-bottom:1px solid #51616a;text-align:left;white-space:nowrap}.trade-list th{font:7px var(--pixel);color:#d5bb8a}.trade-list td{color:#f0e3c8}.trade-list .empty{text-align:center;color:#b9b09c;padding:22px}
+.lower{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}.smallpanel .panelbody{min-height:125px}.statline{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #43565b;color:#bdc6b5;font:10px var(--mono)}.statline b{color:#f2d18d}.footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:17px 2px 0;color:#a69b83;font:9px var(--mono)}.footer strong{color:#e8c37d}
+.pos{color:var(--green)!important}.neg{color:var(--red)!important}.muted{color:#b2b5a9}
+@media(max-width:980px){.strategies{grid-template-columns:repeat(3,minmax(0,1fr))}.content{grid-template-columns:1fr 1fr}.lower{grid-template-columns:1fr 1fr}.scene-title{width:47%}}
+@media(max-width:650px){.wrap{width:calc(100% - 16px)}.top{height:auto;min-height:60px}.topin{padding:8px 0;flex-wrap:wrap;gap:8px}.brand-mark{width:32px;height:32px}.brand-name{font-size:10px}.status{font-size:7px;margin-left:auto}.nav{order:3;width:100%;overflow-x:auto}.nav a{font-size:6px;padding:8px 9px;white-space:nowrap}.scene{height:235px;border-width:5px}.scene-title{top:8px;right:8px;width:38%;padding:6px;background:linear-gradient(135deg,rgba(16,25,43,.8),rgba(16,25,43,.28));border:1px solid rgba(231,190,120,.55)}.scene-title h1{font-size:16px}.scene-title p{font-size:8px}.scene-seal{font-size:5px;padding:5px 7px}.scene svg{object-position:left center}.scene-title h1{font-size:18px}.scene-title p{display:none}.eyebrow{font-size:5px;letter-spacing:1px}.scene-seal{display:none}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric{padding:10px;min-height:90px}.metric .label{font-size:6px}.metric strong{font-size:17px}.metric small{font-size:9px}.strategies{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:8px}.strategy{padding:9px 6px}.strategy h3{font-size:6px}.content,.lower{grid-template-columns:1fr}.sectionhead h2{font-size:7px}.panelbody{padding:9px}.trade-list{min-width:530px}.trade-scroll{overflow-x:auto}.footer{font-size:8px}}
+</style>
+<style id="ashur-2-brand-overrides">
+body{font-size:14px}
+.brand-name small{font-size:10px}
+.nav a{font-size:8px}
+.metric .label{font-size:8px}
+.sectionhead h2{font-size:10px}
+.strategy h3{font-size:8px}
+.strategy .meta,.strategy .symbol{font-size:11px}
+.trade-list{font-size:12px}
+.trade-list th{font-size:8px}
+.statline{font-size:12px}
+.footer{font-size:10px}
+.charts-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.chartpanel{min-width:0}
+.chartpanel .chart{min-height:190px}
+.status.stale{border-color:#ef7775;color:#ef7775;background:#351d29}
+.status.stale i{background:#ef7775;box-shadow:0 0 9px #ef7775}
+@media(max-width:980px){.charts-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.charts-grid{grid-template-columns:1fr}.metric .label{font-size:7px}.strategy h3{font-size:7px}.strategy .meta,.strategy .symbol{font-size:10px}.trade-list{font-size:11px}.sectionhead h2{font-size:8px}.statline{font-size:11px}}
+</style></head>
+<body>
+<header class="top"><div class="wrap topin">
+<a class="brand" href="index.html"><span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M18 14L3 8l8 9-8 2 13 4M22 14l15-6-8 9 8 2-13 4" fill="#d9a75c" stroke="#ffe1a0" stroke-width="2" shape-rendering="crispEdges"/><circle cx="20" cy="17" r="7" fill="#ffe1a0" stroke="#80513b" stroke-width="2"/><path d="M16 24h8v8h-8zM12 33h16" fill="#b77b49" stroke="#ffe1a0" stroke-width="2" shape-rendering="crispEdges"/></svg></span><span class="brand-name">ASHUR<small>THE WALL · PAPER REALM</small></span></a>
+<nav class="nav" aria-label="Разделы"><a href="index.html">МИР</a><a href="#strategies" class="active">СТРАТЕГИИ</a><a href="#ledger">СДЕЛКИ</a><a href="#system">СИСТЕМА</a></nav>
+<div class="status"><i></i><span id="health">PAPER · CHECKING</span></div>
+</div></header>
+<main class="wrap" id="top">
+<section class="scene" aria-label="Вавилонский город и крылатый бык">
+<svg viewBox="0 0 1000 315" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="Детализированный пиксельный Вавилон на закате с зиккуратом и ламассу">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#28365a"/><stop offset=".45" stop-color="#9a5960"/><stop offset=".78" stop-color="#e29a59"/><stop offset="1" stop-color="#f4c477"/></linearGradient>
+<linearGradient id="stone" x2=".1" y2="1"><stop stop-color="#f2cb7b"/><stop offset=".55" stop-color="#bd7948"/><stop offset="1" stop-color="#70413c"/></linearGradient>
+<linearGradient id="bull" x2="0" y2="1"><stop stop-color="#fff0b1"/><stop offset=".45" stop-color="#dba75e"/><stop offset="1" stop-color="#8e543f"/></linearGradient>
+<pattern id="brick" width="32" height="15" patternUnits="userSpaceOnUse"><path d="M0 0H32M0 14H32M16 0V7M0 7H32M6 7V14" stroke="#603d3a" stroke-width="1" opacity=".5"/></pattern>
+</defs>
+<rect width="1360" height="315" fill="url(#sky)"/>
+<rect x="0" y="0" width="1360" height="315" fill="#161e38" opacity=".08"/>
+<rect x="1040" y="35" width="86" height="86" fill="#f8d58b"/><rect x="1050" y="25" width="66" height="10" fill="#f8d58b"/><rect x="1050" y="121" width="66" height="9" fill="#eab56e"/>
+<g fill="#3a3850"><path d="M0 205V140h45v-28h22v42h37v-52h24v-26h25v26h22v103z"/><path d="M230 214V156h44v-31h20v31h32v-62h26v-24h26v24h22v120z"/><path d="M870 210V140h35v-30h24v30h42v-65h25v-23h28v23h20v135z"/><path d="M1160 212V158h44v-35h24v35h28v-70h27v-25h25v25h20v124z"/></g>
+<g fill="#523c50"><path d="M0 229V185h95v-22h50v66zM170 230v-54h60v-27h35v81zM390 230v-48h55v-25h42v73zM780 232v-50h70v-25h34v75zM1030 230v-60h55v-20h35v80z"/></g>
+<!-- ziggurat -->
+<g stroke="#603d3b" stroke-width="3" stroke-linejoin="miter">
+<path fill="#9a5d48" d="M510 247h390v-28h-42v-28h-42v-27h-42v-26h-42v-28h-94v28h-42v26h-42v27h-44v28h-40z"/>
+<path fill="#d18b51" d="M510 247h390v-28h-42v-28h-42v-27h-42v-26h-42v-28h-94v28h-42v26h-42v27h-44v28h-40z" opacity=".35"/>
+<path fill="url(#stone)" d="M570 112h180v12H570zM612 86h96v26h-96zM635 63h50v23h-50zM650 38h20v25h-20z"/>
+<path fill="#f1c477" d="M562 135h202v8H562zM526 164h272v8H526zM486 194h350v8H486zM470 220h390v8H470z"/>
+</g>
+<g fill="#ffe0a0"><rect x="593" y="147" width="12" height="17"/><rect x="625" y="147" width="12" height="17"/><rect x="657" y="147" width="12" height="17"/><rect x="689" y="147" width="12" height="17"/><rect x="721" y="147" width="12" height="17"/><rect x="550" y="178" width="13" height="17"/><rect x="584" y="178" width="13" height="17"/><rect x="618" y="178" width="13" height="17"/><rect x="652" y="178" width="13" height="17"/><rect x="686" y="178" width="13" height="17"/><rect x="720" y="178" width="13" height="17"/><rect x="754" y="178" width="13" height="17"/></g>
+<path d="M0 244H1360V315H0Z" fill="#28283a"/><path d="M0 252H1360" stroke="#e3a75e" stroke-width="5"/><path d="M0 270H1360" stroke="#684044" stroke-width="3"/>
+<!-- palm silhouettes -->
+<g fill="#253b3a"><path d="M100 252V134h10v118zM108 144l-62-40 7-9 70 36zM108 143l52-54 8 7-53 61zM108 139l-8-65 11-2 8 65zM110 142l72-9 2 11-72 10z"/><path d="M1230 254V150h10v104zM1238 158l-52-39 7-9 59 36zM1238 158l47-48 8 8-48 52zM1238 154l-2-57h11l2 57z"/></g>
+<!-- left foreground lamassu body and wings -->
+<g transform="translate(58 63)" stroke="#49303a" stroke-width="5" stroke-linejoin="miter">
+<path fill="#a66b48" d="M28 165L34 95 66 65 160 52 238 68 272 122 260 195 221 220H45Z"/>
+<path fill="url(#bull)" d="M32 154L44 95 78 66 160 58 232 75 260 123 246 190 215 208H53Z"/>
+<!-- far wing -->
+<path fill="#a86e4b" d="M178 75L230 24 279 0 262 35 316 16 287 53 329 44 293 81 313 78 278 113 251 143 215 125Z"/>
+<path fill="#e5b66d" stroke-width="3" d="M214 83L257 35 246 78 292 37 265 89 304 67 268 112 294 102 254 141Z"/>
+<path fill="#71434a" stroke-width="3" d="M228 92L262 67 248 104 280 87 249 121Z"/>
+<!-- head and beard -->
+<path fill="#e9c47d" d="M65 61L78 28 115 9 154 18 177 48 164 90 126 112 85 96Z"/>
+<path fill="#f4d99a" stroke-width="3" d="M75 43L87 15 103 5 111 25 124 4 140 18 157 15 174 42 159 57 91 60Z"/>
+<path fill="#9b5b45" stroke-width="3" d="M81 58L159 55 166 99 145 137 111 143 86 111Z"/>
+<path fill="#e6b86f" stroke-width="3" d="M91 65L150 63 145 96 123 112 99 99Z"/>
+<path fill="#362b38" stroke="none" d="M98 63h14v8H98zM139 62h12v8h-12z"/>
+<path fill="#f5df9e" stroke="none" d="M102 65h5v4h-5zM143 64h4v4h-4z"/>
+<path fill="#5a3440" stroke="none" d="M119 85h21v5h-21zM115 91h26v5h-26zM111 98h28v5h-28zM107 105h30v5h-30zM104 112h30v5h-30z"/>
+<!-- horn -->
+<path fill="#f6d990" d="M88 23L62 1 70 34 85 45Z"/>
+<path fill="#f6d990" d="M151 22L177 0 169 36 154 45Z"/>
+<!-- front wing -->
+<path fill="#c58b55" d="M46 83L13 38 0 6 33 28 23 0 64 35 59 4 91 49 104 79 89 133Z"/>
+<path fill="#f1c878" stroke-width="3" d="M30 58L10 18 44 49 34 17 66 56 61 31 85 75 75 120Z"/>
+<path fill="#815044" stroke-width="3" d="M43 82L65 69 62 105 81 88 75 120 57 134Z"/>
+<!-- legs -->
+<path fill="#b77a4e" d="M65 164H104L101 216H66Z M177 160H212L226 216H190Z"/>
+<path fill="#f0c579" stroke-width="3" d="M65 197H105V216H59Z M188 197H226L235 216H188Z"/>
+<path fill="#55353d" stroke-width="2" d="M59 214h48v9H59zM186 214h52v9h-52z"/>
+<!-- chest harness and rosette -->
+<path fill="none" stroke="#f4d58d" stroke-width="7" d="M66 128L205 125M78 145L195 143"/>
+<path fill="#f4d58d" stroke-width="2" d="M135 119l8 10-8 10-8-10zM135 124h14v10h-14z"/>
+<path fill="#684044" stroke-width="2" d="M52 154h183v8H52z"/>
+</g>
+<!-- foreground market buildings -->
+<g stroke="#52313a" stroke-width="3">
+<path fill="#7b4c45" d="M870 248v-65h45v-23h30v23h38v65z"/><path fill="#d99a5a" d="M864 184h128v10H864z"/><path fill="#2d2c42" d="M891 208h18v40h-18zM936 208h18v40h-18z"/>
+<path fill="#704349" d="M1005 248v-54h58v-24h26v24h42v54z"/><path fill="#e0a45e" d="M1000 192h139v9h-139z"/><path fill="#2b2a40" d="M1021 211h18v37h-18zM1080 211h18v37h-18z"/>
+<path fill="#9a5c45" d="M1150 250v-75h62v-28h35v28h40v75z"/><path fill="#e8b66c" d="M1145 174h147v9h-147z"/>
+</g>
+<!-- stars / hanging lights -->
+<g fill="#ffe0a0"><rect x="368" y="52" width="4" height="4"/><rect x="445" y="94" width="3" height="3"/><rect x="810" y="52" width="4" height="4"/><rect x="930" y="22" width="3" height="3"/><rect x="1190" y="70" width="4" height="4"/><rect x="332" y="155" width="3" height="3"/></g>
+<g stroke="#e7b46d" stroke-width="2" fill="none"><path d="M0 36H360M0 36v22M360 36v22"/><path d="M820 0v55M820 55l-7 13h14z"/><path d="M1270 0v45M1270 45l-7 13h14z"/></g>
+<g fill="#ffe09a"><rect x="353" y="53" width="12" height="14"/><rect x="814" y="68" width="12" height="13"/><rect x="1264" y="58" width="12" height="13"/></g>
+
+<!-- additional pixel-relief details: Lamassu feathers, ceremonial harness, masonry -->
+<g transform="translate(58 63)" shape-rendering="crispEdges">
+<g fill="#f7d995" stroke="#6b4140" stroke-width="2">
+<rect x="17" y="45" width="8" height="7"/><rect x="26" y="55" width="8" height="7"/><rect x="35" y="65" width="8" height="7"/>
+<rect x="185" y="27" width="12" height="6"/><rect x="199" y="21" width="12" height="6"/><rect x="213" y="15" width="12" height="6"/>
+<rect x="229" y="9" width="12" height="6"/><rect x="245" y="5" width="12" height="6"/>
+<rect x="202" y="42" width="13" height="6"/><rect x="218" y="36" width="13" height="6"/><rect x="234" y="30" width="13" height="6"/>
+<rect x="249" y="25" width="13" height="6"/><rect x="264" y="20" width="13" height="6"/>
+<rect x="202" y="58" width="13" height="6"/><rect x="218" y="52" width="13" height="6"/><rect x="234" y="46" width="13" height="6"/>
+<rect x="249" y="41" width="13" height="6"/><rect x="264" y="36" width="13" height="6"/>
+<rect x="17" y="78" width="9" height="6"/><rect x="29" y="88" width="9" height="6"/><rect x="41" y="98" width="9" height="6"/>
+<rect x="53" y="108" width="9" height="6"/><rect x="65" y="118" width="9" height="6"/>
+<rect x="91" y="119" width="7" height="7"/><rect x="103" y="125" width="7" height="7"/><rect x="115" y="129" width="7" height="7"/><rect x="127" y="129" width="7" height="7"/><rect x="139" y="125" width="7" height="7"/>
+</g>
+<g fill="#75434a"><rect x="89" y="74" width="5" height="5"/><rect x="101" y="77" width="5" height="5"/><rect x="113" y="80" width="5" height="5"/><rect x="125" y="80" width="5" height="5"/><rect x="137" y="77" width="5" height="5"/><rect x="149" y="73" width="5" height="5"/></g>
+<g fill="#f8dfa0"><rect x="79" y="28" width="5" height="5"/><rect x="91" y="18" width="5" height="5"/><rect x="103" y="14" width="5" height="5"/><rect x="115" y="18" width="5" height="5"/><rect x="127" y="17" width="5" height="5"/><rect x="139" y="22" width="5" height="5"/><rect x="151" y="31" width="5" height="5"/></g>
+<path d="M82 151h153M83 158h150M88 165h143" stroke="#f3ce83" stroke-width="2" opacity=".9"/>
+<path d="M75 173h15v18H75zM93 174h15v18H93zM111 175h15v18h-15zM129 175h15v18h-15zM147 174h15v18h-15zM165 173h15v18h-15zM183 172h15v18h-15z" fill="#d69d5e" stroke="#704449" stroke-width="2"/>
+<path d="M69 194h39M186 194h42" stroke="#f4d18a" stroke-width="3"/>
+</g>
+<g opacity=".9" shape-rendering="crispEdges">
+<path d="M470 220h390M486 194h350M526 164h272M562 135h202" stroke="#f2c77d" stroke-width="2"/>
+<path d="M520 237h350M535 210h320M555 181h290M585 151h230" stroke="#70434a" stroke-width="2" stroke-dasharray="8 4"/>
+<g fill="#ffe1a0"><rect x="487" y="232" width="5" height="5"/><rect x="511" y="232" width="5" height="5"/><rect x="535" y="232" width="5" height="5"/><rect x="559" y="232" width="5" height="5"/><rect x="583" y="232" width="5" height="5"/><rect x="607" y="232" width="5" height="5"/><rect x="631" y="232" width="5" height="5"/><rect x="655" y="232" width="5" height="5"/><rect x="679" y="232" width="5" height="5"/><rect x="703" y="232" width="5" height="5"/><rect x="727" y="232" width="5" height="5"/><rect x="751" y="232" width="5" height="5"/><rect x="775" y="232" width="5" height="5"/><rect x="799" y="232" width="5" height="5"/></g>
+</g>
+
+<!-- gatehouse, stepped terraces, hanging gardens and market lanterns -->
+<g shape-rendering="crispEdges" stroke="#573842" stroke-width="3">
+<path fill="#70434a" d="M825 251V183h24v-22h48v22h22v68z"/>
+<path fill="#d99a58" d="M819 181h106v9H819zM842 160h58v7h-58z"/>
+<path fill="#263247" d="M844 204h19v47h-19zM880 204h19v47h-19z"/>
+<path fill="#e8b96f" d="M847 207h13v5h-13zM883 207h13v5h-13z"/>
+<path fill="#5d3c46" d="M927 251v-57h32v-20h24v20h17v57z"/>
+<path fill="#e7b46b" d="M922 191h83v8h-83z"/>
+<path fill="#273149" d="M940 211h13v40h-13zM976 211h13v40h-13z"/>
+</g>
+<g fill="#f4ca7d" shape-rendering="crispEdges">
+<rect x="830" y="171" width="5" height="5"/><rect x="843" y="171" width="5" height="5"/><rect x="856" y="171" width="5" height="5"/><rect x="869" y="171" width="5" height="5"/><rect x="882" y="171" width="5" height="5"/><rect x="895" y="171" width="5" height="5"/>
+<rect x="934" y="202" width="5" height="5"/><rect x="947" y="202" width="5" height="5"/><rect x="960" y="202" width="5" height="5"/><rect x="973" y="202" width="5" height="5"/><rect x="986" y="202" width="5" height="5"/>
+<rect x="850" y="220" width="4" height="4"/><rect x="886" y="220" width="4" height="4"/><rect x="946" y="223" width="4" height="4"/><rect x="982" y="223" width="4" height="4"/>
+</g>
+<g stroke="#69434a" stroke-width="2" fill="none" shape-rendering="crispEdges">
+<path d="M832 247h87M929 247h69M835 235h80M935 234h61"/>
+<path d="M826 157h94M837 150h72M847 143h52"/>
+</g>
+<g fill="#f6ce83" shape-rendering="crispEdges">
+<rect x="818" y="141" width="6" height="6"/><rect x="827" y="135" width="6" height="6"/><rect x="836" y="129" width="6" height="6"/>
+<rect x="845" y="123" width="6" height="6"/><rect x="854" y="117" width="6" height="6"/>
+<rect x="905" y="143" width="6" height="6"/><rect x="914" y="137" width="6" height="6"/><rect x="923" y="131" width="6" height="6"/>
+</g>
+<!-- hanging garden terraces -->
+<g shape-rendering="crispEdges">
+<path d="M300 230h70v-8h-70zM315 219h42v-7h-42zM328 209h20v-6h-20z" fill="#7b4a48" stroke="#4b3541" stroke-width="2"/>
+<path d="M304 220h62M319 211h34M331 202h15" stroke="#dca45f" stroke-width="3"/>
+<g fill="#344c3e"><rect x="306" y="211" width="6" height="8"/><rect x="319" y="204" width="6" height="8"/><rect x="332" y="197" width="6" height="8"/><rect x="345" y="204" width="6" height="8"/><rect x="358" y="211" width="6" height="8"/></g>
+<g fill="#d8a35f"><rect x="304" y="227" width="4" height="5"/><rect x="315" y="227" width="4" height="5"/><rect x="326" y="227" width="4" height="5"/><rect x="337" y="227" width="4" height="5"/><rect x="348" y="227" width="4" height="5"/><rect x="359" y="227" width="4" height="5"/></g>
+</g>
+
+<!-- handcrafted pixel-art pass: layered Lamassu plumage, ceremonial relief, city masonry -->
+<g transform="translate(58 63)" shape-rendering="crispEdges">
+  <!-- layered wing feathers -->
+  <g stroke="#674047" stroke-width="2">
+    <path fill="#f2cf83" d="M181 72l43-37 17-7-23 35 33-20-24 37 34-18-27 38-27 20z"/>
+    <path fill="#d99e5d" d="M191 87l40-31-18 34 37-22-24 38 31-17-29 38-32 11z"/>
+    <path fill="#f5d58d" d="M201 99l31-23-14 29 29-18-20 31-26 13z"/>
+    <path fill="#b87a4f" d="M214 115l27-18-14 27 25-15-23 31-24 4z"/>
+    <path fill="#f4d18a" d="M16 48l-8-26 24 29-9-28 29 35-10-24 27 38-8 29-17 17z"/>
+    <path fill="#dba25e" d="M26 76L13 44l29 32-8-21 30 34-12 27-17 12z"/>
+  </g>
+  <g fill="#ffe7aa" stroke="#8a5944" stroke-width="1.5">
+    <rect x="204" y="52" width="7" height="7"/><rect x="218" y="44" width="7" height="7"/><rect x="233" y="37" width="7" height="7"/>
+    <rect x="218" y="69" width="7" height="7"/><rect x="234" y="61" width="7" height="7"/><rect x="250" y="53" width="7" height="7"/>
+    <rect x="230" y="87" width="7" height="7"/><rect x="246" y="79" width="7" height="7"/><rect x="261" y="72" width="7" height="7"/>
+    <rect x="244" y="105" width="7" height="7"/><rect x="259" y="97" width="7" height="7"/>
+    <rect x="22" y="58" width="6" height="6"/><rect x="35" y="68" width="6" height="6"/><rect x="48" y="78" width="6" height="6"/>
+    <rect x="33" y="43" width="6" height="6"/><rect x="47" y="54" width="6" height="6"/><rect x="61" y="66" width="6" height="6"/>
+  </g>
+  <!-- forehead crown relief and eyes -->
+  <path d="M77 47h88M83 53h76M91 59h62" stroke="#fff0bd" stroke-width="2"/>
+  <path d="M88 73h22M137 72h20" stroke="#fff0bd" stroke-width="2"/>
+  <path d="M112 83h32M116 89h25" stroke="#e9bd76" stroke-width="2"/>
+  <g fill="#f8dda0" stroke="#8c5841" stroke-width="2">
+    <rect x="96" y="119" width="8" height="8"/><rect x="108" y="124" width="8" height="8"/><rect x="120" y="127" width="8" height="8"/><rect x="132" y="127" width="8" height="8"/><rect x="144" y="123" width="8" height="8"/><rect x="156" y="118" width="8" height="8"/>
+    <rect x="74" y="149" width="8" height="7"/><rect x="89" y="149" width="8" height="7"/><rect x="104" y="149" width="8" height="7"/><rect x="119" y="149" width="8" height="7"/><rect x="134" y="149" width="8" height="7"/><rect x="149" y="149" width="8" height="7"/><rect x="164" y="149" width="8" height="7"/><rect x="179" y="149" width="8" height="7"/><rect x="194" y="149" width="8" height="7"/>
+  </g>
+  <!-- engraved chest bands and rosette -->
+  <path d="M65 137h142M72 143h130M62 166h175" stroke="#ffe1a0" stroke-width="2"/>
+  <path d="M130 116l10 12-10 12-10-12zM130 120v16M122 128h16" fill="#e9bd76" stroke="#6b4140" stroke-width="2"/>
+  <!-- carved leg bands -->
+  <path d="M66 188h39M188 188h34M63 201h43M189 201h43" stroke="#f4d18a" stroke-width="3"/>
+  <path d="M72 207h8M86 207h8M194 207h8M208 207h8" stroke="#6e4140" stroke-width="3"/>
+</g>
+<!-- brick courses and warm windows across the Babylon skyline -->
+<g shape-rendering="crispEdges" opacity=".95">
+  <g stroke="#6b4140" stroke-width="2" fill="none">
+    <path d="M380 248h210M400 238h178M422 228h154M448 218h126M476 207h100"/>
+    <path d="M390 253h195M412 243h166M435 233h145M457 223h122"/>
+    <path d="M872 246h124M1006 246h134M875 235h116M1010 235h128"/>
+  </g>
+  <g fill="#ffd58a">
+    <rect x="395" y="224" width="7" height="9"/><rect x="418" y="224" width="7" height="9"/><rect x="441" y="224" width="7" height="9"/>
+    <rect x="464" y="224" width="7" height="9"/><rect x="487" y="224" width="7" height="9"/><rect x="510" y="224" width="7" height="9"/>
+    <rect x="533" y="224" width="7" height="9"/><rect x="556" y="224" width="7" height="9"/>
+    <rect x="892" y="205" width="7" height="10"/><rect x="915" y="205" width="7" height="10"/><rect x="938" y="205" width="7" height="10"/>
+    <rect x="1022" y="209" width="7" height="10"/><rect x="1047" y="209" width="7" height="10"/><rect x="1072" y="209" width="7" height="10"/>
+  </g>
+</g>
+<!-- distant stepped temple silhouettes and hanging garden foliage -->
+<g shape-rendering="crispEdges">
+  <path d="M280 243v-42h18v-13h19v13h19v42z" fill="#68424a" stroke="#49313d" stroke-width="3"/>
+  <path d="M275 200h67v6h-67M289 185h42v6h-42" fill="#d29a60" stroke="#5b3b43" stroke-width="2"/>
+  <path d="M294 177h5v8h-5M311 177h5v8h-5M328 177h5v8h-5" fill="#f7d18a"/>
+  <path d="M302 244v-20h5v20M319 244v-20h5v20" stroke="#f3c57b" stroke-width="3"/>
+  <g fill="#385044" stroke="#273c3b" stroke-width="2">
+    <path d="M345 233l-17-21 8-1 13 13 4-20 6 3-2 20 17-13 4 7-19 18z"/>
+    <path d="M365 236l-11-17 7-1 10 10 4-17 6 3-2 17 13-10 4 6-15 15z"/>
+  </g>
+  <g fill="#e8b56f"><rect x="348" y="231" width="4" height="8"/><rect x="368" y="232" width="4" height="8"/></g>
+</g>
+<!-- suspended market lamps -->
+<g shape-rendering="crispEdges" stroke="#684047" stroke-width="2">
+  <path d="M332 96v26M350 104v22M1128 102v28" stroke="#e2b06b" stroke-width="2"/>
+  <path d="M326 120h12l-2 13h-8zM344 124h12l-2 13h-8zM1122 128h12l-2 14h-8z" fill="#e9b86d"/>
+  <path d="M329 123h6M347 127h6M1125 131h6" stroke="#fff0b7" stroke-width="2"/>
+</g>
+</svg>
+<div class="scene-shade"></div><div class="scene-title"><div class="eyebrow">MESOPOTAMIA · PAPER REALM</div><h1>ASHUR</h1><p>Стена торговых стратегий</p><span class="scene-seal">ASHUR · BABYLON INVENTORY · 01</span></div>
 </section>
-<section class="grid twocol" id="charts">
-<article class="panel"><div class="panelhead"><div class="paneltitle">EQUITY CURVE / BASELINE → NOW</div><span class="tag">USDT</span></div><div class="panelbody"><svg class="chart" id="equity-chart" viewBox="0 0 720 250" role="img" aria-label="Portfolio equity curve"></svg><div class="legend"><span><b>━━</b> OBSERVED EQUITY</span><span id="equity-range">BASELINE V2</span></div></div></article>
-<article class="panel"><div class="panelhead"><div class="paneltitle">PORTFOLIO ALLOCATION</div><span class="tag">6 ACCOUNTS</span></div><div class="panelbody"><div class="donut-wrap"><svg class="donut" id="allocation-donut" viewBox="0 0 120 120"></svg><div class="donut-legend" id="allocation-legend"></div></div></div></article>
+<section class="metrics" aria-label="Основные показатели">
+<article class="frame metric"><div class="label">TOTAL EQUITY</div><strong id="equity">—</strong><small id="equity-note">PAPER CAPITAL</small></article>
+<article class="frame metric"><div class="label">NET P&amp;L</div><strong id="pnl">—</strong><small id="pnl-note">SINCE BASELINE</small></article>
+<article class="frame metric"><div class="label">DRAWDOWN</div><strong id="drawdown">—</strong><small>OBSERVED FROM HISTORY</small></article>
+<article class="frame metric"><div class="label">WORKER HEALTH</div><strong id="workers">—</strong><small id="worker-note">PROTECTION CHECK</small></article>
 </section>
-<section class="grid threecol">
-<article class="panel"><div class="panelhead"><div class="paneltitle">SYSTEM HEALTH</div><span class="tag">WORKER</span></div><div class="panelbody"><div class="donut-wrap"><svg class="donut" id="health-donut" viewBox="0 0 120 120"></svg><div class="donut-legend" id="health-legend"></div></div></div></article>
-<article class="panel"><div class="panelhead"><div class="paneltitle">STRATEGY P&amp;L</div><span class="tag">BY ACCOUNT</span></div><div class="panelbody"><svg class="chart" id="pnl-chart" viewBox="0 0 420 190" role="img" aria-label="Profit and loss by strategy"></svg><div class="legend"><span><b>━━</b> NET P&amp;L · USDT</span></div></div></article>
-<article class="panel"><div class="panelhead"><div class="paneltitle">TRADE OUTCOMES</div><span class="tag">CLOSED</span></div><div class="panelbody"><div class="donut-wrap"><svg class="donut" id="trades-donut" viewBox="0 0 120 120"></svg><div class="donut-legend" id="trades-legend"></div></div></div></article>
+<section class="frame strategybox" id="strategies">
+<div class="sectionhead"><h2>✦ ШЕСТЬ СТРАТЕГИЙ · SIX STRATEGY RELICS</h2><span id="strategy-status">LOADING</span></div>
+<div class="strategies" id="strategy-grid">
+<div class="strategy"><div class="sprite">♉</div><h3>BNB 15M EMA TREND</h3><div class="symbol">BNB / USDT</div></div>
+<div class="strategy"><div class="sprite">♜</div><h3>BNB 1D DONCHIAN55</h3><div class="symbol">BNB / USDT</div></div>
+<div class="strategy"><div class="sprite">◉</div><h3>BNB 1H DONCHIAN ADX25</h3><div class="symbol">BNB / USDT</div></div>
+<div class="strategy"><div class="sprite">♣</div><h3>BNB 4H ADX TREND</h3><div class="symbol">BNB / USDT</div></div>
+<div class="strategy"><div class="sprite">♨</div><h3>BNB 4H KELTNER ADX</h3><div class="symbol">BNB / USDT</div></div>
+<div class="strategy"><div class="sprite">✦</div><h3>SOL 4H DONCHIAN VOL</h3><div class="symbol">SOL / USDT</div></div>
+</div></section>
+<section class="content">
+<article class="frame">
+<div class="sectionhead"><h2>✦ EQUITY CHRONICLE</h2><span id="history-count">OBSERVED DATA</span></div>
+<div class="panelbody"><svg id="equity-chart" class="chart" viewBox="0 0 720 220" role="img" aria-label="График капитала"><text x="360" y="100" text-anchor="middle">COLLECTING HISTORY</text></svg><div class="legend"><span><b>━━</b> ASHUR EQUITY</span><span><b style="color:#efc16e">┄┄</b> BUY &amp; HOLD BENCHMARK</span></div></div>
+</article>
+<article class="frame" id="ledger">
+<div class="sectionhead"><h2>✦ RECENT TRADES</h2><span id="trade-count">LEDGER</span></div>
+<div class="panelbody trade-scroll"><table class="trade-list"><thead><tr><th>STRATEGY</th><th>PAIR</th><th>P&amp;L</th><th>EXIT</th></tr></thead><tbody id="trade-rows"><tr><td colspan="4" class="empty">WAITING FOR LEDGER</td></tr></tbody></table></div>
+</article>
 </section>
-<section class="panel" id="strategies" style="margin-bottom:13px"><div class="panelhead"><div class="paneltitle">STRATEGY ROOM / SIX GUARDIANS</div><span class="tag">1,000 USDT EACH · PAPER</span></div><div class="panelbody"><div class="grid strategy-grid" id="strategy-grid"></div></div></section>
-<section class="panel" id="compare" style="margin-bottom:13px"><div class="panelhead"><div class="paneltitle">STRATEGY PERFORMANCE MATRIX</div><span class="tag">ALL LEDGER TRADES</span></div><div class="matrix-wrap"><table class="matrix"><thead><tr><th data-sort="1">STRATEGY</th><th data-sort="1">RETURN</th><th data-sort="1">MAX DD</th><th data-sort="1">REALIZED</th><th data-sort="1">UNREALIZED</th><th data-sort="1">TRADES</th><th data-sort="1">WIN RATE</th><th data-sort="1">PROFIT FACTOR</th><th data-sort="1">BUY &amp; HOLD</th><th data-sort="1">AVG WIN</th><th data-sort="1">AVG LOSS</th><th data-sort="1">FEES</th><th data-sort="1">EXECUTION</th></tr></thead><tbody id="comparison-rows"><tr><td colspan="13" class="empty">COLLECTING VERIFIED DATA…</td></tr></tbody></table></div><div class="sample-note" id="comparison-note">B&H uses the first verified monitoring snapshot, not experiment start. Trade metrics use the full SQLite ledger; small samples are descriptive only.</div></section>
-<section class="grid threecol" style="margin-bottom:13px">
-<article class="panel metric"><div class="label">BEST CLOSED TRADE</div><div class="value positive" id="best-trade">—</div><div class="foot" id="best-trade-meta">FULL SQLITE LEDGER</div></article>
-<article class="panel metric"><div class="label">WORST CLOSED TRADE</div><div class="value negative" id="worst-trade">—</div><div class="foot" id="worst-trade-meta">FULL SQLITE LEDGER</div></article>
-<article class="panel metric"><div class="label">AVERAGE HOLD TIME</div><div class="value cyan" id="avg-hold">—</div><div class="foot" id="streak-meta">WIN / LOSS STREAKS</div></article>
+<section class="charts-grid" aria-label="Финансовая аналитика">
+<article class="frame chartpanel"><div class="sectionhead"><h2>✦ STRATEGY NET P&amp;L</h2><span>USDT · AFTER COSTS</span></div><div class="panelbody"><svg id="strategy-pnl-chart" class="chart" viewBox="0 0 600 230" role="img" aria-label="Чистый результат стратегий"></svg></div></article>
+<article class="frame chartpanel"><div class="sectionhead"><h2>✦ PORTFOLIO DRAWDOWN</h2><span>OBSERVED HISTORY</span></div><div class="panelbody"><svg id="drawdown-chart" class="chart" viewBox="0 0 600 230" role="img" aria-label="Просадка портфеля"></svg></div></article>
+<article class="frame chartpanel"><div class="sectionhead"><h2>✦ TRADE OUTCOMES</h2><span id="outcome-count">CLOSED TRADES</span></div><div class="panelbody"><svg id="trade-outcome-chart" class="chart" viewBox="0 0 600 230" role="img" aria-label="Соотношение прибыльных и убыточных сделок"></svg></div></article>
 </section>
-<section class="panel" style="margin-bottom:13px"><div class="panelhead"><div class="paneltitle">STRATEGY PERFORMANCE / NORMALIZED RETURN</div><select id="history-range" aria-label="History period" style="background:#10232e;color:var(--cyan);border:1px solid #376d76;padding:7px;font:8px var(--pixel)"><option value="24h">24H</option><option value="7d">7D</option><option value="30d">30D</option><option value="all" selected>ALL</option></select></div><div class="panelbody"><svg class="chart" id="strategy-history-chart" viewBox="0 0 720 250" role="img" aria-label="Normalized strategy performance over time"></svg><div class="legend" id="strategy-history-legend"></div></div></section>
-<section class="panel" style="margin-bottom:13px"><div class="panelhead"><div class="paneltitle">DAILY REALIZED EQUITY CHANGE</div><span class="tag">CLOSED UTC DAYS</span></div><div class="panelbody"><svg class="chart" id="daily-pnl-chart" viewBox="0 0 720 190" role="img" aria-label="Daily change in portfolio equity"></svg><div class="legend" id="daily-pnl-legend">DAILY VALUES APPEAR AFTER A FULL PREVIOUS DAY CLOSE</div></div></section>
-<section class="grid twocol" style="margin-bottom:13px"><article class="panel"><div class="panelhead"><div class="paneltitle">PORTFOLIO DRAWDOWN</div><span class="tag">OBSERVED HISTORY</span></div><div class="panelbody"><svg class="chart" id="drawdown-chart" viewBox="0 0 720 190" role="img" aria-label="Portfolio drawdown from observed equity history"></svg><div class="legend" id="drawdown-legend"><span>MAX DRAWDOWN: COLLECTING HISTORY</span></div></div></article><article class="panel"><div class="panelhead"><div class="paneltitle">REALIZED / UNREALIZED P&amp;L</div><span class="tag">USDT</span></div><div class="panelbody"><svg class="chart" id="realized-chart" viewBox="0 0 420 190" role="img" aria-label="Realized and unrealized P and L by strategy"></svg><div class="legend"><span><b>━━</b> REALIZED</span><span style="color:var(--gold)">━━ UNREALIZED</span></div></div></article></section>
-<section class="grid twocol" id="trades">
-<article class="panel"><div class="panelhead"><div class="paneltitle">CLOSED TRADE HISTORY</div><span class="tag">SQLITE · LAST 300</span></div><div class="panelbody"><div class="table-wrap"><table class="trades"><thead><tr><th>STRATEGY</th><th>PAIR</th><th>ENTRY → EXIT</th><th>NET P&amp;L</th><th>REASON</th><th>CLOSED UTC</th></tr></thead><tbody id="trade-rows"><tr><td colspan="6" class="empty">LOADING LEDGER…</td></tr></tbody></table></div></div></article>
-<article class="panel"><div class="panelhead"><div class="paneltitle">RISK &amp; EXECUTION</div><span class="tag">VERIFIED</span></div><div class="panelbody"><svg class="chart" id="risk-chart" viewBox="0 0 420 190" role="img" aria-label="Risk and execution status"></svg><div class="legend" id="risk-legend"></div></div></article>
+<section class="lower" id="system">
+<article class="frame smallpanel"><div class="sectionhead"><h2>✦ MARKET PULSE</h2></div><div class="panelbody"><div class="statline"><span>OPEN POSITIONS</span><b id="positions">—</b></div><div class="statline"><span>CLOSED TRADES</span><b id="closed">—</b></div><div class="statline"><span>TRADING FEES</span><b id="fees">—</b></div></div></article>
+<article class="frame smallpanel"><div class="sectionhead"><h2>✦ WORKER WATCH</h2></div><div class="panelbody"><div class="statline"><span>LAST WORKER UPDATE</span><b id="worker-time">—</b></div><div class="statline"><span>ERRORS</span><b id="errors">—</b></div><div class="statline"><span>PROTECTION ALERTS</span><b id="protection">—</b></div></div></article>
+<article class="frame smallpanel"><div class="sectionhead"><h2>✦ EXPERIMENT SEAL</h2></div><div class="panelbody"><div class="statline"><span>MODE</span><b>PAPER ONLY</b></div><div class="statline"><span>BASELINE</span><b id="baseline">—</b></div><div class="statline"><span>LAST SNAPSHOT</span><b id="snapshot">—</b></div></div></article>
 </section>
-<div class="footer"><span><b>ASHUR</b> · THE WALL · READ-ONLY PAPER TERMINAL</span><span id="footer-state">WAITING FOR VERIFIED SNAPSHOT</span></div>
+<footer class="footer"><span><strong>ASHUR</strong> · BABYLON INVENTORY · VISUAL REBUILD 01</span><span id="footer-state">WAITING FOR VERIFIED PAPER SNAPSHOT</span></footer>
 </main>
 <script>
-(()=>{
-const $=id=>document.getElementById(id), n=v=>Number(v??0), fmt=v=>n(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}), localStamp=v=>v?new Date(v).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'}):'—', signed=v=>(n(v)>=0?'+':'−')+fmt(Math.abs(n(v))), esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const colors=['#65d8d0','#e4b86a','#65d69a','#8e9ce6','#d18bb5','#78a8d4'];
-function donut(id,center,sub,segments){
- const svg=$(id),circ=2*Math.PI*43;let offset=0;
- const total=segments.reduce((s,x)=>s+x.value,0);
- let rings='<circle class="track" cx="60" cy="60" r="43"/>';
- if(total>0){for(const seg of segments){const len=circ*seg.value/total;rings+='<circle class="arc '+(seg.cls||'')+'" cx="60" cy="60" r="43" stroke="'+seg.color+'" stroke-dasharray="'+len+' '+(circ-len)+'" stroke-dashoffset="'+(-offset)+'"/>';offset+=len;}}
- else rings+='<circle class="arc" cx="60" cy="60" r="43" stroke="#45616b" stroke-dasharray="2 5"/>';
- svg.innerHTML=rings+'<text class="center" x="60" y="57">'+esc(center)+'</text><text class="center-sub" x="60" y="72">'+esc(sub)+'</text>';
-}
-function legend(id,items){$(id).innerHTML=items.map(x=>'<div><i class="swatch" style="background:'+x.color+'"></i>'+esc(x.label)+' <b style="color:#e9e5d6;margin-left:auto">'+esc(x.value)+'</b></div>').join('');}
-function lineChart(id,values,labels,opts={}){
- const svg=$(id),W=720,H=250,L=58,R=18,T=18,B=34,iw=W-L-R,ih=H-T-B;
- if(!values.length){svg.innerHTML='<text x="360" y="120" text-anchor="middle" class="empty">NO OBSERVED DATA</text>';return;}
- let lo=Math.min(...values),hi=Math.max(...values);if(hi===lo){const pad=Math.max(Math.abs(hi)*.002,.5);lo-=pad;hi+=pad;}else{const pad=(hi-lo)*.18;lo-=pad;hi+=pad;}
- const x=i=>L+(values.length===1?iw/2:i*iw/(values.length-1)),y=v=>T+(hi-v)*ih/(hi-lo);
- let s='';for(let j=0;j<5;j++){const yy=T+j*ih/4,val=hi-j*(hi-lo)/4;s+='<line class="gridline" x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'"/><text x="'+(L-8)+'" y="'+(yy+3)+'" text-anchor="end">'+(opts.money?fmt(val):val.toFixed(2))+'</text>';}
- s+='<line class="axis" x1="'+L+'" y1="'+(H-B)+'" x2="'+(W-R)+'" y2="'+(H-B)+'"/>';
- const pts=values.map((v,i)=>x(i)+','+y(v)).join(' ');
- if(values.length>1){s+='<polygon points="'+x(0)+','+(H-B)+' '+pts+' '+x(values.length-1)+','+(H-B)+'" fill="#65d8d0" opacity=".10"/><polyline points="'+pts+'" fill="none" stroke="#65d8d0" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>';}
- values.forEach((v,i)=>s+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="4" fill="#e4b86a" stroke="#0b141d" stroke-width="2"/>');
- const labs=values.length===1?[0]:[0,Math.floor((values.length-1)/2),values.length-1];labs.forEach(i=>s+='<text x="'+x(i)+'" y="'+(H-9)+'" text-anchor="middle">'+esc(labels[i]||'')+'</text>');
- svg.innerHTML=s;
-}
-function barChart(id,accounts){
- const svg=$(id),W=420,H=190,L=118,R=48,T=10,row=24,gap=5,vals=accounts.map(a=>n(a.net_pnl)),max=Math.max(.1,...vals.map(Math.abs));
- let s='';accounts.forEach((a,i)=>{const y=T+i*(row+gap),v=n(a.net_pnl),zero=L+((W-L-R)/2),half=(W-L-R)/2,w=Math.abs(v)/max*(half-8);s+='<text x="'+(L-8)+'" y="'+(y+15)+'" text-anchor="end">'+esc(a.strategy_id.replace(/_/g,' ').replace('BNB ','').replace('SOL ','S '))+'</text><line x1="'+zero+'" y1="'+y+'" x2="'+zero+'" y2="'+(y+row-2)+'" stroke="#56717b"/>';if(v!==0)s+='<rect x="'+(v>=0?zero:zero-w)+'" y="'+(y+4)+'" width="'+Math.max(2,w)+'" height="14" fill="'+(v>=0?'#65d69a':'#ed7774')+'"/>';s+='<text x="'+(W-R+4)+'" y="'+(y+15)+'" fill="'+(v>=0?'#65d69a':'#ed7774')+'" style="font-family:var(--mono);font-size:10px">'+signed(v)+'</text>';});
- svg.innerHTML=s;
-}
-function strategyHistoryChart(history){
- const svg=$('strategy-history-chart'),pts=history?.points||[],range=$('history-range').value;
- const span=range==='24h'?86400000:range==='7d'?7*86400000:range==='30d'?30*86400000:Infinity;
- const now=pts.length?new Date(pts[pts.length-1].generated_at).getTime():Date.now();
- const filtered=pts.filter(p=>now-new Date(p.generated_at).getTime()<=span);
- if(filtered.length<2){svg.innerHTML='<text x="360" y="120" text-anchor="middle" class="empty">COLLECTING SNAPSHOTS · STRATEGY CURVES WILL GROW EVERY 15 MINUTES</text>';$('strategy-history-legend').textContent='WAITING FOR AT LEAST TWO VERIFIED POINTS';return;}
- const ids=(filtered[0].accounts||[]).map(a=>a.strategy_id),base=new Map(filtered[0].accounts.map(a=>[a.strategy_id,n(a.equity)]));
- const series=ids.map((id,i)=>({id,color:colors[i%colors.length],values:filtered.map(p=>{const a=p.accounts.find(x=>x.strategy_id===id);const start=base.get(id);return start>0?(n(a?.equity)/start-1)*100:0;})}));
- const all=series.flatMap(s=>s.values),lo=Math.min(0,...all),hi=Math.max(0,...all),pad=Math.max(.05,(hi-lo)*.16);
- const min=lo-pad,max=hi+pad,W=720,H=250,L=58,R=18,T=18,B=34,iw=W-L-R,ih=H-T-B,x=i=>L+i*iw/(filtered.length-1),y=v=>T+(max-v)*ih/(max-min);
- let out='';for(let j=0;j<5;j++){const v=max-j*(max-min)/4,yy=y(v);out+='<line class="gridline" x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'"/><text x="'+(L-8)+'" y="'+(yy+3)+'" text-anchor="end">'+v.toFixed(2)+'%</text>';}
- for(const s of series){out+='<polyline points="'+s.values.map((v,i)=>x(i)+','+y(v)).join(' ')+'" fill="none" stroke="'+s.color+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';}
- [0,Math.floor((filtered.length-1)/2),filtered.length-1].forEach(i=>out+='<text x="'+x(i)+'" y="'+(H-9)+'" text-anchor="middle">'+esc(new Date(filtered[i].generated_at).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'}))+'</text>');
- svg.innerHTML=out;$('strategy-history-legend').innerHTML=series.map(s=>'<span><b style="color:'+s.color+'">━━</b> '+esc(s.id)+'</span>').join('');
-}
-function enableMatrixSort(){
- const table=document.querySelector('.matrix'),body=table?.tBodies?.[0];if(!body||table.dataset.sortReady)return;table.dataset.sortReady='1';
- let direction=-1;
- table.querySelectorAll('th[data-sort]').forEach((th,index)=>{th.addEventListener('click',()=>{direction*=-1;const rows=Array.from(body.rows);rows.sort((a,b)=>{const av=a.cells[index]?.textContent.trim()||'',bv=b.cells[index]?.textContent.trim()||'';const an=av.includes('∞')?Infinity:Number(av.replace(/[^0-9.-]/g,'')),bn=bv.includes('∞')?Infinity:Number(bv.replace(/[^0-9.-]/g,''));if(Number.isFinite(an)&&Number.isFinite(bn))return(an-bn)*direction;return av.localeCompare(bv)*direction;});rows.forEach(r=>body.appendChild(r));});});
-}
-function tradeQuality(d){
- const stats=d.trade_stats||[],active=stats.filter(s=>n(s.closed_trades)>0);
- const best=active.filter(s=>s.best_trade!==null&&s.best_trade!==undefined).sort((a,b)=>n(b.best_trade)-n(a.best_trade))[0];
- const worst=active.filter(s=>s.worst_trade!==null&&s.worst_trade!==undefined).sort((a,b)=>n(a.worst_trade)-n(b.worst_trade))[0];
- const timed=active.filter(s=>s.average_hold_minutes!==null&&s.average_hold_minutes!==undefined);
- const count=timed.reduce((sum,s)=>sum+n(s.closed_trades),0);
- const avg=count?timed.reduce((sum,s)=>sum+n(s.average_hold_minutes)*n(s.closed_trades),0)/count:null;
- const maxWin=Math.max(0,...stats.map(s=>n(s.max_win_streak))),maxLoss=Math.max(0,...stats.map(s=>n(s.max_loss_streak)));
- $('best-trade').textContent=best?signed(best.best_trade)+' USDT':'—';$('best-trade-meta').textContent=best?best.strategy_id:'NO CLOSED TRADES';
- $('worst-trade').textContent=worst?signed(worst.worst_trade)+' USDT':'—';$('worst-trade-meta').textContent=worst?worst.strategy_id:'NO CLOSED TRADES';
- $('avg-hold').textContent=avg===null?'—':(avg>=60?(avg/60).toFixed(1)+' H':avg.toFixed(0)+' MIN');
- $('streak-meta').textContent='MAX STREAK BY STRATEGY · '+maxWin+' WINS / '+maxLoss+' LOSSES';
-}
-function dailyPnlChart(history){
- const pts=history?.points||[],svg=$('daily-pnl-chart'),days=new Map();
- for(const p of pts){const day=new Date(p.generated_at).toISOString().slice(0,10);days.set(day,n(p.total_equity));}
- const entries=[...days.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
- if(entries.length<2){svg.innerHTML='<text x="360" y="95" text-anchor="middle" class="empty">WAITING FOR THE NEXT UTC DAY CLOSE</text>';return;}
- const changes=entries.slice(1).map((e,i)=>({day:e[0],value:e[1]-entries[i][1]}));
- const max=Math.max(.01,...changes.map(x=>Math.abs(x.value))),zero=110,barW=Math.min(46,500/changes.length),gap=Math.max(8,(620-changes.length*barW)/(changes.length+1));
- let s='<line class="axis" x1="55" y1="'+zero+'" x2="700" y2="'+zero+'"/>';
- changes.forEach((x,i)=>{const bx=55+gap+(barW+gap)*i,h=Math.abs(x.value)/max*75,by=x.value>=0?zero-h:zero;s+='<rect x="'+bx+'" y="'+by+'" width="'+barW+'" height="'+Math.max(2,h)+'" fill="'+(x.value>=0?'#65d69a':'#ed7774')+'"/><text x="'+(bx+barW/2)+'" y="'+(x.value>=0?by-5:by+h+13)+'" text-anchor="middle">'+signed(x.value)+'</text><text x="'+(bx+barW/2)+'" y="180" text-anchor="middle">'+x.day.slice(5)+'</text>';});
- svg.innerHTML=s;$('daily-pnl-legend').textContent=changes.length+' COMPLETE UTC DAY CHANGES · FIRST DAY USED AS REFERENCE';
-}
-function drawdownChart(history){
- const pts=history?.points||[],svg=$('drawdown-chart');
- if(pts.length<2){svg.innerHTML='<text x="360" y="95" text-anchor="middle" class="empty">HISTORY IS BEING COLLECTED · CHECK BACK AFTER THE NEXT SNAPSHOT</text>';$('drawdown-legend').textContent='HISTORY STARTS WITH THE FIRST VERIFIED SNAPSHOT';return;}
- let peak=-Infinity,dd=[];for(const p of pts){const e=n(p.total_equity);peak=Math.max(peak,e);dd.push(peak>0?(e/peak-1)*100:0);}
- const W=720,H=190,L=58,R=18,T=12,B=30,lo=Math.min(0,...dd),hi=0,range=Math.max(.05,hi-lo),x=i=>L+i*(W-L-R)/(dd.length-1),y=v=>T+(hi-v)*(H-T-B)/range;
- let s='';for(let j=0;j<4;j++){const v=lo+(0-lo)*j/3,yy=y(v);s+='<line class="gridline" x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'"/><text x="'+(L-8)+'" y="'+(yy+3)+'" text-anchor="end">'+v.toFixed(2)+'%</text>';}
- const poly=dd.map((v,i)=>x(i)+','+y(v)).join(' ');s+='<polygon points="'+x(0)+','+y(0)+' '+poly+' '+x(dd.length-1)+','+y(0)+'" fill="#ed7774" opacity=".16"/><polyline points="'+poly+'" fill="none" stroke="#ed7774" stroke-width="2.5" stroke-linejoin="round"/>';
- [0,Math.floor((pts.length-1)/2),pts.length-1].forEach(i=>s+='<text x="'+x(i)+'" y="'+(H-8)+'" text-anchor="middle">'+esc(new Date(pts[i].generated_at).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'}))+'</text>');
- svg.innerHTML=s;const max=Math.min(...dd);$('drawdown-legend').textContent='MAX OBSERVED DRAWDOWN '+max.toFixed(3)+'% · '+pts.length+' SNAPSHOTS · FROM '+localStamp(pts[0].generated_at);
-}
-function realizedChart(accounts){
- const svg=$('realized-chart'),W=420,H=190,L=118,R=48,T=10,row=24,gap=5,vals=accounts.flatMap(a=>[n(a.realized_pnl),n(a.unrealized_pnl)]),max=Math.max(.1,...vals.map(Math.abs));
- let s='';accounts.forEach((a,i)=>{const y=T+i*(row+gap),zero=L+((W-L-R)/2),half=(W-L-R)/2;const draw=(v,yy,color)=>{const w=Math.abs(v)/max*(half-8);return '<rect x="'+(v>=0?zero:zero-w)+'" y="'+yy+'" width="'+Math.max(v===0?0:2,w)+'" height="8" fill="'+color+'"/>';};s+='<text x="'+(L-8)+'" y="'+(y+15)+'" text-anchor="end">'+esc(a.strategy_id.replace(/_/g,' ').replace('BNB ','').replace('SOL ','S '))+'</text><line x1="'+zero+'" y1="'+y+'" x2="'+zero+'" y2="'+(y+row-2)+'" stroke="#56717b"/>'+draw(n(a.realized_pnl),y+2,'#65d8d0')+draw(n(a.unrealized_pnl),y+13,'#e4b86a');});
- svg.innerHTML=s;
-}
-function strategyMaxDrawdown(strategyId,history){
- const pts=history?.points||[];let peak=-Infinity,maxDd=0;
- for(const p of pts){const a=(p.accounts||[]).find(x=>x.strategy_id===strategyId);if(!a)continue;const value=n(a.equity);peak=Math.max(peak,value);if(peak>0)maxDd=Math.min(maxDd,(value/peak-1)*100);}
- return Math.abs(maxDd).toFixed(3)+'%';
-}
-function buyHoldReturn(strategyId,history,currentAccount){
- const first=history?.points?.[0]?.accounts?.find(x=>x.strategy_id===strategyId);
- const p0=n(first?.last_price),p1=n(currentAccount?.last_price);
- return p0>0&&p1>0?(p1/p0-1)*100:null;
-}
-function equityBenchmarkChart(history,currentEquity){
+(()=>{'use strict';
+const $=id=>document.getElementById(id),num=v=>Number.isFinite(Number(v))?Number(v):0;
+const fmt=(v,d=2)=>num(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const signed=v=>(num(v)>=0?'+':'')+fmt(v);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stamp=s=>s?new Date(s).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'UTC'})+' UTC':'—';
+const icons=[
+'<svg viewBox="0 0 48 48" shape-rendering="crispEdges"><path fill="#f1c66f" d="M7 12h7l4 8 6-13 6 13 4-8h7l-5 14H12z"/><path fill="#9a563e" d="M12 27h25v7H12zM16 34h17v5H16z"/><path fill="#ffe5a0" d="M21 21h6v6h-6z"/></svg>',
+'<svg viewBox="0 0 48 48" shape-rendering="crispEdges"><path fill="#d9a85e" d="M8 8h32v32H8z"/><path fill="#69434a" d="M13 13h22v22H13z"/><path fill="#f4d28b" d="M17 8h5v12h-5zM26 8h5v12h-5zM17 28h5v12h-5zM26 28h5v12h-5zM8 17h12v5H8zM28 17h12v5H28zM8 26h12v5H8zM28 26h12v5H28z"/><path fill="#15253a" d="M20 20h8v8h-8z"/></svg>',
+'<svg viewBox="0 0 48 48" shape-rendering="crispEdges"><path fill="#e9c477" d="M4 24L14 8h20l10 16-10 16H14z"/><path fill="#7d4a47" d="M11 24l7-9h12l7 9-7 9H18z"/><path fill="#ffe7a4" d="M18 21h12v6H18z"/><path fill="#15243a" d="M22 21h4v6h-4z"/></svg>',
+'<svg viewBox="0 0 48 48" shape-rendering="crispEdges"><path fill="#c48a51" d="M8 8h32v32H8z"/><path fill="#f2cd7d" d="M13 13h22v22H13z"/><path fill="#66434a" d="M18 17h12v14H18z"/><path fill="#ffe4a0" d="M8 19h8v5H8zM32 19h8v5h-8zM20 8h8v8h-8zM20 32h8v8h-8z"/><path fill="#13263a" d="M21 20h6v8h-6z"/></svg>',
+'<svg viewBox="0 0 48 48" shape-rendering="crispEdges"><path fill="#f0c56f" d="M24 4l5 9 10-4-4 10 9 5-9 5 4 10-10-4-5 9-5-9-10 4 4-10-9-5 9-5-4-10 10 4z"/><path fill="#9d5944" d="M20 18h8v12h-8z"/><path fill="#ffe5a0" d="M22 20h4v8h-4z"/></svg>',
+'<svg viewBox="0 0 48 48" shape-rendering="crispEdges"><path fill="#e4b56b" d="M24 3l5 13 13 8-13 8-5 13-5-13-13-8 13-8z"/><path fill="#70434a" d="M20 18h8v12h-8z"/><path fill="#ffe6a2" d="M22 20h4v8h-4z"/></svg>'
+];
+function chart(history,current){
  const pts=history?.points||[],svg=$('equity-chart');
- if(!pts.length){lineChart('equity-chart',[currentEquity],['NOW'],{money:true});return;}
- const first=pts[0],base=new Map((first.accounts||[]).map(a=>[a.strategy_id,a]));
- const benchmark=pts.map(p=>(p.accounts||[]).reduce((sum,a)=>{const b=base.get(a.strategy_id),p0=n(b?.last_price),p1=n(a.last_price);return sum+(p0>0&&p1>0?n(b.equity)*p1/p0:n(b?.equity));},0));
- const actual=pts.map(p=>n(p.total_equity)),all=actual.concat(benchmark);
- let lo=Math.min(...all),hi=Math.max(...all);if(hi===lo){lo-=1;hi+=1;}else{const pad=(hi-lo)*.16;lo-=pad;hi+=pad;}
- const W=720,H=250,L=58,R=18,T=18,B=34,iw=W-L-R,ih=H-T-B,x=i=>L+(pts.length===1?iw/2:i*iw/(pts.length-1)),y=v=>T+(hi-v)*ih/(hi-lo);
- let s='';for(let j=0;j<5;j++){const yy=T+j*ih/4,v=hi-j*(hi-lo)/4;s+='<line class="gridline" x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'"/><text x="'+(L-8)+'" y="'+(yy+3)+'" text-anchor="end">'+fmt(v)+'</text>';}
- const path=(arr,color,width,dash)=>'<polyline points="'+arr.map((v,i)=>x(i)+','+y(v)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" '+(dash?'stroke-dasharray="6 5"':'')+' stroke-linejoin="round" stroke-linecap="round"/>';
- s+=path(actual,'#65d8d0',3,false)+path(benchmark,'#e4b86a',2,true);
- [0,Math.floor((pts.length-1)/2),pts.length-1].forEach(i=>s+='<text x="'+x(i)+'" y="'+(H-9)+'" text-anchor="middle">'+esc(new Date(pts[i].generated_at).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'}))+'</text>');
+ if(!pts.length){svg.innerHTML='<text x="360" y="100" text-anchor="middle">HISTORY IS BEING COLLECTED</text>';return;}
+ const base=pts[0],baseMap=new Map((base.accounts||[]).map(a=>[a.strategy_id,a]));
+ const actual=pts.map(p=>num(p.total_equity));
+ const bench=pts.map(p=>(p.accounts||[]).reduce((s,a)=>{const b=baseMap.get(a.strategy_id),p0=num(b?.last_price),p1=num(a.last_price);return s+(p0>0?p1/p0*num(b?.equity):num(b?.equity));},0));
+ const vals=actual.concat(bench),lo=Math.min(...vals),hi=Math.max(...vals),pad=Math.max(1,(hi-lo)*.2),min=lo-pad,max=hi+pad;
+ const W=720,H=220,L=70,R=16,T=15,B=30,x=i=>L+(pts.length<2?(W-L-R)/2:i*(W-L-R)/(pts.length-1)),y=v=>T+(max-v)*(H-T-B)/(max-min);
+ let s='';for(let j=0;j<5;j++){const v=max-(max-min)*j/4,yy=y(v);s+='<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#50626a" stroke-dasharray="4 6"/><text x="'+(L-9)+'" y="'+(yy+4)+'" text-anchor="end">'+fmt(v,0)+'</text>';}
+ const line=(a,c,w,dash)=>'<polyline points="'+a.map((v,i)=>x(i)+','+y(v)).join(' ')+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" '+(dash?'stroke-dasharray="7 6"':'')+' stroke-linejoin="round" stroke-linecap="square"/>';
+ s+=line(bench,'#e9bb70',2,true)+line(actual,'#64d8d0',3,false);
+ [0,Math.floor((pts.length-1)/2),pts.length-1].forEach(i=>s+='<text x="'+x(i)+'" y="210" text-anchor="middle">'+new Date(pts[i].generated_at).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'})+'</text>');
  svg.innerHTML=s;
 }
-function comparisonTable(d,history){
- const stats=new Map((d.trade_stats||[]).map(x=>[x.strategy_id,x]));
- const a=d.accounts||[],health=d.worker_health||{};
- $('comparison-rows').innerHTML=a.map(x=>{const s=stats.get(x.strategy_id)||{},fmtMetric=v=>v===null||v===undefined?'—':fmt(v),pf=s.profit_factor==='INF'?'∞':(s.profit_factor===null||s.profit_factor===undefined?'—':fmt(s.profit_factor));
- const bh=buyHoldReturn(x.strategy_id,history,x);
- return '<tr><td>'+esc(x.strategy_id)+'</td><td class="'+(n(x.return_pct)>=0?'mini-positive':'mini-negative')+'">'+fmtMetric(x.return_pct)+'%</td><td>'+strategyMaxDrawdown(x.strategy_id,history)+'</td><td class="'+(n(x.realized_pnl)>=0?'mini-positive':'mini-negative')+'">'+signed(x.realized_pnl)+'</td><td>'+signed(x.unrealized_pnl)+'</td><td>'+esc(s.closed_trades??x.trades??0)+'</td><td>'+fmtMetric(s.win_rate_pct)+'%</td><td>'+pf+'</td><td>'+(bh===null?'—':fmt(bh)+'%')+'</td><td>'+fmtMetric(s.average_win)+'</td><td>'+fmtMetric(s.average_loss)+'</td><td>'+fmtMetric(s.fees??x.fees)+'</td><td><span class="grade">'+(health.all_strategies_ok?'EXEC OK':'EXEC CHECK')+'</span></td></tr>';
- }).join('');
- const total=(d.trade_stats||[]).reduce((sum,x)=>sum+n(x.closed_trades),0);
- $('comparison-note').textContent='FULL LEDGER SAMPLE: '+total+' CLOSED TRADES · Win rate and Profit Factor use NET trade P&L after entry/exit fees and modelled slippage. B&H starts at the first monitoring snapshot. Small samples are descriptive only; ∞ is not proof of edge.';
+function strategyPnlChart(accounts){
+ const svg=$('strategy-pnl-chart'),W=600,L=210,R=35,zero=L+165,maxAbs=Math.max(1,...accounts.map(a=>Math.abs(num(a.net_pnl))));
+ let s='<line x1="'+zero+'" y1="12" x2="'+zero+'" y2="218" stroke="#8a9b9c" stroke-dasharray="4 5"/>';
+ accounts.forEach((a,i)=>{const v=num(a.net_pnl),w=Math.abs(v)/maxAbs*145,y=20+i*32,x=v>=0?zero:zero-w,color=v>=0?'#8de0a2':'#ef7775';
+ s+='<text x="4" y="'+(y+12)+'" fill="#d7c29c" font-size="10">'+esc(a.strategy_id.replace(/_/g,' '))+'</text><rect x="'+x+'" y="'+y+'" width="'+Math.max(2,w)+'" height="17" fill="'+color+'"/><text x="590" y="'+(y+12)+'" text-anchor="end" fill="'+color+'" font-size="11">'+(v>=0?'+':'')+fmt(v)+'</text>';});
+ svg.innerHTML=s;
 }
-function riskChart(d){
- const svg=$('risk-chart'),health=d.worker_health||{},vals=[health.successful_strategies||0,health.error_count||0,health.protection_degraded_positions||0],labels=['STRATEGIES OK','ERRORS','PROTECTION ALERTS'],colors2=['#65d69a','#ed7774','#e4b86a'];let s='';
- vals.forEach((v,i)=>{const y=18+i*53;s+='<text x="4" y="'+(y+11)+'">'+labels[i]+'</text><rect x="4" y="'+(y+19)+'" width="370" height="15" fill="#0b1821" stroke="#45616b"/><rect x="4" y="'+(y+19)+'" width="'+(i===0?370:Math.min(370,v*35))+'" height="15" fill="'+colors2[i]+'"/><text x="390" y="'+(y+31)+'" text-anchor="end" fill="#e9e5d6">'+v+'</text>'});
- svg.innerHTML=s;$('risk-legend').textContent='NET P&L INCLUDES ENTRY/EXIT FEES AND MODELLED SLIPPAGE; SLIPPAGE IS NOT ITEMIZED AS A SEPARATE CASH LINE.';
+function drawdownHistory(history){
+ const svg=$('drawdown-chart'),pts=history?.points||[];
+ if(!pts.length){svg.innerHTML='<text x="300" y="110" text-anchor="middle">HISTORY IS BEING COLLECTED</text>';return;}
+ let peak=-Infinity;const vals=pts.map(p=>{const v=num(p.total_equity);peak=Math.max(peak,v);return peak>0?(v/peak-1)*100:0;});
+ const low=Math.min(-0.05,...vals),W=600,H=220,L=52,R=16,T=16,B=30,x=i=>L+(vals.length<2?(W-L-R)/2:i*(W-L-R)/(vals.length-1)),y=v=>T+(0-v)*(H-T-B)/(0-low);
+ let s='';for(let j=0;j<4;j++){const v=low*j/3,yy=y(v);s+='<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#50626a" stroke-dasharray="4 6"/><text x="'+(L-8)+'" y="'+(yy+4)+'" text-anchor="end">'+v.toFixed(2)+'%</text>';}
+ s+='<polyline points="'+vals.map((v,i)=>x(i)+','+y(v)).join(' ')+'" fill="none" stroke="#ef7775" stroke-width="3" stroke-linejoin="round"/>';
+ [0,Math.floor((pts.length-1)/2),pts.length-1].forEach(i=>s+='<text x="'+x(i)+'" y="210" text-anchor="middle">'+new Date(pts[i].generated_at).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'})+'</text>');
+ svg.innerHTML=s;
 }
-function render(d,history){window.__ashurHistory=history;
- const a=d.accounts||[],equity=a.reduce((s,x)=>s+n(x.equity),0),cash=a.reduce((s,x)=>s+n(x.cash),0),pnl=a.reduce((s,x)=>s+n(x.net_pnl),0),closed=d.closed_trades||[],positions=d.open_positions||[],health=d.worker_health||{};
- const nowMs=Date.now();
- const stamps=[d.generated_at,d.source_updated_at,...a.map(x=>x.last_price_at)];
- const ages=stamps.map(v=>v?((nowMs-Date.parse(v))/1000):Infinity);
- const heartbeatAge=Number(d.source_heartbeat_age_seconds);
- const dataFresh=ages.every(v=>Number.isFinite(v)&&v>=-60&&v<=900)&&Number.isFinite(heartbeatAge)&&heartbeatAge>=-60&&heartbeatAge<=900;
- const totalStarting=a.reduce((s,x)=>s+n(x.starting_cash),0);
- const ledgerConsistent=Math.abs((equity-totalStarting)-pnl)<=0.02;
- const feed=document.querySelector('.live');
- feed.classList.toggle('stale',!dataFresh);
- feed.classList.toggle('mismatch',!ledgerConsistent);
- $('feed-status').textContent=!ledgerConsistent?'LEDGER MISMATCH':(!dataFresh?'STALE PAPER DATA':('PAPER ONLY · '+(health.all_strategies_ok?'WORKER HEALTHY':'WORKER CHECK')));
- $('updated').textContent='PAPER ONLY · '+a.length+' STRATEGIES · '+(!ledgerConsistent?'RECONCILIATION ERROR':(!dataFresh?'STALE':'FRESH'));$('snapshot-time').textContent=localStamp(d.generated_at);$('worker-time').textContent=localStamp(d.source_updated_at);$('experiment-time').textContent=localStamp(d.experiment?.baseline_at);
- $('total-equity').textContent=fmt(equity)+' USDT';$('net-pnl').textContent=signed(pnl)+' USDT';$('net-pnl').className='value '+(pnl>=0?'positive':'negative');$('pnl-foot').textContent=signed(totalStarting>0?pnl/totalStarting*100:0)+'% · RETURN';
- $('closed-trades').textContent=String(d.ledger?.total_closed_trades??closed.length);$('trades-foot').textContent=fmt(a.reduce((s,x)=>s+n(x.fees),0))+' USDT FEES';$('open-positions').textContent=String(positions.length);$('positions-foot').textContent=fmt(cash)+' USDT CASH';
- const points=history?.points||[];
- const equityValues=points.map(p=>n(p.total_equity));
- const equityLabels=points.map(p=>new Date(p.generated_at).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'}));
- equityBenchmarkChart(history,equity);
- $('equity-range').textContent=points.length+' OBSERVED SNAPSHOTS · SOLID: ASHUR · DASHED: BUY & HOLD';
- $('history-time').textContent=localStamp(history?.history_started_at||points[0]?.generated_at);
- drawdownChart(history);dailyPnlChart(history);realizedChart(a);comparisonTable(d,history);tradeQuality(d);strategyHistoryChart(history);enableMatrixSort();
- const total=a.reduce((s,x)=>s+n(x.equity),0)||1;
- donut('allocation-donut','6','ACCOUNTS',a.map((x,i)=>({value:n(x.equity)/total,color:colors[i%colors.length]})));
- legend('allocation-legend',a.map((x,i)=>({color:colors[i%colors.length],label:x.strategy_id.replace(/_/g,' '),value:(n(x.equity)/total*100).toFixed(1)+'%'})));
- const healthy=n(health.successful_strategies),errors=n(health.error_count),degraded=n(health.protection_degraded_positions);
- donut('health-donut',healthy+'/6','HEALTHY',[{value:healthy,color:'#65d69a'},{value:Math.max(0,6-healthy),color:'#ed7774'}]);
- legend('health-legend',[{color:'#65d69a',label:'STRATEGIES OK',value:healthy+'/6'},{color:'#ed7774',label:'ERRORS',value:String(errors)},{color:'#e4b86a',label:'PROTECTION ALERTS',value:String(degraded)}]);
- const wins=(d.trade_stats||[]).reduce((s,x)=>s+n(x.wins),0),losses=(d.trade_stats||[]).reduce((s,x)=>s+n(x.losses),0),flat=(d.trade_stats||[]).reduce((s,x)=>s+n(x.flats),0);
- donut('trades-donut',String(closed.length),'CLOSED',[{value:wins,color:'#65d69a'},{value:losses,color:'#ed7774'},{value:flat,color:'#e4b86a'}]);
- legend('trades-legend',[{color:'#65d69a',label:'WINS',value:String(wins)},{color:'#ed7774',label:'LOSSES',value:String(losses)},{color:'#e4b86a',label:'FLAT',value:String(flat)}]);
- barChart('pnl-chart',a);
- $('strategy-grid').innerHTML=a.map((x,i)=>'<article class="panel strategy"><div class="strategy-top"><div class="strategy-name">'+esc(x.strategy_id.replace(/_/g,' '))+'</div><span class="status">'+(health.all_strategies_ok?'OK':'CHECK')+'</span></div><div class="strategy-meta">'+esc(x.symbol)+' · '+esc(x.grade)+'</div><div class="strategy-stats"><div class="strategy-stat"><span>EQUITY</span><b>'+fmt(x.equity)+'</b></div><div class="strategy-stat"><span>NET P&amp;L</span><b class="'+(n(x.net_pnl)>=0?'positive':'negative')+'">'+signed(x.net_pnl)+'</b></div><div class="strategy-stat"><span>TRADES</span><b>'+esc(x.trades)+'</b></div></div></article>').join('');
- $('trade-rows').innerHTML=closed.length?closed.slice().reverse().map(t=>'<tr><td>'+esc(t.strategy_id)+'</td><td>'+esc(t.symbol)+'</td><td>'+fmt(t.entry)+' → '+fmt(t.exit)+'</td><td class="'+(n(t.pnl)>=0?'positive':'negative')+'">'+signed(t.pnl)+'</td><td>'+esc(t.reason)+'</td><td>'+esc(new Date(t.closed_at).toLocaleString('en-GB',{timeZone:'UTC'}))+'</td></tr>').join(''):'<tr><td colspan="6" class="empty">NO CLOSED TRADES YET</td></tr>';
- riskChart(d);$('footer-state').textContent='SNAPSHOT '+new Date(d.generated_at).toISOString()+' · '+(dataFresh?'FRESH':'STALE')+' · '+(ledgerConsistent?'LEDGER RECONCILED':'LEDGER MISMATCH')+' · SQLITE '+(d.ledger?.integrity||'UNKNOWN');
+function tradeOutcomeChart(d){
+ const svg=$('trade-outcome-chart'),stats=d.trade_stats||[],wins=stats.reduce((s,x)=>s+num(x.wins),0),losses=stats.reduce((s,x)=>s+num(x.losses),0),flats=stats.reduce((s,x)=>s+num(x.flats),0),total=wins+losses+flats;
+ const r=66,c=2*Math.PI*r,parts=[{v:wins,color:'#8de0a2'},{v:losses,color:'#ef7775'},{v:flats,color:'#e9bb70'}];let offset=0;
+ let s='<circle cx="155" cy="112" r="'+r+'" fill="none" stroke="#304554" stroke-width="22"/>';
+ for(const p of parts){const len=total?p.v/total*c:0;s+='<circle cx="155" cy="112" r="'+r+'" fill="none" stroke="'+p.color+'" stroke-width="22" stroke-dasharray="'+len+' '+(c-len)+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 155 112)"/>';offset+=len;}
+ s+='<text x="155" y="108" text-anchor="middle" fill="#f7e8c5" font-size="25" font-weight="700">'+total+'</text><text x="155" y="129" text-anchor="middle" fill="#c3a982" font-size="10">CLOSED</text>';
+ const rows=[['WINS',wins,'#8de0a2'],['LOSSES',losses,'#ef7775'],['FLAT',flats,'#e9bb70']];
+ rows.forEach((p,i)=>{const y=70+i*38;s+='<rect x="300" y="'+(y-10)+'" width="10" height="10" fill="'+p[2]+'"/><text x="322" y="'+y+'" fill="#d7c29c" font-size="13">'+p[0]+'</text><text x="555" y="'+y+'" text-anchor="end" fill="'+p[2]+'" font-size="16">'+p[1]+'</text>';});
+ svg.innerHTML=s;$('outcome-count').textContent=total+' CLOSED TRADES';
 }
-async function refresh(){try{const [r,h]=await Promise.all([fetch('./wall-data.json?ts='+Date.now(),{cache:'no-store'}),fetch('./wall-history.json?ts='+Date.now(),{cache:'no-store'})]);if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();const history=h.ok?await h.json():{points:[]};if(d.mode!=='PAPER_ONLY'||!Array.isArray(d.accounts)||d.accounts.length!==6)throw Error('INVALID SNAPSHOT');render(d,history);}catch(e){$('feed-status').textContent='DATA UNAVAILABLE';$('footer-state').textContent='SNAPSHOT VALIDATION FAILED';}}
-$('history-range').addEventListener('change',()=>strategyHistoryChart(window.__ashurHistory||{points:[]}));
+function render(d,h){
+ const accounts=d.accounts||[],health=d.worker_health||{},equity=accounts.reduce((s,a)=>s+num(a.equity),0),pnl=accounts.reduce((s,a)=>s+num(a.net_pnl),0),fees=accounts.reduce((s,a)=>s+num(a.fees),0);
+ let peak=-Infinity,maxDD=0;for(const p of h?.points||[]){const v=num(p.total_equity);peak=Math.max(peak,v);if(peak>0)maxDD=Math.min(maxDD,(v/peak-1)*100);}
+ $('equity').textContent=fmt(equity)+' USDT';$('equity-note').textContent=accounts.length+' ACCOUNTS · '+fmt(equity/Math.max(1,accounts.length),2)+' AVG';
+ $('pnl').textContent=signed(pnl)+' USDT';$('pnl').className=pnl>=0?'pos':'';const starting=accounts.reduce((s,a)=>s+num(a.starting_cash),0);$('pnl-note').textContent=signed(starting>0?pnl/starting*100:0)+'% · PAPER RETURN';
+ $('drawdown').textContent=Math.abs(maxDD).toFixed(3)+'%';$('workers').textContent=(health.successful_strategies??0)+'/6';$('worker-note').textContent=(health.error_count??0)+' ERRORS · '+(health.all_protections_ok?'PROTECTION OK':'PROTECTION CHECK');
+ const stamps=[d.generated_at,d.source_updated_at,...accounts.map(a=>a.last_price_at)];
+ const ages=stamps.map(v=>v?((Date.now()-Date.parse(v))/1000):Infinity);
+ const heartbeat=Number(d.source_heartbeat_age_seconds);
+ const fresh=ages.every(v=>Number.isFinite(v)&&v>=-60&&v<=900)&&Number.isFinite(heartbeat)&&heartbeat>=-60&&heartbeat<=900;
+ const reconciled=Math.abs((equity-starting)-pnl)<=0.02;
+ const healthNode=$('health'),statusNode=healthNode.closest('.status');
+ healthNode.textContent=!reconciled?'PAPER · LEDGER MISMATCH':(!fresh?'PAPER · STALE DATA':(health.all_strategies_ok?'PAPER · WORKER HEALTHY':'PAPER · CHECK REQUIRED'));
+ statusNode.classList.toggle('stale',!fresh||!reconciled);
+ $('strategy-status').textContent=accounts.length+' / 6 ACTIVE';
+ $('strategy-grid').innerHTML=accounts.map((a,i)=>'<article class="strategy"><div class="sprite">'+icons[i]+'</div><h3>'+esc(a.strategy_id.replace(/_/g,' '))+'</h3><div class="symbol">'+esc(a.symbol)+'</div><div class="ret '+(num(a.return_pct)>=0?'pos':'neg')+'">'+(num(a.return_pct)>=0?'+':'')+fmt(a.return_pct)+'%</div><div class="meta">EQUITY '+fmt(a.equity)+'<br>TRADES '+esc(a.trades??0)+'</div><span class="grade">'+esc(a.grade||'UNRATED')+'</span></article>').join('');
+ chart(h,equity);strategyPnlChart(accounts);drawdownHistory(h);tradeOutcomeChart(d);$('history-count').textContent=(h?.points?.length||0)+' SNAPSHOTS';
+ const trades=(d.closed_trades||[]).slice().reverse().slice(0,6);
+ $('trade-rows').innerHTML=trades.length?trades.map(t=>'<tr><td>'+esc(t.strategy_id.replace(/_/g,' '))+'</td><td>'+esc(t.symbol)+'</td><td class="'+(num(t.pnl)>=0?'pos':'neg')+'">'+signed(t.pnl)+'</td><td>'+stamp(t.closed_at)+'</td></tr>').join(''):'<tr><td colspan="4" class="empty">NO CLOSED TRADES YET</td></tr>';
+ $('trade-count').textContent=(d.ledger?.total_closed_trades??trades.length)+' CLOSED';
+ $('positions').textContent=(d.open_positions||[]).length;$('closed').textContent=d.ledger?.total_closed_trades??trades.length;$('fees').textContent=fmt(fees)+' USDT';
+ $('worker-time').textContent=stamp(d.source_updated_at);$('errors').textContent=health.error_count??'—';$('protection').textContent=health.protection_degraded_positions??0;
+ $('baseline').textContent=stamp(d.experiment?.baseline_at);$('snapshot').textContent=stamp(d.generated_at);$('footer-state').textContent='SNAPSHOT '+new Date(d.generated_at).toISOString()+' · '+(fresh?'FRESH':'STALE')+' · '+(reconciled?'LEDGER RECONCILED':'LEDGER MISMATCH')+' · SQLITE '+(d.ledger?.integrity||'UNKNOWN');
+}
+async function refresh(){try{const [r,h]=await Promise.all([fetch('./wall-data.json?ts='+Date.now(),{cache:'no-store'}),fetch('./wall-history.json?ts='+Date.now(),{cache:'no-store'})]);if(!r.ok)throw Error('DATA '+r.status);const d=await r.json(),history=h.ok?await h.json():{points:[]};if(d.mode!=='PAPER_ONLY'||!Array.isArray(d.accounts)||d.accounts.length!==6)throw Error('INVALID PAPER SNAPSHOT');render(d,history);}catch(e){$('health').textContent='DATA CHECK FAILED';$('footer-state').textContent='SNAPSHOT VALIDATION FAILED · '+String(e.message||e);}}
+const sceneSvg=document.querySelector('.scene svg');
+function fitSceneArt(){sceneSvg.setAttribute('viewBox',window.matchMedia('(max-width:650px)').matches?'0 0 560 315':'0 0 1360 315');}
+fitSceneArt();window.addEventListener('resize',fitSceneArt);
 refresh();setInterval(refresh,60000);
 })();
 </script>
