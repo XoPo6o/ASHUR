@@ -96,3 +96,35 @@ Use the user's approved visual north star: **Babylon Inventory** as the primary 
 6. Publish a preview link from the isolated branch only after checks; merge only after explicit acceptance.
 
 **Non-goal:** no live trading, no leverage, no API-key changes, no baseline reset, and no deletion of historical records during this work.
+
+
+## Three independent reviewer passes
+
+### 1) Quant / independent risk auditor
+- **Reject the 15m EMA candidate for now.** Its recorded net expectancy is negative and PF is 0.2368 over only 11 trades; this is a rejection signal, not a basis for parameter-tweaking against the same sample.
+- **Do not call the other five strategies profitable.** Zero closed trades means zero observed evidence.
+- **Accounting definition must be explicit.** The worker's `close_position` stores net trade P&L after both-side fees and modelled slippage. Fee totals are explanatory cost attribution, not a second deduction from net P&L.
+- **Block stale-data confidence.** A green worker status is not a fresh market-data status. The dashboard must independently evaluate snapshot, heartbeat and quote timestamps.
+
+### 2) Senior algorithm / platform engineer
+- **Separate the ledgers by design.** The SillyDev six-strategy ledger and the GitHub Actions BTC/ETH ledger are different systems; a shared brand must not create a shared balance or a misleading aggregate.
+- **Reduce mutable Git state.** A binary SQLite file committed every cycle is not a durable database/backup architecture. Keep the current ledger intact while designing an external append-only history and verified backups.
+- **Make execution lineage visible.** Every report should identify worker, branch, commit, strategy version, timeframe, market-data source and snapshot time.
+- **Preserve fail-closed validation.** Existing OHLCV validation, closed-candle signals, intrabar protection and publish-time SQLite integrity checks are strengths; extend tests rather than bypassing them.
+
+### 3) Pixel-art / product designer
+- **Babylon Inventory remains the art-direction anchor.** Do not replace it with a generic fintech SaaS template.
+- **Unify the sigil and palette.** The home page and Wall currently use different star marks and accent combinations; one approved mark and a small token palette should govern all surfaces.
+- **Fix product naming and navigation.** "Market Chronicles" is the game concept; "The Wall" is the trading terminal. Their relationship must be explicit, not hidden behind a "Летопись" link.
+- **Keep pixel typography in the right places.** Pixel font for headings, small labels and badges; readable body/financial typography for tables, explanations and dense numbers.
+- **Remove decorative noise and CSS layering.** One source of truth for tokens/components; no duplicated theme overrides or decorative symbols competing with P&L and risk information.
+
+### Changes already made on the audit branch
+- Added this audit and rebrand blueprint.
+- Updated the Market Chronicles page metadata and renamed its Wall links to "ТОРГОВЫЙ ТЕРМИНАЛ" so the game concept is not mistaken for the trading dashboard.
+- Updated the Wall status logic to show **STALE PAPER DATA** when snapshot/worker/quote timestamps exceed 15 minutes, and to show a ledger mismatch state when equity, starting capital and net P&L do not reconcile.
+- Removed the misleading "LIVE" label from the Paper-only dashboard status.
+- Clarified that net trade P&L includes fees and modelled slippage; slippage is not itemized as a separate cash field.
+- Added a branch-scoped audit/visual QA workflow for JavaScript syntax, ledger reconciliation, desktop/mobile screenshots, freshness state and horizontal overflow.
+
+**Current stage:** audit + first data-trust fixes. Full visual rebrand is not yet complete, not yet published, and not merged to `main`.
