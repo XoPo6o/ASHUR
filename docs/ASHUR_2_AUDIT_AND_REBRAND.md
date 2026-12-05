@@ -128,3 +128,23 @@ Use the user's approved visual north star: **Babylon Inventory** as the primary 
 - Added a branch-scoped audit/visual QA workflow for JavaScript syntax, ledger reconciliation, desktop/mobile screenshots, freshness state and horizontal overflow.
 
 **Current stage:** audit + first data-trust fixes. Full visual rebrand is not yet complete, not yet published, and not merged to `main`.
+
+
+## Visual rebuild and automated review
+
+The first visual rebuild now uses the Babylon Inventory art direction as the actual `wall.html` terminal, not merely as a selectable skin:
+- Replaced the old dense dashboard with the detailed pixel-art Babylon scene (ziggurat, layered city, Lamassu), one coherent gold/lapis/turquoise frame system, six strategy relic cards and four financial visualizations: equity vs benchmark, per-strategy net P&L, portfolio drawdown, and win/loss outcomes.
+- Kept the detailed trade ledger, worker health, experiment baseline and fee totals.
+- Preserved the previous dashboard at `wall-variants/06-legacy-wall-2026-12-06.html` for rollback/comparison.
+- Unified the main landing page and terminal sigil; the landing page now identifies itself as the separate Market Chronicles game concept and labels the terminal link clearly.
+- Increased mobile labels and strategy-card typography after the first screenshot review.
+
+**Automated result:** the branch QA run `47547814512` completed successfully. JavaScript syntax and ledger reconciliation passed; desktop (1440px) and mobile (390px) rendered with 6 strategy cards, 6 recent trade rows, all 4 charts, no browser errors and **0px horizontal overflow**. The dashboard correctly displayed **PAPER · STALE DATA** because the published snapshot timestamp was 2026-12-05 08:44 UTC; it did not disguise the stale feed as healthy/live.
+
+### Three reviewer scores after the first visual rebuild
+
+- **Quant / independent risk:** 95/100 — financial totals reconcile; net P&L and cost treatment are explicit; stale state is visible; no live execution or baseline mutation.
+- **Senior algo / platform:** 93/100 — the two paper ledgers remain isolated; no worker/strategy code was changed; the legacy dashboard is preserved; syntax and data-integrity gates pass.
+- **Pixel-art / product design:** 89/100 — the Babylon scene and layout direction are right, but small-screen labels and the home-page brand treatment still need refinement before the 90% gate.
+
+**Current status:** first visual terminal rebuild is implemented on the isolated branch and its desktop/mobile QA passes. Full product rebrand is still in progress; do not merge or publish to the production Pages site yet. Remaining design work: refine the home page's brand system, review mobile typography after the latest adjustment, and re-run all three reviews to reach at least 90/100 each.
