@@ -9,6 +9,7 @@ on:
       - 'wall-data.json'
       - 'wall-history.json'
       - '.github/workflows/ashur-rebrand-qa.yml'
+      - 'docs/ASHUR_2_AUDIT_AND_REBRAND.md'
 
 permissions:
   contents: read
@@ -124,7 +125,7 @@ jobs:
                 sharedSigil:!!document.querySelector('.brand svg path[d^="M18 14"]'),
                 overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth)
               }));
-              assert.ok(home.title.includes('Market Chronicles'),'home page must identify the game concept');
+              assert.ok(home.title.includes('Market Chronicles')&&home.title.includes('торговый мир'),'home page must identify the ASHUR trading-world layer');
               assert.ok(home.terminalLink,'home page must link to the trading terminal with a clear label');
               assert.ok(home.sharedSigil,'home page must use the shared ASHUR sigil');
               assert.ok(home.overflow<=2,'home page horizontal overflow: '+home.overflow+'px');
