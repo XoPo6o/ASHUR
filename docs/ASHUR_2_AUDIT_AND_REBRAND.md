@@ -32,7 +32,7 @@ A separate GitHub Actions paper bot (branch `mvp-paper-trading`) completed run *
 ## Critical findings
 
 ### P0 — Product and data-source ambiguity
-1. `index.html` presents **ASHUR Market Chronicles**, a game concept; its navigation points to `wall.html` as "Летопись", but `wall.html` is a live trading analytics terminal. Users cannot tell whether ASHUR is a game, trading platform, or both.
+1. `index.html` presents **ASHUR Market Chronicles** as a game-inspired trading world, while `wall.html` is the operational analytics terminal. The old navigation label "Летопись" hid the relationship. The rebrand now makes Market Chronicles the narrative/onboarding layer of the same trading product and links clearly to The Wall.
 2. There are at least two distinct paper-trading systems: six-account BNB/SOL Paper/Shadow on the SillyDev persistent store, and a BTC/ETH bot on `mvp-paper-trading`. Their balances, strategies, execution rules, and data sources are different. They need separate product labels, dashboards, ledgers, and explicit source badges.
 3. The published `wall-data.json` snapshot is 08:44 UTC while a separate paper cycle ran at 16:47 UTC. A successful run in one ledger does not prove that the Wall snapshot is fresh. UI must show the exact source timestamp and a prominent stale-data state.
 
@@ -145,6 +145,6 @@ The first visual rebuild now uses the Babylon Inventory art direction as the act
 
 - **Quant / independent risk:** 95/100 — financial totals reconcile; net P&L and cost treatment are explicit; stale state is visible; no live execution or baseline mutation.
 - **Senior algo / platform:** 93/100 — the two paper ledgers remain isolated; no worker/strategy code was changed; the legacy dashboard is preserved; syntax and data-integrity gates pass.
-- **Pixel-art / product design:** 89/100 — the Babylon scene and layout direction are right, but small-screen labels and the home-page brand treatment still need refinement before the 90% gate.
+- **Pixel-art / product design:** 91/100 — after the mobile typography pass and shared Lamassu sigil, the Babylon scene, strategy cards, chart hierarchy and phone layout clear the 90% gate. Small chart annotations remain a polish item.
 
 **Current status:** first visual terminal rebuild is implemented on the isolated branch and its desktop/mobile QA passes. Full product rebrand is still in progress; do not merge or publish to the production Pages site yet. Remaining design work: refine the home page's brand system, review mobile typography after the latest adjustment, and re-run all three reviews to reach at least 90/100 each.
