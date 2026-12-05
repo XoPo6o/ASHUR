@@ -8,7 +8,7 @@
 
 ## Executive decision
 
-ASHUR has working components, but it is not yet one coherent product. The repository currently exposes a game/market-chronicle landing page, a separate trading dashboard ("The Wall"), a six-strategy SillyDev Paper/Shadow system, and a second BTC/ETH paper bot running from a different branch. The primary task is to make the product architecture, financial truth, and user interface agree before calling it ASHUR 2.0.
+ASHUR has working components, but it is not yet one coherent product. The repository currently exposes a game-inspired Market Chronicles frontdoor, a separate analytics surface ("The Wall"), a six-strategy SillyDev Paper/Shadow system, and a second BTC/ETH paper bot running from a different branch. Market Chronicles and The Wall should read as two layers of one ASHUR trading product—not as an unrelated game and dashboard. The primary task is to make the product architecture, financial truth, and user interface agree before calling it ASHUR 2.0.
 
 ## Verified financial baseline
 
@@ -57,7 +57,7 @@ A separate GitHub Actions paper bot (branch `mvp-paper-trading`) completed run *
 
 ## Target product architecture
 
-**ASHUR** is the parent brand. The primary product becomes **ASHUR Trading Terminal**:
+**ASHUR** is the single trading product, presented through a Babylonian game-world metaphor. **Market Chronicles** is its narrative/onboarding layer; **The Wall** is the operational trading terminal:
 - Overview — capital, net P&L, drawdown, freshness, mode, risk state.
 - Strategies — six isolated Paper/Shadow strategies with status, evidence grade, and sample size.
 - Trades — immutable ledger, per-trade net P&L, fees, slippage, entry/exit reasons.
@@ -65,7 +65,7 @@ A separate GitHub Actions paper bot (branch `mvp-paper-trading`) completed run *
 - News — source health, event classification, vetoes, and measured post-event outcomes.
 - System — worker heartbeat, data source, protection health, last successful cycle, storage/backup state.
 
-**The Wall** remains the name of the main dashboard surface, not a separate product. "Market Chronicles" should not be the trading terminal's home page; if retained, it must be clearly separated as a game concept and must not imply playable mechanics that do not exist.
+**The Wall** is the main financial dashboard surface. **Market Chronicles** is not a separate game or a claim of playable mechanics: it is the world/lore layer that makes the trading terminal feel like a Dendy-era Babylonian trading outpost. The two surfaces must share one sigil, typography rules, color tokens and navigation language.
 
 ## Rebrand art direction
 
@@ -136,7 +136,7 @@ The first visual rebuild now uses the Babylon Inventory art direction as the act
 - Replaced the old dense dashboard with the detailed pixel-art Babylon scene (ziggurat, layered city, Lamassu), one coherent gold/lapis/turquoise frame system, six strategy relic cards and four financial visualizations: equity vs benchmark, per-strategy net P&L, portfolio drawdown, and win/loss outcomes.
 - Kept the detailed trade ledger, worker health, experiment baseline and fee totals.
 - Preserved the previous dashboard at `wall-variants/06-legacy-wall-2026-12-06.html` for rollback/comparison.
-- Unified the main landing page and terminal sigil; the landing page now identifies itself as the separate Market Chronicles game concept and labels the terminal link clearly.
+- Unified the main landing page and terminal sigil; the landing page now identifies Market Chronicles as the game-world layer of the ASHUR trading product and labels the terminal link clearly.
 - Increased mobile labels and strategy-card typography after the first screenshot review.
 
 **Automated result:** the branch QA run `47547814512` completed successfully. JavaScript syntax and ledger reconciliation passed; desktop (1440px) and mobile (390px) rendered with 6 strategy cards, 6 recent trade rows, all 4 charts, no browser errors and **0px horizontal overflow**. The dashboard correctly displayed **PAPER · STALE DATA** because the published snapshot timestamp was 2026-12-05 08:44 UTC; it did not disguise the stale feed as healthy/live.
