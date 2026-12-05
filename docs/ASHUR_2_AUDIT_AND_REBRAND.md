@@ -1,0 +1,98 @@
+# ASHUR 2.0 — Technical Audit & Rebrand Blueprint
+
+**Audit cutoff:** 2026-12-05 16:47 UTC (latest inspected scheduled paper cycle)  
+**Repository:** XoPo6o/ASHUR  
+**Default branch:** `main`  
+**Working branch:** `ashur-rebrand-audit-2026-12-06`  
+**Production safety:** Paper/Shadow only. No live exchange orders. No changes to `main` during audit/design.
+
+## Executive decision
+
+ASHUR has working components, but it is not yet one coherent product. The repository currently exposes a game/market-chronicle landing page, a separate trading dashboard ("The Wall"), a six-strategy SillyDev Paper/Shadow system, and a second BTC/ETH paper bot running from a different branch. The primary task is to make the product architecture, financial truth, and user interface agree before calling it ASHUR 2.0.
+
+## Verified financial baseline
+
+The latest public Wall snapshot inspected is timestamped **2026-12-05 08:44:47 UTC**; it is not the 16:47 trading-cycle snapshot.
+
+- Six isolated accounts, initial capital 1,000 USDT each (6,000 USDT total).
+- Wall equity: **5,985.0742 USDT**.
+- Net P&L: **−14.9258 USDT** (−0.2488% of total starting capital).
+- Closed trades: **11**, all on `BNB_15M_EMA_TREND`; 2 winners, 9 losers.
+- Winning-trade P&L sum: +4.6322 USDT; losing-trade P&L sum: −19.5579 USDT.
+- Recorded total fees: **8.5119 USDT**.
+- Profit factor from the stored trade P&L values: **0.2368**.
+- Other five strategies: zero closed trades; no profitability conclusion is justified.
+- Open positions in the snapshot: zero.
+- Worker health in that snapshot: 6/6 strategies successful, zero worker errors, protections reported healthy.
+
+**Accounting note:** the worker's close formula calculates trade P&L after entry fee, exit fee, and exit slippage. Therefore the trade `pnl` values and account `net_pnl` are already net values. The dashboard/report must not subtract the `fees` field a second time. Labels such as `gross_profit`/`gross_loss` are misleading when computed from these net trade P&Ls; rename them to "sum of winning net trades" and "sum of losing net trades" or calculate true gross P&L separately.
+
+A separate GitHub Actions paper bot (branch `mvp-paper-trading`) completed run **#50** at 16:47 UTC. Its log shows BTC/USDT and ETH/USDT both **HOLD**, no open positions, and cash **9,997.84 USDT**. This is a distinct account/ledger and must never be merged into the six-account Wall totals.
+
+## Critical findings
+
+### P0 — Product and data-source ambiguity
+1. `index.html` presents **ASHUR Market Chronicles**, a game concept; its navigation points to `wall.html` as "Летопись", but `wall.html` is a live trading analytics terminal. Users cannot tell whether ASHUR is a game, trading platform, or both.
+2. There are at least two distinct paper-trading systems: six-account BNB/SOL Paper/Shadow on the SillyDev persistent store, and a BTC/ETH bot on `mvp-paper-trading`. Their balances, strategies, execution rules, and data sources are different. They need separate product labels, dashboards, ledgers, and explicit source badges.
+3. The published `wall-data.json` snapshot is 08:44 UTC while a separate paper cycle ran at 16:47 UTC. A successful run in one ledger does not prove that the Wall snapshot is fresh. UI must show the exact source timestamp and a prominent stale-data state.
+
+### P1 — Strategy and test quality
+1. `BNB_15M_EMA_TREND` is already graded `REJECTED_HISTORICAL_SCREEN`; its live paper result is negative. It must be quarantined from candidate allocation until the strategy is redesigned and passes new independent tests.
+2. Five strategies have no closed trades in the inspected baseline. "Promising" is not evidence of positive expectancy. Use "insufficient sample" until minimum sample/OOS requirements are met.
+3. The BTC/ETH paper workflow runs every five minutes but evaluates a 15-minute strategy on closed candles. This can be valid if candle-idempotent; the dashboard must communicate the actual signal timeframe and execution polling cadence separately.
+4. The research report and live paper ledger need a single, explicit strategy/version identifier so historical results cannot silently be attributed to changed code.
+
+### P1 — Persistence and release discipline
+1. The BTC/ETH workflow commits its mutable SQLite ledger into the Git branch `mvp-paper-trading`. This makes the Git history act as a database transport and is not a robust backup/retention strategy.
+2. Wall publishing downloads the SQLite database and status from SillyDev and validates mode, baseline, health, heartbeat, prices, and SQLite integrity. Keep these fail-closed checks; add cross-checks that status totals reconcile with the ledger before publishing.
+3. The six-strategy workflow file `ashur-live-shadow.yml` is manually dispatched. The always-on worker cadence must be documented from the actual SillyDev process configuration, not inferred from successful GitHub workflows.
+4. Do not reset, merge, or rename any live paper ledger as part of a visual rebrand.
+
+### P2 — UX, visual identity, and maintainability
+1. `index.html` and `wall.html` use different brand marks and palettes. The landing page's "market chronicle" story conflicts with the analytics terminal's purpose.
+2. `wall.html` contains extensive inline CSS, appended skin overrides, and a theme selector; the result is hard to maintain and easy to regress. Extract tokens/components and keep theme variants data-driven.
+3. The brand mark is currently a generic star-like SVG and differs in color treatment between pages. Create one consistent ASHUR sigil and usage rules.
+4. Navigation and product naming are inconsistent ("Летопись", "The Wall", "Market Chronicles", "Pixel Trading Terminal"). Establish one information architecture and use plain, meaningful labels.
+5. Keep pixel-art identity, but reserve the pixel display font for headings, labels, and badges. Use a highly readable body font for financial figures, tables, and explanations. Prioritize mobile layouts and legible chart labels.
+
+## Target product architecture
+
+**ASHUR** is the parent brand. The primary product becomes **ASHUR Trading Terminal**:
+- Overview — capital, net P&L, drawdown, freshness, mode, risk state.
+- Strategies — six isolated Paper/Shadow strategies with status, evidence grade, and sample size.
+- Trades — immutable ledger, per-trade net P&L, fees, slippage, entry/exit reasons.
+- Research — backtest, out-of-sample, walk-forward, costs, lookahead and robustness checks.
+- News — source health, event classification, vetoes, and measured post-event outcomes.
+- System — worker heartbeat, data source, protection health, last successful cycle, storage/backup state.
+
+**The Wall** remains the name of the main dashboard surface, not a separate product. "Market Chronicles" should not be the trading terminal's home page; if retained, it must be clearly separated as a game concept and must not imply playable mechanics that do not exist.
+
+## Rebrand art direction
+
+Use the user's approved visual north star: **Babylon Inventory** as the primary layout reference, with Assyrian/Babylonian pixel-art atmosphere. The visual language should be a premium 8-bit trading outpost:
+- Deep midnight blue / obsidian base; restrained lapis, aged gold, turquoise, parchment and controlled red for loss/risk.
+- Detailed pixel-art architecture and layered scene depth; no generic gradients pretending to be pixel art, no grid wallpaper, no random decorative glyph clutter.
+- Strong information hierarchy: one dominant capital/equity view, a clear P&L chart, strategy comparison, recent trades and visible system health.
+- Rounded ASHUR sigil corners and consistent pixel frame language.
+- Financial content remains readable at phone width; use tabular numerals and never encode profit/loss by color alone.
+- Avoid changing the user's preferred Babylon Inventory direction into a generic modern SaaS template.
+
+## Acceptance gates
+
+1. **Accounting:** sum of six account equities equals total equity; sum of account net P&L equals total net P&L; each closed trade reconciles to cash movement, entry/exit fees, slippage, and net P&L; no double counting.
+2. **Freshness:** show snapshot generated time, source updated time, heartbeat age, market-price age, source system, and stale state. Block "LIVE/healthy" language on stale data.
+3. **Research:** each strategy has versioned rules, fees/slippage, trade count, expectancy, profit factor, max drawdown, OOS and walk-forward results, and a clear evidence grade. No live-money promotion from a small sample.
+4. **Isolation:** the SillyDev six-strategy ledger and GitHub BTC/ETH ledger remain separate.
+5. **Visual QA:** mobile-first screenshots, no horizontal overflow, legible labels, chart/number correctness, keyboard focus, contrast, and three independent reviews (pixel-art, product/UI, trading/risk).
+6. **Release:** work only on this branch; do not merge to `main` or alter the live dashboard until all gates pass and the three reviewers score at least 90%.
+
+## Work order
+
+1. Reconcile both paper ledgers and document exact ownership/source.
+2. Audit the six-strategy worker, BTC/ETH worker, news pipeline, persistence and publishing workflows.
+3. Fix accounting semantics and stale-data detection before visual work.
+4. Create one design system and unified navigation; prototype The Wall in the Babylon Inventory direction.
+5. Run automated checks and mobile screenshot QA; obtain three independent reviews.
+6. Publish a preview link from the isolated branch only after checks; merge only after explicit acceptance.
+
+**Non-goal:** no live trading, no leverage, no API-key changes, no baseline reset, and no deletion of historical records during this work.
