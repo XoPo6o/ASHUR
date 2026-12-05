@@ -95,7 +95,7 @@ jobs:
               const page=await context.newPage(),errors=[];
               page.on('pageerror',e=>errors.push(String(e)));
               await page.goto('http://127.0.0.1:8765/wall.html',{waitUntil:'domcontentloaded'});
-              await page.waitForFunction(()=>document.querySelector('#total-equity')?.textContent.trim()!=='—',{timeout:20000});
+              await page.waitForFunction(()=>document.querySelector('#equity')?.textContent.trim()!=='—',{timeout:20000});
               await page.screenshot({path:'qa/'+name+'.png',fullPage:true,animations:'disabled'});
               const d=await page.evaluate(()=>({
                 title:document.title,
@@ -115,7 +115,7 @@ jobs:
               assert.ok(/FRESH|STALE/.test(d.freshnessFooter),'freshness state must be visible');
               assert.ok(/LEDGER RECONCILED|LEDGER MISMATCH/.test(d.freshnessFooter),'ledger reconciliation state must be visible');
               assert.ok(d.overflow<=2,'horizontal overflow: '+d.overflow+'px');
-              assert.ok(d.chart,'equity chart must render');
+              assert.equal(d.charts,4,'all four financial charts must render');
               results.push({name,...d,errors});
               await context.close();
             }
