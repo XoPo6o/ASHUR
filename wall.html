@@ -188,7 +188,7 @@ function comparisonTable(d,history){
  return '<tr><td>'+esc(x.strategy_id)+'</td><td class="'+(n(x.return_pct)>=0?'mini-positive':'mini-negative')+'">'+fmtMetric(x.return_pct)+'%</td><td>'+strategyMaxDrawdown(x.strategy_id,history)+'</td><td class="'+(n(x.realized_pnl)>=0?'mini-positive':'mini-negative')+'">'+signed(x.realized_pnl)+'</td><td>'+signed(x.unrealized_pnl)+'</td><td>'+esc(s.closed_trades??x.trades??0)+'</td><td>'+fmtMetric(s.win_rate_pct)+'%</td><td>'+pf+'</td><td>'+(bh===null?'—':fmt(bh)+'%')+'</td><td>'+fmtMetric(s.average_win)+'</td><td>'+fmtMetric(s.average_loss)+'</td><td>'+fmtMetric(s.fees??x.fees)+'</td><td><span class="grade">'+(health.all_strategies_ok?'EXEC OK':'EXEC CHECK')+'</span></td></tr>';
  }).join('');
  const total=(d.trade_stats||[]).reduce((sum,x)=>sum+n(x.closed_trades),0);
- $('comparison-note').textContent='FULL LEDGER SAMPLE: '+total+' CLOSED TRADES · B&H is measured from first monitoring snapshot. Win rate and Profit Factor use all SQLite trades; small samples are descriptive only. ∞ means no recorded losses, not proof of edge.';
+ $('comparison-note').textContent='FULL LEDGER SAMPLE: '+total+' CLOSED TRADES · Win rate and Profit Factor use NET trade P&L after entry/exit fees and modelled slippage. B&H starts at the first monitoring snapshot. Small samples are descriptive only; ∞ is not proof of edge.';
 }
 function riskChart(d){
  const svg=$('risk-chart'),health=d.worker_health||{},vals=[health.successful_strategies||0,health.error_count||0,health.protection_degraded_positions||0],labels=['STRATEGIES OK','ERRORS','PROTECTION ALERTS'],colors2=['#65d69a','#ed7774','#e4b86a'];let s='';
@@ -209,7 +209,7 @@ function render(d,history){window.__ashurHistory=history;
  feed.classList.toggle('mismatch',!ledgerConsistent);
  $('feed-status').textContent=!ledgerConsistent?'LEDGER MISMATCH':(!dataFresh?'STALE PAPER DATA':('PAPER ONLY · '+(health.all_strategies_ok?'WORKER HEALTHY':'WORKER CHECK')));
  $('updated').textContent='PAPER ONLY · '+a.length+' STRATEGIES · '+(!ledgerConsistent?'RECONCILIATION ERROR':(!dataFresh?'STALE':'FRESH'));$('snapshot-time').textContent=localStamp(d.generated_at);$('worker-time').textContent=localStamp(d.source_updated_at);$('experiment-time').textContent=localStamp(d.experiment?.baseline_at);
- $('total-equity').textContent=fmt(equity)+' USDT';$('net-pnl').textContent=signed(pnl)+' USDT';$('net-pnl').className='value '+(pnl>=0?'positive':'negative');$('pnl-foot').textContent=signed(pnl/6000*100)+'% · RETURN';
+ $('total-equity').textContent=fmt(equity)+' USDT';$('net-pnl').textContent=signed(pnl)+' USDT';$('net-pnl').className='value '+(pnl>=0?'positive':'negative');$('pnl-foot').textContent=signed(totalStarting>0?pnl/totalStarting*100:0)+'% · RETURN';
  $('closed-trades').textContent=String(d.ledger?.total_closed_trades??closed.length);$('trades-foot').textContent=fmt(a.reduce((s,x)=>s+n(x.fees),0))+' USDT FEES';$('open-positions').textContent=String(positions.length);$('positions-foot').textContent=fmt(cash)+' USDT CASH';
  const points=history?.points||[];
  const equityValues=points.map(p=>n(p.total_equity));
