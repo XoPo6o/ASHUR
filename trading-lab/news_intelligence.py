@@ -297,7 +297,7 @@ def veto_outcome_stats(conn):
         counts = conn.execute(
             """SELECT COUNT(*), SUM(measurement_kind='near_target'),
                SUM(measurement_kind='late'), SUM(measurement_kind='censored'),
-               AVG(delay_seconds) FROM news_veto_observations WHERE horizon_hours=?""",
+               AVG(CASE WHEN measurement_kind!='censored' THEN delay_seconds END) FROM news_veto_observations WHERE horizon_hours=?""",
             (horizon,),
         ).fetchone()
         coverage[f"{horizon}h"] = {
