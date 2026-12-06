@@ -750,6 +750,9 @@ def signal_diagnostics_summary(conn, window_hours=24):
             "entry_attempts": 0,
             "entries_opened": 0,
             "positions_closed": 0,
+            "closed_trades": 0,
+            "realized_pnl_after_fees": 0.0,
+            "fees_paid": 0.0,
             "entry_blocked": 0,
             "entry_rejected": 0,
             "entry_gate_blocker_counts": {},
@@ -832,6 +835,19 @@ def signal_diagnostics_summary(conn, window_hours=24):
         item = summary.get(row["strategy_id"])
         if item is not None:
             item[funnel_keys[row["event"]]] = int(row["total"])
+    trade_rows = conn.execute(
+        """SELECT strategy_id,COUNT(*) AS closed_trades,
+                  COALESCE(SUM(pnl),0) AS realized_pnl_after_fees,
+                  COALESCE(SUM(fees),0) AS fees_paid
+           FROM shadow_trades WHERE closed_at>=? GROUP BY strategy_id""",
+        (cutoff,),
+    ).fetchall()
+    for row in trade_rows:
+        item = summary.get(row["strategy_id"])
+        if item is not None:
+            item["closed_trades"] = int(row["closed_trades"])
+            item["realized_pnl_after_fees"] = round(float(row["realized_pnl_after_fees"]), 6)
+            item["fees_paid"] = round(float(row["fees_paid"]), 6)
     gate_rows = conn.execute(
         """SELECT strategy_id,event,details FROM shadow_events
            WHERE event IN ('ENTRY_BLOCKED','ENTRY_REJECTED') AND created_at>=?
@@ -872,6 +888,7 @@ def export_status(conn, worker_errors=0, successful_strategies=None):
     ).fetchone()[0]
     baseline_id = conn.execute("SELECT value FROM ashur_meta WHERE key='paper_baseline_id'").fetchone()
     baseline_at = conn.execute("SELECT value FROM ashur_meta WHERE key='paper_baseline_at'").fetchone()
+    signal_diagnostics_24h = signal_diagnostics_summary(conn, 24)
     output = {"updated_at": now(), "mode": "PAPER_ONLY",
               "experiment": {
                   "baseline_id": baseline_id["value"] if baseline_id else None,
@@ -891,7 +908,14 @@ def export_status(conn, worker_errors=0, successful_strategies=None):
               "news_intelligence": {**news.collection_stats(conn, 24),
                                     "news_vetoes_24h": int(news_vetoes_24h),
                                     "veto_outcomes": news.veto_outcome_stats(conn)},
-              "signal_diagnostics": signal_diagnostics_summary(conn, 24),
+              "signal_diagnostics": {
+                  **signal_diagnostics_24h,
+                  "windows": {
+                      "24h": signal_diagnostics_24h,
+                      "7d": signal_diagnostics_summary(conn, 24 * 7),
+                      "30d": signal_diagnostics_summary(conn, 24 * 30),
+                  },
+              },
               "accounts": []}
     for a in accounts:
         pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?", (a["strategy_id"],)).fetchone()
