@@ -106,15 +106,18 @@ jobs:
                   print(f"TRADE strategy={a.get('strategy_id')} id={trade.get('id')} entry={trade.get('entry')} exit={trade.get('exit')} net_pnl={trade.get('net_pnl')} fees={trade.get('fees')} reason={trade.get('reason')} opened_at={trade.get('opened_at')} closed_at={trade.get('closed_at')}")
           news=d.get("news_intelligence",{})
           print(f"NEWS_INTELLIGENCE={news}")
-          diagnostics=d.get("signal_diagnostics",[])
-          print("LIVE_SIGNAL_DIAGNOSTICS_COUNT="+str(len(diagnostics)))
+          diagnostics=d.get("signal_diagnostics",{})
+          by_strategy=diagnostics.get("by_strategy",{}) if isinstance(diagnostics,dict) else {}
+          print("LIVE_SIGNAL_DIAGNOSTICS_STRATEGIES="+str(len(by_strategy)))
           print("LIVE_SIGNAL_DIAGNOSTICS_JSON="+json.dumps(diagnostics,sort_keys=True))
-          for item in diagnostics:
-              print("SIGNAL_DIAGNOSTIC strategy="+str(item.get("strategy_id"))+
-                    " entry_signal="+str(item.get("entry_signal"))+
-                    " blockers="+",".join(item.get("entry_blockers",[]))+
-                    " exit_signal="+str(item.get("exit_signal"))+
-                    " exits="+",".join(item.get("exit_triggers",[])))
+          for strategy_id,item in by_strategy.items():
+              print("SIGNAL_DIAGNOSTIC strategy="+str(strategy_id)+
+                    " checks="+str(item.get("checks"))+
+                    " entry_signals="+str(item.get("entry_signals"))+
+                    " blockers="+json.dumps(item.get("blocker_counts",{}),sort_keys=True)+
+                    " gate_pass="+json.dumps(item.get("gate_pass_counts",{}),sort_keys=True)+
+                    " cooldown_checks="+str(item.get("cooldown_checks"))+
+                    " exits="+json.dumps(item.get("exit_trigger_counts",{}),sort_keys=True))
 
           if not stamp:
               raise SystemExit("FAIL: missing worker heartbeat timestamp")
