@@ -747,6 +747,9 @@ def signal_diagnostics_summary(conn, window_hours=24):
             "raw_entry_signals": 0,
             "entry_signals_after_news": 0,
             "news_vetoes": 0,
+            "news_passes": 0,
+            "news_gate_not_evaluated": 0,
+            "news_veto_headlines": 0,
             "entry_attempts": 0,
             "entries_opened": 0,
             "positions_closed": 0,
@@ -766,7 +769,7 @@ def signal_diagnostics_summary(conn, window_hours=24):
         for strategy in STRATEGIES
     }
     signal_candles = {
-        strategy["id"]: {"raw": set(), "post_news": set()}
+        strategy["id"]: {"raw": set(), "news_pass": set(), "news_veto": set()}
         for strategy in STRATEGIES
     }
     rows = conn.execute(
@@ -790,8 +793,6 @@ def signal_diagnostics_summary(conn, window_hours=24):
         if candle_key:
             if fields.get("raw_entry_signal", fields.get("entry")) == "True":
                 signal_candles[sid]["raw"].add(candle_key)
-            if fields.get("entry_after_news", fields.get("entry")) == "True":
-                signal_candles[sid]["post_news"].add(candle_key)
         if fields.get("cooldown") == "True":
             item["cooldown_checks"] += 1
         for name in fields.get("entry_blockers", "").split(","):
@@ -815,18 +816,55 @@ def signal_diagnostics_summary(conn, window_hours=24):
         if isinstance(detail, dict):
             item["latest_entry_detail"] = detail
     for sid, candles in signal_candles.items():
-        summary[sid]["entry_signals"] = len(candles["raw"])
-        summary[sid]["raw_entry_signals"] = len(candles["raw"])
-        summary[sid]["entry_signals_after_news"] = len(candles["post_news"])
+        raw_count = len(candles["raw"])
+        vetoed = candles["news_veto"]
+        passed = candles["news_pass"] - vetoed
+        summary[sid]["entry_signals"] = raw_count
+        summary[sid]["raw_entry_signals"] = raw_count
+        summary[sid]["entry_signals_after_news"] = len(passed)
+        summary[sid]["news_passes"] = len(passed)
+        summary[sid]["news_vetoes"] = len(vetoed)
+        summary[sid]["news_gate_not_evaluated"] = max(0, raw_count - len(passed) - len(vetoed))
+    funnel_rows = conn.execute(
+        """SELECT strategy_id,event,details FROM shadow_events
+           WHERE event IN ('NEWS_GATE_PASS','NEWS_GATE_VETO','NEWS_VETO')
+             AND created_at>=?
+           ORDER BY created_at""",
+        (cutoff,),
+    ).fetchall()
+    for row in funnel_rows:
+        item = summary.get(row["strategy_id"])
+        if item is None:
+            continue
+        fields = {}
+        for part in str(row["details"]).split("; "):
+            if "=" in part:
+                key, value = part.split("=", 1)
+                fields[key] = value
+        candle = fields.get("candle")
+        if row["event"] == "NEWS_VETO":
+            item["news_veto_headlines"] += 1
+        elif candle:
+            key = "news_pass" if row["event"] == "NEWS_GATE_PASS" else "news_veto"
+            signal_candles[row["strategy_id"]][key].add(candle)
+    # Recompute after reading gate outcomes; a candle vetoed at any point is not
+    # counted as a clean post-news pass.
+    for sid, candles in signal_candles.items():
+        vetoed = candles["news_veto"]
+        passed = candles["news_pass"] - vetoed
+        raw_count = len(candles["raw"])
+        summary[sid]["entry_signals_after_news"] = len(passed)
+        summary[sid]["news_passes"] = len(passed)
+        summary[sid]["news_vetoes"] = len(vetoed)
+        summary[sid]["news_gate_not_evaluated"] = max(0, raw_count - len(passed) - len(vetoed))
     funnel_rows = conn.execute(
         """SELECT strategy_id,event,COUNT(*) AS total FROM shadow_events
-           WHERE event IN ('NEWS_VETO','ENTRY_ATTEMPT','OPEN','CLOSE')
+           WHERE event IN ('ENTRY_ATTEMPT','OPEN','CLOSE')
              AND created_at>=?
            GROUP BY strategy_id,event""",
         (cutoff,),
     ).fetchall()
     funnel_keys = {
-        "NEWS_VETO": "news_vetoes",
         "ENTRY_ATTEMPT": "entry_attempts",
         "OPEN": "entries_opened",
         "CLOSE": "positions_closed",
@@ -1017,6 +1055,7 @@ def run():
             entry_signal, exit_signal = signals(row, s["id"])
             signal_candidate = bool(entry_signal)
             news_veto = None
+            news_gate_outcome = "NOT_EVALUATED"
             conn.execute("INSERT OR REPLACE INTO shadow_marks VALUES(?,?,?)",(s["id"],price,now()))
             pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?",(s["id"],)).fetchone()
             closed_this_cycle = False
@@ -1108,10 +1147,19 @@ def run():
             if not pos and entry_signal and not closed_this_cycle and not cooldown_active and entry_protection_ok:
                 news_veto = news.high_risk_news(conn, s["symbol"])
                 if news_veto:
+                    news_gate_outcome = "VETO"
                     news.record_veto(conn, s["id"], s["symbol"], news_veto, price)
                     entry_signal = False
                     entry_gate_blockers.append("NEWS_VETO")
                     log_news_veto_once(conn, s["id"], candle_id, news_veto)
+                    log_entry_gate_event_once(
+                        conn, s["id"], "NEWS_GATE_VETO", candle_id, ["NEWS_VETO"],
+                    )
+                else:
+                    news_gate_outcome = "PASS"
+                    log_entry_gate_event_once(
+                        conn, s["id"], "NEWS_GATE_PASS", candle_id, ["NEWS_CLEAR"],
+                    )
                 if entry_signal:
                     entry_attempted = True
                     log_entry_gate_event_once(
@@ -1155,7 +1203,8 @@ def run():
                 event(conn, s["id"], "CHECK",
                       f"candle={candle_id}; candle_close={float(row.close):.6f}; live={price:.6f}; "
                       f"entry={entry_signal}; raw_entry_signal={signal_candidate}; "
-                      f"entry_after_news={entry_signal}; exit={exit_signal}; cooldown={cooldown_active}; "
+                      f"news_gate_outcome={news_gate_outcome}; entry_after_news={entry_signal if news_gate_outcome == 'PASS' else False if news_gate_outcome == 'VETO' else 'NOT_EVALUATED'}; "
+                      f"exit={exit_signal}; cooldown={cooldown_active}; "
                       f"entry_blockers={entry_blockers}; exit_triggers={exit_triggers}; "
                       f"entry_gates={entry_gates}; entry_detail={entry_detail}")
             conn.commit()
