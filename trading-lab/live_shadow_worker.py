@@ -655,6 +655,15 @@ def daily_loss_limit_hit(conn, strategy_id, position, price, today=None):
     return float(realized) + position_net_pnl_at_price(position, price) <= -START_CASH * DAILY_STOP
 
 
+def entry_rejection_blocker(open_result):
+    """Map paper-entry execution results to precise, stable diagnostic reasons."""
+    return {
+        "DAILY_LOSS_LIMIT": "DAILY_LOSS_LIMIT",
+        "ZERO_POSITION_SIZE": "ZERO_POSITION_SIZE",
+        "INSUFFICIENT_CASH": "INSUFFICIENT_CASH",
+    }.get(open_result, "ENTRY_OPEN_FAILED")
+
+
 def open_position(conn, s, price, atr):
     account = conn.execute("SELECT * FROM shadow_accounts WHERE strategy_id=?", (s["id"],)).fetchone()
     today = datetime.now(timezone.utc).date().isoformat()
@@ -1181,14 +1190,7 @@ def run():
                     open_result = open_position(conn,s,price,float(row.atr))
                     pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?",(s["id"],)).fetchone()
                     if not pos:
-                        blocker_by_result = {
-                            "DAILY_LOSS_LIMIT": "DAILY_LOSS_LIMIT",
-                            "ZERO_POSITION_SIZE": "ZERO_POSITION_SIZE",
-                            "INSUFFICIENT_CASH": "INSUFFICIENT_CASH",
-                        }
-                        entry_gate_blockers.append(
-                            blocker_by_result.get(open_result, "ENTRY_OPEN_FAILED")
-                        )
+                        entry_gate_blockers.append(entry_rejection_blocker(open_result))
             if signal_candidate:
                 if entry_attempted and not pos:
                     rejection_reasons = [
