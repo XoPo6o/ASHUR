@@ -744,6 +744,12 @@ def signal_diagnostics_summary(conn, window_hours=24):
         strategy["id"]: {
             "checks": 0,
             "entry_signals": 0,
+            "raw_entry_signals": 0,
+            "entry_signals_after_news": 0,
+            "news_vetoes": 0,
+            "entry_attempts": 0,
+            "entries_opened": 0,
+            "positions_closed": 0,
             "entry_blocked": 0,
             "entry_rejected": 0,
             "entry_gate_blocker_counts": {},
@@ -773,8 +779,11 @@ def signal_diagnostics_summary(conn, window_hours=24):
                 fields[key] = value
         item["checks"] += 1
         item["latest_check_at"] = row["created_at"]
-        if fields.get("entry") == "True":
+        if fields.get("raw_entry_signal", fields.get("entry")) == "True":
             item["entry_signals"] += 1
+            item["raw_entry_signals"] += 1
+        if fields.get("entry_after_news", fields.get("entry")) == "True":
+            item["entry_signals_after_news"] += 1
         if fields.get("cooldown") == "True":
             item["cooldown_checks"] += 1
         for name in fields.get("entry_blockers", "").split(","):
@@ -797,6 +806,23 @@ def signal_diagnostics_summary(conn, window_hours=24):
             detail = {}
         if isinstance(detail, dict):
             item["latest_entry_detail"] = detail
+    funnel_rows = conn.execute(
+        """SELECT strategy_id,event,COUNT(*) AS total FROM shadow_events
+           WHERE event IN ('NEWS_VETO','ENTRY_ATTEMPT','OPEN','CLOSE')
+             AND created_at>=?
+           GROUP BY strategy_id,event""",
+        (cutoff,),
+    ).fetchall()
+    funnel_keys = {
+        "NEWS_VETO": "news_vetoes",
+        "ENTRY_ATTEMPT": "entry_attempts",
+        "OPEN": "entries_opened",
+        "CLOSE": "positions_closed",
+    }
+    for row in funnel_rows:
+        item = summary.get(row["strategy_id"])
+        if item is not None:
+            item[funnel_keys[row["event"]]] = int(row["total"])
     gate_rows = conn.execute(
         """SELECT strategy_id,event,details FROM shadow_events
            WHERE event IN ('ENTRY_BLOCKED','ENTRY_REJECTED') AND created_at>=?
@@ -1055,6 +1081,9 @@ def run():
                     log_news_veto_once(conn, s["id"], candle_id, news_veto)
                 if entry_signal:
                     entry_attempted = True
+                    log_entry_gate_event_once(
+                        conn, s["id"], "ENTRY_ATTEMPT", candle_id, ["GATES_PASSED"],
+                    )
                     open_position(conn,s,price,float(row.atr))
                     pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?",(s["id"],)).fetchone()
                     if not pos:
@@ -1092,7 +1121,8 @@ def run():
                     entry_detail = "{}"
                 event(conn, s["id"], "CHECK",
                       f"candle={candle_id}; candle_close={float(row.close):.6f}; live={price:.6f}; "
-                      f"entry={entry_signal}; exit={exit_signal}; cooldown={cooldown_active}; "
+                      f"entry={entry_signal}; raw_entry_signal={signal_candidate}; "
+                      f"entry_after_news={entry_signal}; exit={exit_signal}; cooldown={cooldown_active}; "
                       f"entry_blockers={entry_blockers}; exit_triggers={exit_triggers}; "
                       f"entry_gates={entry_gates}; entry_detail={entry_detail}")
             conn.commit()
