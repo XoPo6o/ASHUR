@@ -24,6 +24,32 @@ class TestAshurRuntime(unittest.TestCase):
         self.assertFalse(hasattr(daemon, "publish_ledger"))
         self.assertEqual(daemon.WORKER.name, "live_shadow_worker.py")
 
+    def test_entry_gate_events_are_deduplicated_and_summarized(self):
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        worker.init_db(conn)
+        sid = "BNB_15M_EMA_TREND"
+
+        self.assertTrue(worker.log_entry_gate_event_once(
+            conn, sid, "ENTRY_BLOCKED", "candle-1",
+            ["POSITION_ALREADY_OPEN", "INTRABAR_PROTECTION_BLOCK"],
+        ))
+        self.assertFalse(worker.log_entry_gate_event_once(
+            conn, sid, "ENTRY_BLOCKED", "candle-1",
+            ["INTRABAR_PROTECTION_BLOCK", "POSITION_ALREADY_OPEN"],
+        ))
+        self.assertTrue(worker.log_entry_gate_event_once(
+            conn, sid, "ENTRY_REJECTED", "candle-2",
+            ["POSITION_SIZE_OR_DAILY_RISK_GUARD"],
+        ))
+
+        summary = worker.signal_diagnostics_summary(conn, 24)["by_strategy"][sid]
+        self.assertEqual(summary["entry_blocked"], 1)
+        self.assertEqual(summary["entry_rejected"], 1)
+        self.assertEqual(summary["entry_gate_blocker_counts"]["POSITION_ALREADY_OPEN"], 1)
+        self.assertEqual(summary["entry_gate_blocker_counts"]["POSITION_SIZE_OR_DAILY_RISK_GUARD"], 1)
+        conn.close()
+
     def test_legacy_sqlite_and_status_migrate_to_persistent_storage_once(self):
         import tempfile
 
@@ -143,6 +169,10 @@ class TestAshurRuntime(unittest.TestCase):
                     "SELECT last_closed_candle FROM shadow_trade_guard WHERE strategy_id=?",
                     (strategy["id"],),
                 ).fetchone()
+                blocked = conn.execute(
+                    "SELECT details FROM shadow_events WHERE strategy_id=? AND event='ENTRY_BLOCKED'",
+                    (strategy["id"],),
+                ).fetchall()
                 conn.close()
 
                 expected_fill = 90.0 * (1 - worker.SLIPPAGE)
@@ -153,6 +183,8 @@ class TestAshurRuntime(unittest.TestCase):
                 self.assertAlmostEqual(trade["pnl"], expected_pnl, places=8)
                 self.assertIsNone(position)
                 self.assertEqual(guard["last_closed_candle"], "2000000000000")
+                self.assertEqual(len(blocked), 1)
+                self.assertIn("POSITION_CLOSED_THIS_CYCLE", blocked[0]["details"])
             finally:
                 worker.ROOT, worker.DATA_DIR, worker.DB, worker.STATUS_FILE, worker.STRATEGIES = original
 
