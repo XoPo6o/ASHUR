@@ -827,7 +827,7 @@ def signal_diagnostics_summary(conn, window_hours=24):
         summary[sid]["news_gate_not_evaluated"] = max(0, raw_count - len(passed) - len(vetoed))
     funnel_rows = conn.execute(
         """SELECT strategy_id,event,details FROM shadow_events
-           WHERE event IN ('NEWS_GATE_PASS','NEWS_GATE_VETO','NEWS_VETO')
+           WHERE event IN ('RAW_ENTRY_SIGNAL','NEWS_GATE_PASS','NEWS_GATE_VETO','NEWS_VETO')
              AND created_at>=?
            ORDER BY created_at""",
         (cutoff,),
@@ -844,6 +844,8 @@ def signal_diagnostics_summary(conn, window_hours=24):
         candle = fields.get("candle")
         if row["event"] == "NEWS_VETO":
             item["news_veto_headlines"] += 1
+        elif candle and row["event"] == "RAW_ENTRY_SIGNAL":
+            signal_candles[row["strategy_id"]]["raw"].add(candle)
         elif candle:
             key = "news_pass" if row["event"] == "NEWS_GATE_PASS" else "news_veto"
             signal_candles[row["strategy_id"]][key].add(candle)
@@ -1054,6 +1056,12 @@ def run():
             # close without letting a still-forming candle rewrite the strategy rules.
             entry_signal, exit_signal = signals(row, s["id"])
             signal_candidate = bool(entry_signal)
+            if signal_candidate:
+                # Persist raw signal independently of the legacy once-per-candle CHECK marker.
+                # This survives worker upgrades/restarts in the middle of an already-seen candle.
+                log_entry_gate_event_once(
+                    conn, s["id"], "RAW_ENTRY_SIGNAL", candle_id, ["RAW_SIGNAL"],
+                )
             news_veto = None
             news_gate_outcome = "NOT_EVALUATED"
             conn.execute("INSERT OR REPLACE INTO shadow_marks VALUES(?,?,?)",(s["id"],price,now()))
