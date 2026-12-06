@@ -63,6 +63,14 @@ class TestAshurRuntime(unittest.TestCase):
         worker.event(conn, sid, "NEWS_VETO", "candle=candle-3; news_id=test; title=Test headline")
         worker.event(conn, sid, "OPEN", "paper BUY; qty=1; entry=100")
         worker.event(conn, sid, "CLOSE", "SIGNAL; fill=101; net_pnl=0.8")
+        closed_at = worker.now()
+        conn.execute(
+            """INSERT INTO shadow_trades
+               (strategy_id,symbol,entry,exit,qty,fees,pnl,reason,opened_at,closed_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (sid, "BNB/USDT", 100.0, 101.0, 1.0, 0.2, 0.8,
+             "SIGNAL", closed_at, closed_at),
+        )
 
         summary = worker.signal_diagnostics_summary(conn, 24)["by_strategy"][sid]
         self.assertEqual(summary["entry_blocked"], 1)
@@ -74,6 +82,9 @@ class TestAshurRuntime(unittest.TestCase):
         self.assertEqual(summary["entry_attempts"], 1)
         self.assertEqual(summary["entries_opened"], 1)
         self.assertEqual(summary["positions_closed"], 1)
+        self.assertEqual(summary["closed_trades"], 1)
+        self.assertAlmostEqual(summary["realized_pnl_after_fees"], 0.8, places=6)
+        self.assertAlmostEqual(summary["fees_paid"], 0.2, places=6)
         self.assertEqual(summary["entry_gate_blocker_counts"]["POSITION_ALREADY_OPEN"], 1)
         self.assertEqual(summary["entry_gate_blocker_counts"]["POSITION_SIZE_OR_DAILY_RISK_GUARD"], 1)
         conn.close()
