@@ -80,12 +80,27 @@ def build_snapshot(status, resources, conn, generated_at=None):
     source_updated = parse_time(status.get("updated_at"))
     if source_updated is None:
         raise ValueError("Worker status has no valid updated_at timestamp")
-    source_age = max(0, int((generated - source_updated).total_seconds()))
+    heartbeat_delta = (generated - source_updated).total_seconds()
+    if heartbeat_delta < 0:
+        raise ValueError("Worker status timestamp is in the future; refusing unverified snapshot")
+    source_age = int(heartbeat_delta)
     if source_age > 900:
         raise ValueError(f"Worker status is stale ({source_age}s > 900s)")
     health = status.get("worker_health") or {}
     if not health:
         raise ValueError("Worker health block is missing; refusing unverified snapshot")
+    if (
+        health.get("all_strategies_ok") is not True
+        or health.get("successful_strategies") != 6
+        or health.get("error_count") != 0
+    ):
+        raise ValueError("Worker strategy health is degraded; refusing to publish snapshot")
+    if (
+        health.get("all_protections_ok") is not True
+        or health.get("protection_degraded_positions") != 0
+        or health.get("protection_degraded_strategies") != 0
+    ):
+        raise ValueError("Worker protection health is degraded; refusing to publish snapshot")
     server_attributes = resources.get("attributes", resources)
     server_state = server_attributes.get("current_state", "unknown")
     if server_state != "running":
