@@ -15,7 +15,7 @@ class WallSnapshotTests(unittest.TestCase):
         self.db.executescript("""
             CREATE TABLE shadow_accounts(strategy_id TEXT PRIMARY KEY);
             CREATE TABLE shadow_positions(
-                strategy_id TEXT,symbol TEXT,qty REAL,entry REAL,stop REAL,target REAL,opened_at TEXT);
+                strategy_id TEXT,symbol TEXT,qty REAL,entry REAL,entry_fee REAL,stop REAL,target REAL,opened_at TEXT);
             CREATE TABLE shadow_trades(
                 id INTEGER PRIMARY KEY,strategy_id TEXT,symbol TEXT,entry REAL,exit REAL,
                 qty REAL,fees REAL,pnl REAL,reason TEXT,opened_at TEXT,closed_at TEXT);
