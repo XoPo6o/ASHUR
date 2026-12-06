@@ -30,7 +30,11 @@ class WallSnapshotTests(unittest.TestCase):
             "updated_at": self.iso,
             "mode": "PAPER_ONLY",
             "experiment": {"baseline_id": "test-baseline"},
-            "worker_health": {"all_strategies_ok": True, "successful_strategies": 6, "error_count": 0},
+            "worker_health": {
+                "all_strategies_ok": True, "successful_strategies": 6, "error_count": 0,
+                "all_protections_ok": True, "protection_degraded_positions": 0,
+                "protection_degraded_strategies": 0,
+            },
             "signal_diagnostics": {"windows": {"24h": {"by_strategy": {}}}},
             "accounts": [{
                 "strategy_id": sid, "symbol": "BNB/USDT",
@@ -91,6 +95,33 @@ class WallSnapshotTests(unittest.TestCase):
         live["mode"] = "LIVE"
         with self.assertRaisesRegex(ValueError, "PAPER_ONLY"):
             build_snapshot(live, {}, self.db, generated_at=self.now)
+
+    def test_rejects_future_heartbeat(self):
+        future = dict(self.status)
+        future["updated_at"] = (self.now.replace(year=self.now.year + 1)).isoformat()
+        with self.assertRaisesRegex(ValueError, "future"):
+            build_snapshot(
+                future, {"attributes": {"current_state": "running"}},
+                self.db, generated_at=self.now,
+            )
+
+    def test_rejects_degraded_worker_or_protection_health(self):
+        degraded = dict(self.status)
+        degraded["worker_health"] = dict(self.status["worker_health"])
+        degraded["worker_health"]["error_count"] = 1
+        with self.assertRaisesRegex(ValueError, "strategy health is degraded"):
+            build_snapshot(
+                degraded, {"attributes": {"current_state": "running"}},
+                self.db, generated_at=self.now,
+            )
+        unprotected = dict(self.status)
+        unprotected["worker_health"] = dict(self.status["worker_health"])
+        unprotected["worker_health"]["all_protections_ok"] = False
+        with self.assertRaisesRegex(ValueError, "protection health is degraded"):
+            build_snapshot(
+                unprotected, {"attributes": {"current_state": "running"}},
+                self.db, generated_at=self.now,
+            )
 
     def test_rejects_fee_ledger_mismatch(self):
         bad = dict(self.status)
