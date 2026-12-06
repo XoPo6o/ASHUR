@@ -115,6 +115,12 @@ def build_snapshot(status, resources, conn, generated_at=None):
         raise ValueError(
             f"Realized P&L mismatch: status={status_realized_pnl:.4f}, SQLite={db_realized_pnl:.4f}"
         )
+    db_fees = float(conn.execute("SELECT COALESCE(SUM(fees),0) FROM shadow_trades").fetchone()[0])
+    status_fees = sum(float(account.get("fees", 0)) for account in accounts)
+    if abs(db_fees - status_fees) > 0.03:
+        raise ValueError(
+            f"Fee ledger mismatch: status={status_fees:.4f}, SQLite={db_fees:.4f}"
+        )
     positions = [dict(row) for row in conn.execute(
         """SELECT strategy_id,symbol,qty,entry,stop,target,opened_at
            FROM shadow_positions ORDER BY strategy_id"""
