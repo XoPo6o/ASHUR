@@ -29,8 +29,8 @@ def trade_statistics(conn, strategy_ids):
         wins = sum(value > 0 for value in pnls)
         losses = sum(value < 0 for value in pnls)
         flats = len(pnls) - wins - losses
-        gross_profit = sum(value for value in pnls if value > 0)
-        gross_loss = abs(sum(value for value in pnls if value < 0))
+        positive_net_pnl = sum(value for value in pnls if value > 0)
+        negative_net_pnl = abs(sum(value for value in pnls if value < 0))
         holds = []
         for row in rows:
             opened, closed = parse_time(row["opened_at"]), parse_time(row["closed_at"])
@@ -55,11 +55,11 @@ def trade_statistics(conn, strategy_ids):
             "losses": losses,
             "flats": flats,
             "win_rate_pct": wins / len(rows) * 100 if rows else None,
-            "gross_profit": round(gross_profit, 8),
-            "gross_loss": round(gross_loss, 8),
-            "profit_factor": round(gross_profit / gross_loss, 6) if gross_loss else None,
-            "average_win": round(gross_profit / wins, 8) if wins else None,
-            "average_loss": round(-gross_loss / losses, 8) if losses else None,
+            "positive_net_pnl": round(positive_net_pnl, 8),
+            "negative_net_pnl": round(negative_net_pnl, 8),
+            "net_profit_factor": round(positive_net_pnl / negative_net_pnl, 6) if negative_net_pnl else None,
+            "average_net_win": round(positive_net_pnl / wins, 8) if wins else None,
+            "average_net_loss": round(-negative_net_pnl / losses, 8) if losses else None,
             "fees": round(sum(float(row["fees"]) for row in rows), 8),
             "best_trade": round(max(pnls), 8) if pnls else None,
             "worst_trade": round(min(pnls), 8) if pnls else None,
