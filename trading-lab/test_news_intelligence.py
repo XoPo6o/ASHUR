@@ -114,6 +114,46 @@ class TestNewsIntelligence(unittest.TestCase):
         self.assertEqual(stats["measured_4h"], 1)
         conn.close()
 
+    def test_delayed_veto_observation_is_kept_separate_and_reports_real_delay(self):
+        conn = sqlite3.connect(":memory:")
+        news.init_db(conn)
+        headline = {"id": "news-delayed", "title": "Exchange exploit", "source": "Test"}
+        news.record_veto(conn, "strategy-a", "BTC/USDT", headline, 100.0)
+        vetoed_at = news.datetime.fromisoformat(conn.execute(
+            "SELECT vetoed_at FROM news_veto_outcomes"
+        ).fetchone()[0])
+        news.update_veto_outcomes(conn, "BTC/USDT", 97.0,
+                                  vetoed_at + news.timedelta(hours=2))
+        rows = conn.execute("""SELECT horizon_hours,delay_seconds,measurement_kind,net_return
+            FROM news_veto_observations ORDER BY horizon_hours""").fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][0], 1)
+        self.assertEqual(rows[0][1], 3600)
+        self.assertEqual(rows[0][2], "late")
+        self.assertIsNotNone(rows[0][3])
+        coverage = news.veto_outcome_stats(conn)["measurement_coverage"]["1h"]
+        self.assertEqual(coverage["late"], 1)
+        self.assertEqual(coverage["near_target"], 0)
+        conn.close()
+
+    def test_missed_horizon_is_explicitly_censored_and_idempotent(self):
+        conn = sqlite3.connect(":memory:")
+        news.init_db(conn)
+        headline = {"id": "news-censored", "title": "Exchange exploit", "source": "Test"}
+        news.record_veto(conn, "strategy-a", "BTC/USDT", headline, 100.0)
+        vetoed_at = news.datetime.fromisoformat(conn.execute(
+            "SELECT vetoed_at FROM news_veto_outcomes"
+        ).fetchone()[0])
+        late_at = vetoed_at + news.timedelta(hours=8)
+        news.update_veto_outcomes(conn, "BTC/USDT", 95.0, late_at)
+        news.update_veto_outcomes(conn, "BTC/USDT", 94.0, late_at + news.timedelta(minutes=5))
+        row = conn.execute("""SELECT measurement_kind,observed_price FROM news_veto_observations
+            WHERE horizon_hours=1""").fetchone()
+        self.assertEqual(row[0], "censored")
+        self.assertIsNone(row[1])
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM news_veto_observations WHERE horizon_hours=1").fetchone()[0], 1)
+        conn.close()
+
     def test_future_dated_headline_does_not_veto(self):
         conn = sqlite3.connect(":memory:")
         news.init_db(conn)
