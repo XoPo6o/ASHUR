@@ -5,6 +5,7 @@ on:
     branches:
       - ashur-entry-gate-audit
       - ashur-signal-funnel-v2
+      - ashur-research-integration
     paths:
       - "trading-lab/**"
       - ".github/workflows/ashur-entry-gate-checks.yml"
