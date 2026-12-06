@@ -595,6 +595,22 @@ def log_news_veto_once(conn, sid, candle_id, headline):
     event(conn, sid, "NEWS_VETO", details)
     return True
 
+
+def log_entry_gate_event_once(conn, sid, event_kind, candle_id, blockers):
+    """Persist one blocked/rejected true entry signal per candle and blocker set."""
+    normalized = sorted({str(item) for item in blockers if item})
+    if not normalized:
+        return False
+    details = f"candle={candle_id}; blockers={','.join(normalized)}"
+    exists = conn.execute(
+        "SELECT 1 FROM shadow_events WHERE strategy_id=? AND event=? AND details=? LIMIT 1",
+        (sid, event_kind, details),
+    ).fetchone()
+    if exists:
+        return False
+    event(conn, sid, event_kind, details)
+    return True
+
 def close_position(conn, s, price, reason, candle_id):
     p = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?", (s["id"],)).fetchone()
     if not p:
@@ -1150,6 +1166,24 @@ def run():
                     pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?",(s["id"],)).fetchone()
                     if not pos:
                         entry_gate_blockers.append("POSITION_SIZE_OR_DAILY_RISK_GUARD")
+            # Record true signals stopped after the indicator stage. Dedupe by candle
+            # and blocker set so repeated worker cycles do not inflate rejection counts.
+            if diagnostic["entry_signal"]:
+                if entry_attempted and not pos:
+                    log_entry_gate_event_once(
+                        conn, s["id"], "ENTRY_REJECTED", candle_id,
+                        ["POSITION_SIZE_OR_DAILY_RISK_GUARD"],
+                    )
+                else:
+                    execution_blockers = [
+                        blocker for blocker in entry_gate_blockers
+                        if blocker != "NEWS_VETO"
+                    ]
+                    if execution_blockers:
+                        log_entry_gate_event_once(
+                            conn, s["id"], "ENTRY_BLOCKED", candle_id,
+                            execution_blockers,
+                        )
             diagnostic.update({
                 "entry_signal_after_news_veto": bool(entry_signal),
                 "entry_gate_blockers": entry_gate_blockers,
