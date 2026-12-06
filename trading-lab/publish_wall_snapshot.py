@@ -57,7 +57,7 @@ def trade_statistics(conn, strategy_ids):
             "win_rate_pct": wins / len(rows) * 100 if rows else None,
             "gross_profit": round(gross_profit, 8),
             "gross_loss": round(gross_loss, 8),
-            "profit_factor": round(gross_profit / gross_loss, 6) if gross_loss else (None if not gross_profit else None),
+            "profit_factor": round(gross_profit / gross_loss, 6) if gross_loss else None,
             "average_win": round(gross_profit / wins, 8) if wins else None,
             "average_loss": round(-gross_loss / losses, 8) if losses else None,
             "fees": round(sum(float(row["fees"]) for row in rows), 8),
@@ -86,6 +86,10 @@ def build_snapshot(status, resources, conn, generated_at=None):
     health = status.get("worker_health") or {}
     if not health:
         raise ValueError("Worker health block is missing; refusing unverified snapshot")
+    server_attributes = resources.get("attributes", resources)
+    server_state = server_attributes.get("current_state", "unknown")
+    if server_state != "running":
+        raise ValueError("SillyDev server is not running: " + str(server_state))
     integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
     if integrity != "ok":
         raise ValueError("SQLite integrity check failed: " + str(integrity))
@@ -96,15 +100,28 @@ def build_snapshot(status, resources, conn, generated_at=None):
         raise ValueError("Missing required SQLite tables: " + ", ".join(missing))
 
     strategy_ids = [str(account["strategy_id"]) for account in accounts]
+    if len(set(strategy_ids)) != 6:
+        raise ValueError("Strategy IDs must be unique")
     trade_stats = trade_statistics(conn, strategy_ids)
+    db_closed_trades = int(conn.execute("SELECT COUNT(*) FROM shadow_trades").fetchone()[0])
+    status_closed_trades = sum(int(account.get("trades", 0)) for account in accounts)
+    if db_closed_trades != status_closed_trades:
+        raise ValueError(
+            f"Trade ledger mismatch: status={status_closed_trades}, SQLite={db_closed_trades}"
+        )
+    db_realized_pnl = float(conn.execute("SELECT COALESCE(SUM(pnl),0) FROM shadow_trades").fetchone()[0])
+    status_realized_pnl = sum(float(account.get("realized_pnl", 0)) for account in accounts)
+    if abs(db_realized_pnl - status_realized_pnl) > 0.03:
+        raise ValueError(
+            f"Realized P&L mismatch: status={status_realized_pnl:.4f}, SQLite={db_realized_pnl:.4f}"
+        )
     positions = [dict(row) for row in conn.execute(
         """SELECT strategy_id,symbol,qty,entry,stop,target,opened_at
            FROM shadow_positions ORDER BY strategy_id"""
     )]
     closed_trades = [dict(row) for row in conn.execute(
         """SELECT id,strategy_id,symbol,entry,exit,qty,fees,pnl,reason,opened_at,closed_at
-           FROM (SELECT * FROM shadow_trades ORDER BY closed_at DESC,id DESC LIMIT 100)
-           ORDER BY closed_at,id"""
+           FROM shadow_trades ORDER BY closed_at,id"""
     )]
     event_names = (
         "OPEN", "CLOSE", "ERROR", "INTRABAR_DATA_WARNING", "INTRABAR_GAP_RESET",
@@ -118,7 +135,6 @@ def build_snapshot(status, resources, conn, generated_at=None):
     )]
     total_trades = conn.execute("SELECT COUNT(*) FROM shadow_trades").fetchone()[0]
     total_events = conn.execute("SELECT COUNT(*) FROM shadow_events").fetchone()[0]
-    server_attributes = resources.get("attributes", resources)
     snapshot = {
         "schema_version": 2,
         "generated_at": stamp(generated),
