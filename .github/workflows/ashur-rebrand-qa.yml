@@ -13,7 +13,6 @@ on:
       - 'trading-lab/publish_wall_snapshot.py'
       - 'trading-lab/test_publish_wall_snapshot.py'
       - '.github/workflows/ashur-wall-data-publish.yml'
-      - '.github/workflows/ashur-wall-telemetry-check.yml'
 
 permissions:
   contents: read
