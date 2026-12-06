@@ -1,0 +1,37 @@
+name: ASHUR entry gate audit checks
+
+on:
+  push:
+    branches:
+      - ashur-entry-gate-audit
+    paths:
+      - "trading-lab/**"
+      - ".github/workflows/ashur-entry-gate-checks.yml"
+  pull_request:
+    branches:
+      - ashur-live-shadow
+    paths:
+      - "trading-lab/**"
+      - ".github/workflows/ashur-entry-gate-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  entry-gate-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install isolated test dependencies
+        run: python -m pip install "numpy<3" "pandas<3" pytest
+      - name: Compile worker and tests
+        working-directory: trading-lab
+        run: python -m py_compile live_shadow_worker.py news_intelligence.py ashur_daemon.py ashur_supervisor.py test_ashur_daemon.py test_ashur_supervisor.py
+      - name: Run full offline regression suite
+        working-directory: trading-lab
+        run: python -m pytest -q
