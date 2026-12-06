@@ -31,8 +31,8 @@ jobs:
 
       - name: Fetch verified SillyDev Paper status and ledger
         env:
-          SILLYDEV_API_KEY: \${{ secrets.SILLYDEV_API_KEY }}
-          SILLYDEV_SERVER_ID: \${{ vars.SILLYDEV_SERVER_ID }}
+          SILLYDEV_API_KEY: ${{ secrets.SILLYDEV_API_KEY }}
+          SILLYDEV_SERVER_ID: ${{ vars.SILLYDEV_SERVER_ID }}
         shell: bash
         run: |
           set -euo pipefail
@@ -44,12 +44,12 @@ jobs:
           AUTH=(-H "Authorization: Bearer $SILLYDEV_API_KEY" -H "Accept: application/json")
           curl --fail-with-body --silent --show-error --get \
             --data-urlencode "file=/.local/share/ashur/ashur_shadow_status.json" \
-            "$API/servers/$SILLYDEV_SERVER_ID/files/contents" "\${AUTH[@]}" > /tmp/status.json
+            "$API/servers/$SILLYDEV_SERVER_ID/files/contents" "${AUTH[@]}" > /tmp/status.json
           curl --fail-with-body --silent --show-error \
-            "$API/servers/$SILLYDEV_SERVER_ID/resources" "\${AUTH[@]}" > /tmp/resources.json
+            "$API/servers/$SILLYDEV_SERVER_ID/resources" "${AUTH[@]}" > /tmp/resources.json
           curl --fail-with-body --silent --show-error --get \
             --data-urlencode "file=/.local/share/ashur/ashur_shadow.db" \
-            "$API/servers/$SILLYDEV_SERVER_ID/files/download" "\${AUTH[@]}" > /tmp/download.json
+            "$API/servers/$SILLYDEV_SERVER_ID/files/download" "${AUTH[@]}" > /tmp/download.json
           signed_url=$(python -c 'import json; print(json.load(open("/tmp/download.json"))["attributes"]["url"])')
           curl --fail --silent --show-error "$signed_url" -o /tmp/ashur.db
           python -m json.tool /tmp/status.json > /dev/null
