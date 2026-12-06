@@ -92,6 +92,16 @@ class WallSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "PAPER_ONLY"):
             build_snapshot(live, {}, self.db, generated_at=self.now)
 
+    def test_rejects_fee_ledger_mismatch(self):
+        bad = dict(self.status)
+        bad["accounts"] = [dict(account) for account in self.status["accounts"]]
+        bad["accounts"][0]["fees"] = 0.5
+        with self.assertRaisesRegex(ValueError, "Fee ledger mismatch"):
+            build_snapshot(
+                bad, {"attributes": {"current_state": "running"}},
+                self.db, generated_at=self.now,
+            )
+
     def test_history_deduplicates_same_source_snapshot(self):
         snapshot = build_snapshot(
             self.status, {"attributes": {"current_state": "running"}},
