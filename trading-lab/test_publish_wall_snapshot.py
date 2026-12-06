@@ -34,8 +34,13 @@ class WallSnapshotTests(unittest.TestCase):
             "signal_diagnostics": {"windows": {"24h": {"by_strategy": {}}}},
             "accounts": [{
                 "strategy_id": sid, "symbol": "BNB/USDT", "equity": 1000.0,
-                "net_pnl": 0.0, "return_pct": 0.0, "starting_cash": 1000.0,
-                "trades": 0, "fees": 0.0, "last_price": 100.0,
+                "net_pnl": 0.8 if sid == "S1" else 0.0,
+                "realized_pnl": 0.8 if sid == "S1" else 0.0,
+                "unrealized_pnl": 0.0,
+                "equity": 1000.8 if sid == "S1" else 1000.0,
+                "return_pct": 0.08 if sid == "S1" else 0.0, "starting_cash": 1000.0,
+                "trades": 1 if sid == "S1" else 0,
+                "fees": 0.2 if sid == "S1" else 0.0, "last_price": 100.0,
                 "last_price_at": self.iso, "grade": "TEST",
             } for sid in self.ids],
         }
