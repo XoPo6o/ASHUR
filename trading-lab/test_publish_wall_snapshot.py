@@ -33,7 +33,7 @@ class WallSnapshotTests(unittest.TestCase):
             "worker_health": {"all_strategies_ok": True, "successful_strategies": 6, "error_count": 0},
             "signal_diagnostics": {"windows": {"24h": {"by_strategy": {}}}},
             "accounts": [{
-                "strategy_id": sid, "symbol": "BNB/USDT", "equity": 1000.0,
+                "strategy_id": sid, "symbol": "BNB/USDT",
                 "net_pnl": 0.8 if sid == "S1" else 0.0,
                 "realized_pnl": 0.8 if sid == "S1" else 0.0,
                 "unrealized_pnl": 0.0,
