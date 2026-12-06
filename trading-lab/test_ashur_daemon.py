@@ -77,6 +77,14 @@ class TestAshurRuntime(unittest.TestCase):
             "news_gate_outcome=NOT_EVALUATED; entry_after_news=NOT_EVALUATED; exit=False; cooldown=True; "
             "entry_blockers=SAME_CANDLE_REENTRY_GUARD; exit_triggers=none; entry_gates={}; entry_detail={}",
         )
+        # A worker restart can inherit shadow_state for this candle and skip CHECK.
+        # The dedicated raw-signal event must still keep the funnel complete.
+        worker.log_entry_gate_event_once(
+            conn, sid, "RAW_ENTRY_SIGNAL", "candle-6", ["RAW_SIGNAL"],
+        )
+        worker.log_entry_gate_event_once(
+            conn, sid, "NEWS_GATE_PASS", "candle-6", ["NEWS_CLEAR"],
+        )
         worker.event(conn, sid, "OPEN", "paper BUY; qty=1; entry=100")
         worker.event(conn, sid, "CLOSE", "SIGNAL; fill=101; net_pnl=0.8")
         closed_at = worker.now()
@@ -91,10 +99,10 @@ class TestAshurRuntime(unittest.TestCase):
         summary = worker.signal_diagnostics_summary(conn, 24)["by_strategy"][sid]
         self.assertEqual(summary["entry_blocked"], 1)
         self.assertEqual(summary["entry_rejected"], 1)
-        self.assertEqual(summary["raw_entry_signals"], 3)
-        self.assertEqual(summary["entry_signals"], 3)
-        self.assertEqual(summary["entry_signals_after_news"], 1)
-        self.assertEqual(summary["news_passes"], 1)
+        self.assertEqual(summary["raw_entry_signals"], 4)
+        self.assertEqual(summary["entry_signals"], 4)
+        self.assertEqual(summary["entry_signals_after_news"], 2)
+        self.assertEqual(summary["news_passes"], 2)
         self.assertEqual(summary["news_vetoes"], 1)
         self.assertEqual(summary["news_gate_not_evaluated"], 1)
         self.assertEqual(summary["news_veto_headlines"], 1)
