@@ -148,6 +148,10 @@ class TestAshurRuntime(unittest.TestCase):
                     "SELECT last_closed_candle FROM shadow_trade_guard WHERE strategy_id=?",
                     (strategy["id"],),
                 ).fetchone()
+                blocked = conn.execute(
+                    "SELECT details FROM shadow_events WHERE strategy_id=? AND event='ENTRY_BLOCKED'",
+                    (strategy["id"],),
+                ).fetchall()
                 conn.close()
 
                 expected_fill = 90.0 * (1 - worker.SLIPPAGE)
@@ -158,6 +162,8 @@ class TestAshurRuntime(unittest.TestCase):
                 self.assertAlmostEqual(trade["pnl"], expected_pnl, places=8)
                 self.assertIsNone(position)
                 self.assertEqual(guard["last_closed_candle"], "2000000000000")
+                self.assertEqual(len(blocked), 1)
+                self.assertIn("POSITION_CLOSED_THIS_CYCLE", blocked[0]["details"])
             finally:
                 worker.ROOT, worker.DATA_DIR, worker.DB, worker.STATUS_FILE, worker.STRATEGIES = original
 
