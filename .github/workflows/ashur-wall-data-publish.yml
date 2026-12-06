@@ -58,7 +58,7 @@ jobs:
       - name: Load persistent wall history and build a validated snapshot
         run: |
           set -euo pipefail
-          git fetch origin ashur-wall-data
+          git fetch origin refs/heads/ashur-wall-data:refs/remotes/origin/ashur-wall-data
           git show origin/ashur-wall-data:wall-history.json > /tmp/wall-history.json
           python trading-lab/publish_wall_snapshot.py \
             --status /tmp/status.json \
