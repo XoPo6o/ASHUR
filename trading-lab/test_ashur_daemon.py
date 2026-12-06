@@ -42,10 +42,31 @@ class TestAshurRuntime(unittest.TestCase):
             conn, sid, "ENTRY_REJECTED", "candle-2",
             ["POSITION_SIZE_OR_DAILY_RISK_GUARD"],
         ))
+        self.assertTrue(worker.log_entry_gate_event_once(
+            conn, sid, "ENTRY_ATTEMPT", "candle-3", ["GATES_PASSED"],
+        ))
+        self.assertFalse(worker.log_entry_gate_event_once(
+            conn, sid, "ENTRY_ATTEMPT", "candle-3", ["GATES_PASSED"],
+        ))
+        worker.event(
+            conn, sid, "CHECK",
+            "candle=candle-3; entry=False; raw_entry_signal=True; entry_after_news=False; "
+            "cooldown=False; entry_blockers=none; exit_triggers=none; entry_gates={}; entry_detail={}",
+        )
+        worker.event(conn, sid, "NEWS_VETO", "candle=candle-3; news_id=test; title=Test headline")
+        worker.event(conn, sid, "OPEN", "paper BUY; qty=1; entry=100")
+        worker.event(conn, sid, "CLOSE", "SIGNAL; fill=101; net_pnl=0.8")
 
         summary = worker.signal_diagnostics_summary(conn, 24)["by_strategy"][sid]
         self.assertEqual(summary["entry_blocked"], 1)
         self.assertEqual(summary["entry_rejected"], 1)
+        self.assertEqual(summary["raw_entry_signals"], 1)
+        self.assertEqual(summary["entry_signals"], 1)
+        self.assertEqual(summary["entry_signals_after_news"], 0)
+        self.assertEqual(summary["news_vetoes"], 1)
+        self.assertEqual(summary["entry_attempts"], 1)
+        self.assertEqual(summary["entries_opened"], 1)
+        self.assertEqual(summary["positions_closed"], 1)
         self.assertEqual(summary["entry_gate_blocker_counts"]["POSITION_ALREADY_OPEN"], 1)
         self.assertEqual(summary["entry_gate_blocker_counts"]["POSITION_SIZE_OR_DAILY_RISK_GUARD"], 1)
         conn.close()
