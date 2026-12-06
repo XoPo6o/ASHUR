@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ashur-entry-gate-audit
+      - ashur-news-outcome-coverage
     paths:
       - "trading-lab/**"
       - ".github/workflows/ashur-entry-gate-checks.yml"
