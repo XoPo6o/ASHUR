@@ -106,7 +106,15 @@ jobs:
                   print(f"TRADE strategy={a.get('strategy_id')} id={trade.get('id')} entry={trade.get('entry')} exit={trade.get('exit')} net_pnl={trade.get('net_pnl')} fees={trade.get('fees')} reason={trade.get('reason')} opened_at={trade.get('opened_at')} closed_at={trade.get('closed_at')}")
           news=d.get("news_intelligence",{})
           print(f"NEWS_INTELLIGENCE={news}")
-          print(f"LIVE_SIGNAL_DIAGNOSTICS={len(d.get('signal_diagnostics',[]))}")
+          diagnostics=d.get("signal_diagnostics",[])
+          print("LIVE_SIGNAL_DIAGNOSTICS_COUNT="+str(len(diagnostics)))
+          print("LIVE_SIGNAL_DIAGNOSTICS_JSON="+json.dumps(diagnostics,sort_keys=True))
+          for item in diagnostics:
+              print("SIGNAL_DIAGNOSTIC strategy="+str(item.get("strategy_id"))+
+                    " entry_signal="+str(item.get("entry_signal"))+
+                    " blockers="+",".join(item.get("entry_blockers",[]))+
+                    " exit_signal="+str(item.get("exit_signal"))+
+                    " exits="+",".join(item.get("exit_triggers",[])))
 
           if not stamp:
               raise SystemExit("FAIL: missing worker heartbeat timestamp")
