@@ -1,0 +1,84 @@
+name: ASHUR Wall Paper snapshot publisher
+run-name: ASHUR Wall · refresh verified Paper telemetry
+
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ashur-wall-snapshot
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout publisher code
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch verified SillyDev Paper status and ledger
+        env:
+          SILLYDEV_API_KEY: \${{ secrets.SILLYDEV_API_KEY }}
+          SILLYDEV_SERVER_ID: \${{ vars.SILLYDEV_SERVER_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$SILLYDEV_API_KEY" || -z "$SILLYDEV_SERVER_ID" ]]; then
+            echo "::error::SILLYDEV_API_KEY or SILLYDEV_SERVER_ID is missing."
+            exit 1
+          fi
+          API="https://sillydev.co.uk/panel/api/client"
+          AUTH=(-H "Authorization: Bearer $SILLYDEV_API_KEY" -H "Accept: application/json")
+          curl --fail-with-body --silent --show-error --get \
+            --data-urlencode "file=/.local/share/ashur/ashur_shadow_status.json" \
+            "$API/servers/$SILLYDEV_SERVER_ID/files/contents" "\${AUTH[@]}" > /tmp/status.json
+          curl --fail-with-body --silent --show-error \
+            "$API/servers/$SILLYDEV_SERVER_ID/resources" "\${AUTH[@]}" > /tmp/resources.json
+          curl --fail-with-body --silent --show-error --get \
+            --data-urlencode "file=/.local/share/ashur/ashur_shadow.db" \
+            "$API/servers/$SILLYDEV_SERVER_ID/files/download" "\${AUTH[@]}" > /tmp/download.json
+          signed_url=$(python -c 'import json; print(json.load(open("/tmp/download.json"))["attributes"]["url"])')
+          curl --fail --silent --show-error "$signed_url" -o /tmp/ashur.db
+          python -m json.tool /tmp/status.json > /dev/null
+          python -m json.tool /tmp/resources.json > /dev/null
+
+      - name: Load persistent wall history and build a validated snapshot
+        run: |
+          set -euo pipefail
+          git fetch origin ashur-wall-data
+          git show origin/ashur-wall-data:wall-history.json > /tmp/wall-history.json
+          python trading-lab/publish_wall_snapshot.py \
+            --status /tmp/status.json \
+            --resources /tmp/resources.json \
+            --db /tmp/ashur.db \
+            --history /tmp/wall-history.json \
+            --output-dir /tmp/wall-output
+
+      - name: Publish data-only branch (does not redeploy GitHub Pages)
+        run: |
+          set -euo pipefail
+          git checkout -B ashur-wall-data origin/ashur-wall-data
+          cp /tmp/wall-output/wall-data.json wall-data.json
+          cp /tmp/wall-output/wall-history.json wall-history.json
+          git add wall-data.json wall-history.json
+          if git diff --cached --quiet; then
+            echo "Wall snapshot unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+users.noreply.github.com"
+          git commit -m "Refresh verified ASHUR Wall Paper snapshot"
+          git push origin HEAD:ashur-wall-data
