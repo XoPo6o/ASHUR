@@ -80,7 +80,7 @@ class WallSnapshotTests(unittest.TestCase):
         self.assertEqual(stats["wins"], 1)
         self.assertAlmostEqual(stats["fees"], 0.2)
         self.assertAlmostEqual(stats["positive_net_pnl"], 0.8)
-        self.assertAlmostEqual(stats["net_profit_factor"], 0.0) if False else None
+        self.assertIsNone(stats["net_profit_factor"])
 
     def test_rejects_stale_or_non_paper_status(self):
         stale = dict(self.status)
