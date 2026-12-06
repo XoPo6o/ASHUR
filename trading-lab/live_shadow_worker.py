@@ -662,14 +662,16 @@ def open_position(conn, s, price, atr):
       WHERE strategy_id=? AND substr(closed_at,1,10)=?""",(s["id"],today)).fetchone()["p"]
     if day_pnl <= -START_CASH * DAILY_STOP:
         event(conn,s["id"],"SKIP","Daily paper loss limit reached")
-        return
+        return "DAILY_LOSS_LIMIT"
     fill = price * (1 + SLIPPAGE)
     stop_distance = 3 * atr
     qty = calculate_position_size(account["cash"], price, atr)
     notional = qty * fill
     fee = notional * FEE
-    if qty <= 0 or notional + fee > account["cash"]:
-        return
+    if qty <= 0:
+        return "ZERO_POSITION_SIZE"
+    if notional + fee > account["cash"]:
+        return "INSUFFICIENT_CASH"
     stop, target = fill-stop_distance, fill+4*stop_distance
     conn.execute("UPDATE shadow_accounts SET cash=cash-? WHERE strategy_id=?",
                  (notional+fee,s["id"]))
@@ -692,6 +694,7 @@ def open_position(conn, s, price, atr):
         (s["id"], now()),
     )
     event(conn,s["id"],"OPEN",f"paper BUY; qty={qty:.8f}; entry={fill:.6f}; SL={stop:.6f}; TP={target:.6f}")
+    return "OPENED"
 
 def probe_intrabar_recovery(conn, strategy):
     """Require a fresh closed-minute data probe before any new paper entry."""
@@ -1175,15 +1178,29 @@ def run():
                     log_entry_gate_event_once(
                         conn, s["id"], "ENTRY_ATTEMPT", candle_id, ["GATES_PASSED"],
                     )
-                    open_position(conn,s,price,float(row.atr))
+                    open_result = open_position(conn,s,price,float(row.atr))
                     pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?",(s["id"],)).fetchone()
                     if not pos:
-                        entry_gate_blockers.append("POSITION_SIZE_OR_DAILY_RISK_GUARD")
+                        blocker_by_result = {
+                            "DAILY_LOSS_LIMIT": "DAILY_LOSS_LIMIT",
+                            "ZERO_POSITION_SIZE": "ZERO_POSITION_SIZE",
+                            "INSUFFICIENT_CASH": "INSUFFICIENT_CASH",
+                        }
+                        entry_gate_blockers.append(
+                            blocker_by_result.get(open_result, "ENTRY_OPEN_FAILED")
+                        )
             if signal_candidate:
                 if entry_attempted and not pos:
+                    rejection_reasons = [
+                        blocker for blocker in entry_gate_blockers
+                        if blocker in {
+                            "DAILY_LOSS_LIMIT", "ZERO_POSITION_SIZE",
+                            "INSUFFICIENT_CASH", "ENTRY_OPEN_FAILED",
+                        }
+                    ] or ["ENTRY_OPEN_FAILED"]
                     log_entry_gate_event_once(
                         conn, s["id"], "ENTRY_REJECTED", candle_id,
-                        ["POSITION_SIZE_OR_DAILY_RISK_GUARD"],
+                        rejection_reasons,
                     )
                 else:
                     execution_blockers = [
