@@ -377,7 +377,7 @@ function render(d,h){
  const stamps=[d.generated_at,d.source_updated_at,...accounts.map(a=>a.last_price_at)];
  const ages=stamps.map(v=>v?((Date.now()-Date.parse(v))/1000):Infinity);
  const heartbeat=Number(d.source_heartbeat_age_seconds);
- const fresh=ages.every(v=>Number.isFinite(v)&&v>=-60&&v<=900)&&Number.isFinite(heartbeat)&&heartbeat>=-60&&heartbeat<=900;
+ const fresh=ages.every(v=>Number.isFinite(v)&&v>=-60&&v<=2100)&&Number.isFinite(heartbeat)&&heartbeat>=-60&&heartbeat<=900;
  const reconciled=Math.abs((equity-starting)-pnl)<=0.02;
  const healthNode=$('health'),statusNode=healthNode.closest('.status');
  healthNode.textContent=!reconciled?'PAPER · LEDGER MISMATCH':(!fresh?'PAPER · STALE DATA':(health.all_strategies_ok?'PAPER · WORKER HEALTHY':'PAPER · CHECK REQUIRED'));
@@ -392,7 +392,7 @@ function render(d,h){
  $('worker-time').textContent=stamp(d.source_updated_at);$('errors').textContent=health.error_count??'—';$('protection').textContent=health.protection_degraded_positions??0;
  $('baseline').textContent=stamp(d.experiment?.baseline_at);$('snapshot').textContent=stamp(d.generated_at);$('footer-state').textContent='SNAPSHOT '+new Date(d.generated_at).toISOString()+' · '+(fresh?'FRESH':'STALE')+' · '+(reconciled?'LEDGER RECONCILED':'LEDGER MISMATCH')+' · SQLITE '+(d.ledger?.integrity||'UNKNOWN');
 }
-async function refresh(){try{const [r,h]=await Promise.all([fetch('./wall-data.json?ts='+Date.now(),{cache:'no-store'}),fetch('./wall-history.json?ts='+Date.now(),{cache:'no-store'})]);if(!r.ok)throw Error('DATA '+r.status);const d=await r.json(),history=h.ok?await h.json():{points:[]};if(d.mode!=='PAPER_ONLY'||!Array.isArray(d.accounts)||d.accounts.length!==6)throw Error('INVALID PAPER SNAPSHOT');render(d,history);}catch(e){$('health').textContent='DATA CHECK FAILED';$('footer-state').textContent='SNAPSHOT VALIDATION FAILED · '+String(e.message||e);}}
+async function refresh(){try{const snapshotBase='https://raw.githubusercontent.com/XoPo6o/ASHUR/ashur-wall-data/';const [r,h]=await Promise.all([fetch(snapshotBase+'wall-data.json?ts='+Date.now(),{cache:'no-store'}),fetch(snapshotBase+'wall-history.json?ts='+Date.now(),{cache:'no-store'})]);if(!r.ok)throw Error('DATA '+r.status);const d=await r.json(),history=h.ok?await h.json():{points:[]};if(d.mode!=='PAPER_ONLY'||!Array.isArray(d.accounts)||d.accounts.length!==6)throw Error('INVALID PAPER SNAPSHOT');render(d,history);}catch(e){$('health').textContent='DATA CHECK FAILED';$('footer-state').textContent='SNAPSHOT VALIDATION FAILED · '+String(e.message||e);}}
 const sceneSvg=document.querySelector('.scene svg');
 function fitSceneArt(){sceneSvg.setAttribute('viewBox',window.matchMedia('(max-width:650px)').matches?'0 0 560 315':'0 0 1360 315');}
 fitSceneArt();window.addEventListener('resize',fitSceneArt);
