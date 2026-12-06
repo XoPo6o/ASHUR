@@ -146,7 +146,8 @@ def build_snapshot(status, resources, conn, generated_at=None):
     )]
     event_names = (
         "OPEN", "CLOSE", "ERROR", "INTRABAR_DATA_WARNING", "INTRABAR_GAP_RESET",
-        "INTRABAR_EXIT", "ENTRY_BLOCKED", "ENTRY_REJECTED", "ENTRY_ATTEMPT", "NEWS_VETO",
+        "INTRABAR_EXIT", "ENTRY_BLOCKED", "ENTRY_REJECTED", "ENTRY_ATTEMPT",
+        "RAW_ENTRY_SIGNAL", "NEWS_GATE_PASS", "NEWS_GATE_VETO", "NEWS_VETO",
     )
     placeholders = ",".join("?" for _ in event_names)
     recent_events = [dict(row) for row in conn.execute(
