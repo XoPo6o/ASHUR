@@ -38,6 +38,8 @@ body{font-size:14px}
 .charts-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
 .chartpanel{min-width:0}
 .chartpanel .chart{min-height:190px}
+.funnel-panel{margin:0 0 14px}.funnel-controls{display:flex;gap:6px;align-items:center}.funnel-controls button{border:2px solid #8f7046;background:#142638;color:#e8d2a0;padding:7px 9px;font:7px var(--pixel);cursor:pointer;box-shadow:2px 2px #080e19}.funnel-controls button[aria-pressed="true"]{background:#d2a354;color:#241b25;border-color:#ffe1a0}.funnel-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px;background:#101d30}.funnel-kpi{padding:10px;background:linear-gradient(145deg,#294355,#17283a);border:3px ridge #a97c46;min-width:0}.funnel-kpi span{display:block;color:#c9b894;font:7px var(--pixel);line-height:1.8}.funnel-kpi strong{display:block;margin-top:7px;color:#ffe09a;font:700 20px var(--mono);overflow-wrap:anywhere}.funnel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:10px;background:linear-gradient(135deg,#101d30,#342b32)}.funnel-card{min-width:0;padding:11px;background:linear-gradient(150deg,#294355,#17283a);border:4px ridge #bd8c4b;box-shadow:inset 0 0 0 2px #101a2b,3px 4px #080e17}.funnel-card h3{margin:0 0 10px;color:#ffe1a0;font:8px/1.7 var(--pixel);overflow-wrap:anywhere}.funnel-stage{display:grid;grid-template-columns:88px 35px 1fr;align-items:center;gap:7px;margin:7px 0;color:#bdc6b5;font:10px var(--mono)}.funnel-stage b{color:#f2d18d;text-align:right}.funnel-track{height:8px;background:#0b1424;border:1px solid #52616a;overflow:hidden}.funnel-track i{display:block;height:100%;background:linear-gradient(90deg,#4caea9,#8de0a2)}.funnel-stage.after .funnel-track i{background:#64d8d0}.funnel-stage.attempt .funnel-track i{background:#e9bb70}.funnel-stage.open .funnel-track i{background:#8de0a2}.funnel-foot{display:flex;flex-wrap:wrap;gap:7px 14px;margin-top:10px;padding-top:8px;border-top:1px solid #52616a;color:#c3c8b7;font:10px var(--mono)}.funnel-foot b{color:#f2d18d}.funnel-empty{padding:22px 14px;text-align:center;color:#e9c77f;font:9px/2 var(--pixel);background:#101d30}.funnel-empty small{display:block;margin-top:10px;color:#b9c4b7;font:11px/1.6 var(--mono)}
+
 .status.stale{border-color:#ef7775;color:#ef7775;background:#351d29}
 .status.stale i{background:#ef7775;box-shadow:0 0 9px #ef7775}
 @media(max-width:980px){.charts-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -276,6 +278,11 @@ body{font-size:14px}
 <article class="frame chartpanel"><div class="sectionhead"><h2>✦ PORTFOLIO DRAWDOWN</h2><span>OBSERVED HISTORY</span></div><div class="panelbody"><svg id="drawdown-chart" class="chart" viewBox="0 0 600 230" role="img" aria-label="Просадка портфеля"></svg></div></article>
 <article class="frame chartpanel"><div class="sectionhead"><h2>✦ TRADE OUTCOMES</h2><span id="outcome-count">CLOSED TRADES</span></div><div class="panelbody"><svg id="trade-outcome-chart" class="chart" viewBox="0 0 600 230" role="img" aria-label="Соотношение прибыльных и убыточных сделок"></svg></div></article>
 </section>
+<section class="frame funnel-panel" id="signal-funnel">
+<div class="sectionhead"><h2>✦ SIGNAL → TRADE FUNNEL</h2><div class="funnel-controls" id="funnel-window" aria-label="Funnel time window"><button type="button" data-window="24h" aria-pressed="true">24H</button><button type="button" data-window="7d" aria-pressed="false">7D</button><button type="button" data-window="30d" aria-pressed="false">30D</button></div></div>
+<div id="funnel-summary" class="funnel-summary"><div class="funnel-kpi"><span>RAW SIGNALS</span><strong>—</strong></div><div class="funnel-kpi"><span>OPENED</span><strong>—</strong></div><div class="funnel-kpi"><span>CLOSED</span><strong>—</strong></div><div class="funnel-kpi"><span>NET P&amp;L</span><strong>—</strong></div></div>
+<div id="funnel-grid" class="funnel-grid"><div class="funnel-empty" style="grid-column:1/-1">WAITING FOR SIGNAL TELEMETRY</div></div>
+</section>
 <section class="lower" id="system">
 <article class="frame smallpanel"><div class="sectionhead"><h2>✦ MARKET PULSE</h2></div><div class="panelbody"><div class="statline"><span>OPEN POSITIONS</span><b id="positions">—</b></div><div class="statline"><span>CLOSED TRADES</span><b id="closed">—</b></div><div class="statline"><span>TRADING FEES</span><b id="fees">—</b></div></div></article>
 <article class="frame smallpanel"><div class="sectionhead"><h2>✦ WORKER WATCH</h2></div><div class="panelbody"><div class="statline"><span>LAST WORKER UPDATE</span><b id="worker-time">—</b></div><div class="statline"><span>ERRORS</span><b id="errors">—</b></div><div class="statline"><span>PROTECTION ALERTS</span><b id="protection">—</b></div></div></article>
@@ -339,7 +346,29 @@ function tradeOutcomeChart(d){
  rows.forEach((p,i)=>{const y=70+i*38;s+='<rect x="300" y="'+(y-10)+'" width="10" height="10" fill="'+p[2]+'"/><text x="322" y="'+y+'" fill="#d7c29c" font-size="13">'+p[0]+'</text><text x="555" y="'+y+'" text-anchor="end" fill="'+p[2]+'" font-size="16">'+p[1]+'</text>';});
  svg.innerHTML=s;$('outcome-count').textContent=total+' CLOSED TRADES';
 }
+let funnelWindow='24h';
+function renderFunnel(d){
+ const root=$('funnel-grid'),summary=$('funnel-summary'),windows=d.signal_diagnostics?.windows,pack=windows?.[funnelWindow];
+ document.querySelectorAll('#funnel-window button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.window===funnelWindow)));
+ if(!pack||!pack.by_strategy){
+  $('funnel-status')?.remove();
+  summary.innerHTML='<div class="funnel-kpi"><span>TELEMETRY</span><strong>WAITING</strong></div><div class="funnel-kpi"><span>WORKER</span><strong>NOT WIRED</strong></div><div class="funnel-kpi"><span>WINDOW</span><strong>'+funnelWindow.toUpperCase()+'</strong></div><div class="funnel-kpi"><span>MODE</span><strong>PAPER</strong></div>';
+  root.innerHTML='<div class="funnel-empty" style="grid-column:1/-1">SIGNAL TELEMETRY NOT YET AVAILABLE<small>Это не нулевые сигналы. Рабочий Paper-процесс пока не публикует новую диагностику. После обновления воркера здесь появятся фактические данные.</small></div>';
+  return;
+ }
+ const rows=Object.entries(pack.by_strategy),sum=rows.reduce((a,[,x])=>{for(const k of ['raw_entry_signals','entry_signals_after_news','news_vetoes','entry_attempts','entries_opened','positions_closed','closed_trades','entry_blocked','entry_rejected','fees_paid','realized_pnl_after_fees'])a[k]=(a[k]||0)+num(x[k]);return a;},{});
+ const kpis=[['RAW SIGNALS',sum.raw_entry_signals],['OPENED',sum.entries_opened],['CLOSED',sum.closed_trades],['NET P&amp;L',signed(sum.realized_pnl_after_fees)+' USDT']];
+ summary.innerHTML=kpis.map((x,i)=>'<div class="funnel-kpi"><span>'+x[0]+'</span><strong class="'+(i===3?(sum.realized_pnl_after_fees>=0?'pos':'neg'):'')+'">'+(i===3?x[1]:fmt(x[1],0))+'</strong></div>').join('');
+ root.innerHTML=rows.map(([sid,x])=>{
+  const raw=num(x.raw_entry_signals),width=v=>Math.max(0,Math.min(100,raw>0?num(v)/raw*100:0));
+  const stage=(label,key,cls)=>'<div class="funnel-stage '+cls+'"><span>'+label+'</span><b>'+fmt(x[key],0)+'</b><div class="funnel-track"><i style="width:'+width(x[key])+'%"></i></div></div>';
+  const pnl=num(x.realized_pnl_after_fees),blockers=Object.entries(x.entry_gate_blocker_counts||{}).map(([k,v])=>esc(k)+' '+fmt(v,0)).join(' · ')||'—';
+  return '<article class="funnel-card"><h3>'+esc(sid.replace(/_/g,' '))+'</h3>'+stage('RAW','raw_entry_signals','raw')+stage('AFTER NEWS','entry_signals_after_news','after')+stage('ATTEMPTS','entry_attempts','attempt')+stage('OPENED','entries_opened','open')+'<div class="funnel-foot"><span>VETO <b>'+fmt(x.news_vetoes,0)+'</b></span><span>BLOCKED <b>'+fmt(x.entry_blocked,0)+'</b></span><span>REJECTED <b>'+fmt(x.entry_rejected,0)+'</b></span><span>CLOSED <b>'+fmt(x.closed_trades,0)+'</b></span><span>FEES <b>'+fmt(x.fees_paid,3)+'</b></span><span>NET <b class="'+(pnl>=0?'pos':'neg')+'">'+signed(pnl)+'</b></span></div><div class="funnel-foot"><span>BLOCKERS: '+blockers+'</span></div></article>';
+ }).join('');
+}
+document.querySelectorAll('#funnel-window button').forEach(b=>b.addEventListener('click',()=>{funnelWindow=b.dataset.window;window.__ashurLastSnapshot&&renderFunnel(window.__ashurLastSnapshot);}));
 function render(d,h){
+ window.__ashurLastSnapshot=d;renderFunnel(d);
  const accounts=d.accounts||[],health=d.worker_health||{},equity=accounts.reduce((s,a)=>s+num(a.equity),0),pnl=accounts.reduce((s,a)=>s+num(a.net_pnl),0),fees=accounts.reduce((s,a)=>s+num(a.fees),0);
  let peak=-Infinity,maxDD=0;for(const p of h?.points||[]){const v=num(p.total_equity);peak=Math.max(peak,v);if(peak>0)maxDD=Math.min(maxDD,(v/peak-1)*100);}
  $('equity').textContent=fmt(equity)+' USDT';$('equity-note').textContent=accounts.length+' ACCOUNTS · '+fmt(equity/Math.max(1,accounts.length),2)+' AVG';
