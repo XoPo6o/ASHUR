@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ashur-candidate-stability-research
+      - ashur-research-integration
     paths:
       - "trading-lab/research_candidate_stability.py"
       - "trading-lab/research_live_six.py"
