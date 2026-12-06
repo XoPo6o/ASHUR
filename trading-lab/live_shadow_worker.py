@@ -762,6 +762,10 @@ def signal_diagnostics_summary(conn, window_hours=24):
         }
         for strategy in STRATEGIES
     }
+    signal_candles = {
+        strategy["id"]: {"raw": set(), "post_news": set()}
+        for strategy in STRATEGIES
+    }
     rows = conn.execute(
         """SELECT strategy_id,created_at,details FROM shadow_events
            WHERE event='CHECK' AND created_at>=? ORDER BY created_at""",
@@ -779,11 +783,12 @@ def signal_diagnostics_summary(conn, window_hours=24):
                 fields[key] = value
         item["checks"] += 1
         item["latest_check_at"] = row["created_at"]
-        if fields.get("raw_entry_signal", fields.get("entry")) == "True":
-            item["entry_signals"] += 1
-            item["raw_entry_signals"] += 1
-        if fields.get("entry_after_news", fields.get("entry")) == "True":
-            item["entry_signals_after_news"] += 1
+        candle_key = fields.get("candle")
+        if candle_key:
+            if fields.get("raw_entry_signal", fields.get("entry")) == "True":
+                signal_candles[sid]["raw"].add(candle_key)
+            if fields.get("entry_after_news", fields.get("entry")) == "True":
+                signal_candles[sid]["post_news"].add(candle_key)
         if fields.get("cooldown") == "True":
             item["cooldown_checks"] += 1
         for name in fields.get("entry_blockers", "").split(","):
@@ -806,6 +811,10 @@ def signal_diagnostics_summary(conn, window_hours=24):
             detail = {}
         if isinstance(detail, dict):
             item["latest_entry_detail"] = detail
+    for sid, candles in signal_candles.items():
+        summary[sid]["entry_signals"] = len(candles["raw"])
+        summary[sid]["raw_entry_signals"] = len(candles["raw"])
+        summary[sid]["entry_signals_after_news"] = len(candles["post_news"])
     funnel_rows = conn.execute(
         """SELECT strategy_id,event,COUNT(*) AS total FROM shadow_events
            WHERE event IN ('NEWS_VETO','ENTRY_ATTEMPT','OPEN','CLOSE')
