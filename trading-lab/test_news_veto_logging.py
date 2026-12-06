@@ -5,6 +5,20 @@ import unittest
 import live_shadow_worker as worker
 
 
+class TestEntryRejectionReasons(unittest.TestCase):
+    def test_open_result_maps_to_distinct_diagnostic_blockers(self):
+        expected = {
+            "DAILY_LOSS_LIMIT": "DAILY_LOSS_LIMIT",
+            "ZERO_POSITION_SIZE": "ZERO_POSITION_SIZE",
+            "INSUFFICIENT_CASH": "INSUFFICIENT_CASH",
+            "OPENED": "ENTRY_OPEN_FAILED",
+            None: "ENTRY_OPEN_FAILED",
+        }
+        for result, blocker in expected.items():
+            with self.subTest(result=result):
+                self.assertEqual(worker.entry_rejection_blocker(result), blocker)
+
+
 class TestNewsVetoLogging(unittest.TestCase):
     def test_news_veto_event_is_deduplicated_per_strategy_candle_and_headline(self):
         conn = sqlite3.connect(":memory:")
