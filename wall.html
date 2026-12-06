@@ -351,7 +351,6 @@ function renderFunnel(d){
  const root=$('funnel-grid'),summary=$('funnel-summary'),windows=d.signal_diagnostics?.windows,pack=windows?.[funnelWindow];
  document.querySelectorAll('#funnel-window button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.window===funnelWindow)));
  if(!pack||!pack.by_strategy){
-  $('funnel-status')?.remove();
   summary.innerHTML='<div class="funnel-kpi"><span>TELEMETRY</span><strong>WAITING</strong></div><div class="funnel-kpi"><span>WORKER</span><strong>NOT WIRED</strong></div><div class="funnel-kpi"><span>WINDOW</span><strong>'+funnelWindow.toUpperCase()+'</strong></div><div class="funnel-kpi"><span>MODE</span><strong>PAPER</strong></div>';
   root.innerHTML='<div class="funnel-empty" style="grid-column:1/-1">SIGNAL TELEMETRY NOT YET AVAILABLE<small>Это не нулевые сигналы. Рабочий Paper-процесс пока не публикует новую диагностику. После обновления воркера здесь появятся фактические данные.</small></div>';
   return;
