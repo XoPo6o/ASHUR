@@ -53,6 +53,13 @@ class TestAshurRuntime(unittest.TestCase):
             "candle=candle-3; entry=False; raw_entry_signal=True; entry_after_news=False; "
             "cooldown=False; entry_blockers=none; exit_triggers=none; entry_gates={}; entry_detail={}",
         )
+        # The worker can check the same still-closed candle repeatedly; funnel signal
+        # counts must remain one unique candle, not one event per polling cycle.
+        worker.event(
+            conn, sid, "CHECK",
+            "candle=candle-3; entry=False; raw_entry_signal=True; entry_after_news=False; "
+            "cooldown=False; entry_blockers=none; exit_triggers=none; entry_gates={}; entry_detail={}",
+        )
         worker.event(conn, sid, "NEWS_VETO", "candle=candle-3; news_id=test; title=Test headline")
         worker.event(conn, sid, "OPEN", "paper BUY; qty=1; entry=100")
         worker.event(conn, sid, "CLOSE", "SIGNAL; fill=101; net_pnl=0.8")
