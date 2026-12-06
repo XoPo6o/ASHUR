@@ -86,6 +86,20 @@ class WallSnapshotTests(unittest.TestCase):
         self.assertAlmostEqual(stats["positive_net_pnl"], 0.8)
         self.assertIsNone(stats["net_profit_factor"])
 
+    def test_recent_events_include_raw_signal_and_news_gate_outcomes(self):
+        for event_name in ("RAW_ENTRY_SIGNAL", "NEWS_GATE_PASS", "NEWS_GATE_VETO"):
+            self.db.execute(
+                "INSERT INTO shadow_events(created_at,strategy_id,event,details) VALUES(?,?,?,?)",
+                (self.iso, "S1", event_name, "candle=1700000000000"),
+            )
+        self.db.commit()
+        snapshot = build_snapshot(
+            self.status, {"attributes": {"current_state": "running"}},
+            self.db, generated_at=self.now,
+        )
+        recent_names = {event["event"] for event in snapshot["recent_events"]}
+        self.assertTrue({"RAW_ENTRY_SIGNAL", "NEWS_GATE_PASS", "NEWS_GATE_VETO"}.issubset(recent_names))
+
     def test_rejects_stale_or_non_paper_status(self):
         stale = dict(self.status)
         stale["updated_at"] = "2020-01-01T00:00:00+00:00"
