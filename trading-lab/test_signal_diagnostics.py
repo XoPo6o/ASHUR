@@ -64,3 +64,39 @@ def test_diagnostics_match_live_signals_across_randomized_indicator_rows():
             expected = worker.signals(row, strategy["id"])
             diagnostic = worker.signal_diagnostics(row, strategy["id"])
             assert (diagnostic["entry_signal"], diagnostic["exit_signal"]) == expected
+
+
+def test_entry_gate_event_is_deduplicated_per_candle_and_blocker_set():
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    worker.init_db(conn)
+    strategy_id = "BNB_15M_EMA_TREND"
+
+    assert worker.log_entry_gate_event_once(
+        conn, strategy_id, "ENTRY_BLOCKED", "candle-1",
+        ["POSITION_ALREADY_OPEN", "INTRABAR_PROTECTION_BLOCK"],
+    )
+    assert not worker.log_entry_gate_event_once(
+        conn, strategy_id, "ENTRY_BLOCKED", "candle-1",
+        ["INTRABAR_PROTECTION_BLOCK", "POSITION_ALREADY_OPEN"],
+    )
+    assert worker.log_entry_gate_event_once(
+        conn, strategy_id, "ENTRY_BLOCKED", "candle-2",
+        ["POSITION_ALREADY_OPEN"],
+    )
+    assert worker.log_entry_gate_event_once(
+        conn, strategy_id, "ENTRY_REJECTED", "candle-1",
+        ["POSITION_SIZE_OR_DAILY_RISK_GUARD"],
+    )
+
+    rows = conn.execute(
+        "SELECT event,details FROM shadow_events ORDER BY id"
+    ).fetchall()
+    assert len(rows) == 3
+    assert [row["event"] for row in rows] == [
+        "ENTRY_BLOCKED", "ENTRY_BLOCKED", "ENTRY_REJECTED"
+    ]
+    assert "INTRABAR_PROTECTION_BLOCK,POSITION_ALREADY_OPEN" in rows[0]["details"]
+    conn.close()
