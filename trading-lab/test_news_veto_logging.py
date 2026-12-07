@@ -72,14 +72,14 @@ class TestNewsVetoLogging(unittest.TestCase):
             conn, "BNB_4H_KELTNER_ADX", "CHECK",
             "candle=1; entry=False; exit=False; cooldown=False; "
             "entry_blockers=close_above_keltner,adx_above_15; "
-            "exit_triggers=none; entry_gates={\\"close_above_keltner\\": false, \\"adx_above_15\\": false}; entry_detail={}"
+            "exit_triggers=none; entry_gates={\"close_above_keltner\": false, \"adx_above_15\": false}; entry_detail={}"
         )
         worker.event(
             conn, "BNB_1H_DONCHIAN_ADX25", "CHECK",
             "candle=2; entry=True; exit=False; cooldown=False; "
             "entry_blockers=none; exit_triggers=none; "
-            "entry_gates={\\"donchian_votes_at_least_2\\": true, \\"close_above_ema200\\": true, \\"adx_above_25\\": true}; "
-            "entry_detail={\\"close_above_dh20\\": true, \\"close_above_dh55\\": true, \\"close_above_dh100\\": false}"
+            "entry_gates={\"donchian_votes_at_least_2\": true, \"close_above_ema200\": true, \"adx_above_25\": true}; "
+            "entry_detail={\"close_above_dh20\": true, \"close_above_dh55\": true, \"close_above_dh100\": false}"
         )
         conn.commit()
 
