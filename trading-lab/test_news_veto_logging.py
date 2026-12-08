@@ -76,7 +76,7 @@ class TestNewsVetoLogging(unittest.TestCase):
         )
         worker.event(
             conn, "BNB_1H_DONCHIAN_ADX25", "CHECK",
-            "candle=2; entry=True; exit=False; cooldown=False; "
+            "candle=2; entry=True; raw_entry_signal=True; exit=False; cooldown=False; "
             "entry_blockers=none; exit_triggers=none; "
             "entry_gates={\"donchian_votes_at_least_2\": true, \"close_above_ema200\": true, \"adx_above_25\": true}; "
             "entry_detail={\"close_above_dh20\": true, \"close_above_dh55\": true, \"close_above_dh100\": false}"
@@ -140,6 +140,30 @@ class TestNewsVetoLogging(unittest.TestCase):
         self.assertEqual(item["entry_rejected"], 1)
         self.assertEqual(item["entry_gate_blocker_counts"]["INTRABAR_PROTECTION_BLOCK"], 1)
         self.assertEqual(item["entry_gate_blocker_counts"]["ZERO_POSITION_SIZE"], 1)
+        conn.close()
+
+    def test_legacy_check_entry_is_not_counted_as_raw_and_coverage_is_reported(self):
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        worker.init_db(conn)
+        sid = "BNB_15M_EMA_TREND"
+        worker.event(
+            conn, sid, "CHECK",
+            "candle=legacy; entry=True; exit=False; cooldown=False; entry_blockers=none; "
+            "exit_triggers=none; entry_gates={}; entry_detail={}",
+        )
+        worker.event(
+            conn, sid, "CHECK",
+            "candle=current; entry=True; raw_entry_signal=True; exit=False; cooldown=False; "
+            "entry_blockers=none; exit_triggers=none; entry_gates={}; entry_detail={}",
+        )
+
+        result = worker.signal_diagnostics_summary(conn, 24)
+        item = result["by_strategy"][sid]
+        self.assertEqual(item["raw_entry_signals"], 1)
+        self.assertIsNotNone(result["telemetry_coverage"]["started_at"])
+        self.assertGreaterEqual(result["telemetry_coverage"]["hours"], 0)
+        self.assertLessEqual(result["telemetry_coverage"]["hours"], 24)
         conn.close()
 
     def test_signal_summary_counts_strategy_errors_per_strategy(self):
