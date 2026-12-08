@@ -142,7 +142,7 @@ class TestNewsVetoLogging(unittest.TestCase):
         self.assertEqual(item["entry_gate_blocker_counts"]["ZERO_POSITION_SIZE"], 1)
         conn.close()
 
-    def test_signal_summary_counts_execution_errors_per_strategy(self):
+    def test_signal_summary_counts_strategy_errors_per_strategy(self):
         conn = sqlite3.connect(":memory:")
         conn.row_factory = sqlite3.Row
         worker.init_db(conn)
@@ -153,12 +153,12 @@ class TestNewsVetoLogging(unittest.TestCase):
         summary = worker.signal_diagnostics_summary(conn, 24)["by_strategy"]
         ema = summary["BNB_15M_EMA_TREND"]
         keltner = summary["BNB_4H_KELTNER_ADX"]
-        self.assertEqual(ema["execution_errors"], 2)
-        self.assertEqual(ema["error_type_counts"]["TimeoutError"], 1)
-        self.assertEqual(ema["error_type_counts"]["sqlite3.OperationalError"], 1)
-        self.assertIsNotNone(ema["latest_error_at"])
-        self.assertEqual(keltner["execution_errors"], 1)
-        self.assertEqual(keltner["error_type_counts"]["RuntimeError"], 1)
+        self.assertEqual(ema["strategy_errors"], 2)
+        self.assertEqual(ema["strategy_error_type_counts"]["TimeoutError"], 1)
+        self.assertEqual(ema["strategy_error_type_counts"]["sqlite3.OperationalError"], 1)
+        self.assertIsNotNone(ema["latest_strategy_error_at"])
+        self.assertEqual(keltner["strategy_errors"], 1)
+        self.assertEqual(keltner["strategy_error_type_counts"]["RuntimeError"], 1)
         conn.close()
 
 
