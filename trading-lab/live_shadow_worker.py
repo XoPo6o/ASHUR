@@ -770,9 +770,9 @@ def signal_diagnostics_summary(conn, window_hours=24):
             "fees_paid": 0.0,
             "entry_blocked": 0,
             "entry_rejected": 0,
-            "execution_errors": 0,
-            "error_type_counts": {},
-            "latest_error_at": None,
+            "strategy_errors": 0,
+            "strategy_error_type_counts": {},
+            "latest_strategy_error_at": None,
             "entry_gate_blocker_counts": {},
             "cooldown_checks": 0,
             "blocker_counts": {},
@@ -915,10 +915,10 @@ def signal_diagnostics_summary(conn, window_hours=24):
         item = summary.get(row["strategy_id"])
         if item is None:
             continue
-        item["execution_errors"] += 1
-        item["latest_error_at"] = row["created_at"]
+        item["strategy_errors"] += 1
+        item["latest_strategy_error_at"] = row["created_at"]
         error_type = str(row["details"]).split(":", 1)[0].strip() or "UNKNOWN"
-        counts = item["error_type_counts"]
+        counts = item["strategy_error_type_counts"]
         counts[error_type] = counts.get(error_type, 0) + 1
 
     gate_rows = conn.execute(
