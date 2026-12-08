@@ -806,7 +806,7 @@ def signal_diagnostics_summary(conn, window_hours=24):
         item["latest_check_at"] = row["created_at"]
         candle_key = fields.get("candle")
         if candle_key:
-            if fields.get("raw_entry_signal", fields.get("entry")) == "True":
+            if fields.get("raw_entry_signal") == "True":
                 signal_candles[sid]["raw"].add(candle_key)
         if fields.get("cooldown") == "True":
             item["cooldown_checks"] += 1
@@ -941,7 +941,30 @@ def signal_diagnostics_summary(conn, window_hours=24):
                     if name:
                         counts = item["entry_gate_blocker_counts"]
                         counts[name] = counts.get(name, 0) + 1
-    return {"window_hours": int(window_hours), "by_strategy": summary}
+    coverage_row = conn.execute(
+        """SELECT MIN(created_at) FROM shadow_events
+           WHERE event='CHECK' AND details LIKE '%raw_entry_signal=%'
+             AND created_at>=?""",
+        (cutoff,),
+    ).fetchone()
+    coverage_started_at = coverage_row[0] if coverage_row else None
+    coverage_hours = 0.0
+    if coverage_started_at:
+        coverage_start = datetime.fromisoformat(str(coverage_started_at).replace("Z", "+00:00"))
+        coverage_hours = min(
+            float(window_hours),
+            max(0.0, (datetime.now(timezone.utc) - coverage_start).total_seconds() / 3600),
+        )
+    return {
+        "window_hours": int(window_hours),
+        "telemetry_coverage": {
+            "started_at": coverage_started_at,
+            "hours": round(coverage_hours, 2),
+            "window_hours": int(window_hours),
+            "complete": coverage_hours >= float(window_hours),
+        },
+        "by_strategy": summary,
+    }
 
 
 def export_status(conn, worker_errors=0, successful_strategies=None):
