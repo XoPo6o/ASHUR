@@ -24,6 +24,98 @@ class TestAshurRuntime(unittest.TestCase):
         self.assertFalse(hasattr(daemon, "publish_ledger"))
         self.assertEqual(daemon.WORKER.name, "live_shadow_worker.py")
 
+    def test_entry_gate_events_are_deduplicated_and_summarized(self):
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        worker.init_db(conn)
+        sid = "BNB_15M_EMA_TREND"
+
+        self.assertTrue(worker.log_entry_gate_event_once(
+            conn, sid, "ENTRY_BLOCKED", "candle-1",
+            ["POSITION_ALREADY_OPEN", "INTRABAR_PROTECTION_BLOCK"],
+        ))
+        self.assertFalse(worker.log_entry_gate_event_once(
+            conn, sid, "ENTRY_BLOCKED", "candle-1",
+            ["INTRABAR_PROTECTION_BLOCK", "POSITION_ALREADY_OPEN"],
+        ))
+        self.assertTrue(worker.log_entry_gate_event_once(
+            conn, sid, "ENTRY_REJECTED", "candle-2",
+            ["POSITION_SIZE_OR_DAILY_RISK_GUARD"],
+        ))
+        self.assertTrue(worker.log_entry_gate_event_once(
+            conn, sid, "ENTRY_ATTEMPT", "candle-3", ["GATES_PASSED"],
+        ))
+        self.assertFalse(worker.log_entry_gate_event_once(
+            conn, sid, "ENTRY_ATTEMPT", "candle-3", ["GATES_PASSED"],
+        ))
+        worker.event(
+            conn, sid, "CHECK",
+            "candle=candle-3; entry=False; raw_entry_signal=True; entry_after_news=False; "
+            "cooldown=False; entry_blockers=none; exit_triggers=none; entry_gates={}; entry_detail={}",
+        )
+        # The worker can check the same still-closed candle repeatedly; funnel signal
+        # counts must remain one unique candle, not one event per polling cycle.
+        worker.event(
+            conn, sid, "CHECK",
+            "candle=candle-3; entry=False; raw_entry_signal=True; entry_after_news=False; "
+            "cooldown=False; entry_blockers=none; exit_triggers=none; entry_gates={}; entry_detail={}",
+        )
+        worker.event(conn, sid, "NEWS_GATE_VETO", "candle=candle-3; blockers=NEWS_VETO")
+        worker.event(conn, sid, "NEWS_VETO", "candle=candle-3; news_id=test; title=Test headline")
+        worker.event(
+            conn, sid, "CHECK",
+            "candle=candle-4; candle_close=100; live=100; entry=True; raw_entry_signal=True; "
+            "news_gate_outcome=PASS; entry_after_news=True; exit=False; cooldown=False; "
+            "entry_blockers=none; exit_triggers=none; entry_gates={}; entry_detail={}",
+        )
+        worker.log_entry_gate_event_once(
+            conn, sid, "NEWS_GATE_PASS", "candle-4", ["NEWS_CLEAR"],
+        )
+        worker.event(
+            conn, sid, "CHECK",
+            "candle=candle-5; candle_close=100; live=100; entry=True; raw_entry_signal=True; "
+            "news_gate_outcome=NOT_EVALUATED; entry_after_news=NOT_EVALUATED; exit=False; cooldown=True; "
+            "entry_blockers=SAME_CANDLE_REENTRY_GUARD; exit_triggers=none; entry_gates={}; entry_detail={}",
+        )
+        # A worker restart can inherit shadow_state for this candle and skip CHECK.
+        # The dedicated raw-signal event must still keep the funnel complete.
+        worker.log_entry_gate_event_once(
+            conn, sid, "RAW_ENTRY_SIGNAL", "candle-6", ["RAW_SIGNAL"],
+        )
+        worker.log_entry_gate_event_once(
+            conn, sid, "NEWS_GATE_PASS", "candle-6", ["NEWS_CLEAR"],
+        )
+        worker.event(conn, sid, "OPEN", "paper BUY; qty=1; entry=100")
+        worker.event(conn, sid, "CLOSE", "SIGNAL; fill=101; net_pnl=0.8")
+        closed_at = worker.now()
+        conn.execute(
+            """INSERT INTO shadow_trades
+               (strategy_id,symbol,entry,exit,qty,fees,pnl,reason,opened_at,closed_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (sid, "BNB/USDT", 100.0, 101.0, 1.0, 0.2, 0.8,
+             "SIGNAL", closed_at, closed_at),
+        )
+
+        summary = worker.signal_diagnostics_summary(conn, 24)["by_strategy"][sid]
+        self.assertEqual(summary["entry_blocked"], 1)
+        self.assertEqual(summary["entry_rejected"], 1)
+        self.assertEqual(summary["raw_entry_signals"], 4)
+        self.assertEqual(summary["entry_signals"], 4)
+        self.assertEqual(summary["entry_signals_after_news"], 2)
+        self.assertEqual(summary["news_passes"], 2)
+        self.assertEqual(summary["news_vetoes"], 1)
+        self.assertEqual(summary["news_gate_not_evaluated"], 1)
+        self.assertEqual(summary["news_veto_headlines"], 1)
+        self.assertEqual(summary["entry_attempts"], 1)
+        self.assertEqual(summary["entries_opened"], 1)
+        self.assertEqual(summary["positions_closed"], 1)
+        self.assertEqual(summary["closed_trades"], 1)
+        self.assertAlmostEqual(summary["realized_pnl_after_fees"], 0.8, places=6)
+        self.assertAlmostEqual(summary["fees_paid"], 0.2, places=6)
+        self.assertEqual(summary["entry_gate_blocker_counts"]["POSITION_ALREADY_OPEN"], 1)
+        self.assertEqual(summary["entry_gate_blocker_counts"]["POSITION_SIZE_OR_DAILY_RISK_GUARD"], 1)
+        conn.close()
+
     def test_legacy_sqlite_and_status_migrate_to_persistent_storage_once(self):
         import tempfile
 
@@ -143,6 +235,10 @@ class TestAshurRuntime(unittest.TestCase):
                     "SELECT last_closed_candle FROM shadow_trade_guard WHERE strategy_id=?",
                     (strategy["id"],),
                 ).fetchone()
+                blocked = conn.execute(
+                    "SELECT details FROM shadow_events WHERE strategy_id=? AND event='ENTRY_BLOCKED'",
+                    (strategy["id"],),
+                ).fetchall()
                 conn.close()
 
                 expected_fill = 90.0 * (1 - worker.SLIPPAGE)
@@ -153,6 +249,8 @@ class TestAshurRuntime(unittest.TestCase):
                 self.assertAlmostEqual(trade["pnl"], expected_pnl, places=8)
                 self.assertIsNone(position)
                 self.assertEqual(guard["last_closed_candle"], "2000000000000")
+                self.assertEqual(len(blocked), 1)
+                self.assertIn("POSITION_CLOSED_THIS_CYCLE", blocked[0]["details"])
             finally:
                 worker.ROOT, worker.DATA_DIR, worker.DB, worker.STATUS_FILE, worker.STRATEGIES = original
 

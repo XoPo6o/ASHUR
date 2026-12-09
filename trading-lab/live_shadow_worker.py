@@ -572,6 +572,22 @@ def log_news_veto_once(conn, sid, candle_id, headline):
     event(conn, sid, "NEWS_VETO", details)
     return True
 
+
+def log_entry_gate_event_once(conn, sid, event_kind, candle_id, blockers):
+    """Persist one blocked/rejected true entry signal per candle and blocker set."""
+    normalized = sorted({str(item) for item in blockers if item})
+    if not normalized:
+        return False
+    details = f"candle={candle_id}; blockers={','.join(normalized)}"
+    exists = conn.execute(
+        "SELECT 1 FROM shadow_events WHERE strategy_id=? AND event=? AND details=? LIMIT 1",
+        (sid, event_kind, details),
+    ).fetchone()
+    if exists:
+        return False
+    event(conn, sid, event_kind, details)
+    return True
+
 def close_position(conn, s, price, reason, candle_id):
     p = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?", (s["id"],)).fetchone()
     if not p:
@@ -639,6 +655,15 @@ def daily_loss_limit_hit(conn, strategy_id, position, price, today=None):
     return float(realized) + position_net_pnl_at_price(position, price) <= -START_CASH * DAILY_STOP
 
 
+def entry_rejection_blocker(open_result):
+    """Map paper-entry execution results to precise, stable diagnostic reasons."""
+    return {
+        "DAILY_LOSS_LIMIT": "DAILY_LOSS_LIMIT",
+        "ZERO_POSITION_SIZE": "ZERO_POSITION_SIZE",
+        "INSUFFICIENT_CASH": "INSUFFICIENT_CASH",
+    }.get(open_result, "ENTRY_OPEN_FAILED")
+
+
 def open_position(conn, s, price, atr):
     account = conn.execute("SELECT * FROM shadow_accounts WHERE strategy_id=?", (s["id"],)).fetchone()
     today = datetime.now(timezone.utc).date().isoformat()
@@ -646,14 +671,16 @@ def open_position(conn, s, price, atr):
       WHERE strategy_id=? AND substr(closed_at,1,10)=?""",(s["id"],today)).fetchone()["p"]
     if day_pnl <= -START_CASH * DAILY_STOP:
         event(conn,s["id"],"SKIP","Daily paper loss limit reached")
-        return
+        return "DAILY_LOSS_LIMIT"
     fill = price * (1 + SLIPPAGE)
     stop_distance = 3 * atr
     qty = calculate_position_size(account["cash"], price, atr)
     notional = qty * fill
     fee = notional * FEE
-    if qty <= 0 or notional + fee > account["cash"]:
-        return
+    if qty <= 0:
+        return "ZERO_POSITION_SIZE"
+    if notional + fee > account["cash"]:
+        return "INSUFFICIENT_CASH"
     stop, target = fill-stop_distance, fill+4*stop_distance
     conn.execute("UPDATE shadow_accounts SET cash=cash-? WHERE strategy_id=?",
                  (notional+fee,s["id"]))
@@ -676,6 +703,7 @@ def open_position(conn, s, price, atr):
         (s["id"], now()),
     )
     event(conn,s["id"],"OPEN",f"paper BUY; qty={qty:.8f}; entry={fill:.6f}; SL={stop:.6f}; TP={target:.6f}")
+    return "OPENED"
 
 def probe_intrabar_recovery(conn, strategy):
     """Require a fresh closed-minute data probe before any new paper entry."""
@@ -728,6 +756,24 @@ def signal_diagnostics_summary(conn, window_hours=24):
         strategy["id"]: {
             "checks": 0,
             "entry_signals": 0,
+            "raw_entry_signals": 0,
+            "entry_signals_after_news": 0,
+            "news_vetoes": 0,
+            "news_passes": 0,
+            "news_gate_not_evaluated": 0,
+            "news_veto_headlines": 0,
+            "entry_attempts": 0,
+            "entries_opened": 0,
+            "positions_closed": 0,
+            "closed_trades": 0,
+            "realized_pnl_after_fees": 0.0,
+            "fees_paid": 0.0,
+            "entry_blocked": 0,
+            "entry_rejected": 0,
+            "strategy_errors": 0,
+            "strategy_error_type_counts": {},
+            "latest_strategy_error_at": None,
+            "entry_gate_blocker_counts": {},
             "cooldown_checks": 0,
             "blocker_counts": {},
             "gate_pass_counts": {},
@@ -735,6 +781,10 @@ def signal_diagnostics_summary(conn, window_hours=24):
             "latest_check_at": None,
             "latest_entry_detail": {},
         }
+        for strategy in STRATEGIES
+    }
+    signal_candles = {
+        strategy["id"]: {"raw": set(), "news_pass": set(), "news_veto": set()}
         for strategy in STRATEGIES
     }
     rows = conn.execute(
@@ -754,8 +804,10 @@ def signal_diagnostics_summary(conn, window_hours=24):
                 fields[key] = value
         item["checks"] += 1
         item["latest_check_at"] = row["created_at"]
-        if fields.get("entry") == "True":
-            item["entry_signals"] += 1
+        candle_key = fields.get("candle")
+        if candle_key:
+            if fields.get("raw_entry_signal") == "True":
+                signal_candles[sid]["raw"].add(candle_key)
         if fields.get("cooldown") == "True":
             item["cooldown_checks"] += 1
         for name in fields.get("entry_blockers", "").split(","):
@@ -778,7 +830,141 @@ def signal_diagnostics_summary(conn, window_hours=24):
             detail = {}
         if isinstance(detail, dict):
             item["latest_entry_detail"] = detail
-    return {"window_hours": int(window_hours), "by_strategy": summary}
+    for sid, candles in signal_candles.items():
+        raw_count = len(candles["raw"])
+        vetoed = candles["news_veto"]
+        passed = candles["news_pass"] - vetoed
+        summary[sid]["entry_signals"] = raw_count
+        summary[sid]["raw_entry_signals"] = raw_count
+        summary[sid]["entry_signals_after_news"] = len(passed)
+        summary[sid]["news_passes"] = len(passed)
+        summary[sid]["news_vetoes"] = len(vetoed)
+        summary[sid]["news_gate_not_evaluated"] = max(0, raw_count - len(passed) - len(vetoed))
+    funnel_rows = conn.execute(
+        """SELECT strategy_id,event,details FROM shadow_events
+           WHERE event IN ('RAW_ENTRY_SIGNAL','NEWS_GATE_PASS','NEWS_GATE_VETO','NEWS_VETO')
+             AND created_at>=?
+           ORDER BY created_at""",
+        (cutoff,),
+    ).fetchall()
+    for row in funnel_rows:
+        item = summary.get(row["strategy_id"])
+        if item is None:
+            continue
+        fields = {}
+        for part in str(row["details"]).split("; "):
+            if "=" in part:
+                key, value = part.split("=", 1)
+                fields[key] = value
+        candle = fields.get("candle")
+        if row["event"] == "NEWS_VETO":
+            item["news_veto_headlines"] += 1
+        elif candle and row["event"] == "RAW_ENTRY_SIGNAL":
+            signal_candles[row["strategy_id"]]["raw"].add(candle)
+        elif candle:
+            key = "news_pass" if row["event"] == "NEWS_GATE_PASS" else "news_veto"
+            signal_candles[row["strategy_id"]][key].add(candle)
+    # Recompute after reading gate outcomes; a candle vetoed at any point is not
+    # counted as a clean post-news pass.
+    for sid, candles in signal_candles.items():
+        vetoed = candles["news_veto"]
+        passed = candles["news_pass"] - vetoed
+        raw_count = len(candles["raw"])
+        summary[sid]["entry_signals"] = raw_count
+        summary[sid]["raw_entry_signals"] = raw_count
+        summary[sid]["entry_signals_after_news"] = len(passed)
+        summary[sid]["news_passes"] = len(passed)
+        summary[sid]["news_vetoes"] = len(vetoed)
+        summary[sid]["news_gate_not_evaluated"] = max(0, raw_count - len(passed) - len(vetoed))
+    funnel_rows = conn.execute(
+        """SELECT strategy_id,event,COUNT(*) AS total FROM shadow_events
+           WHERE event IN ('ENTRY_ATTEMPT','OPEN','CLOSE')
+             AND created_at>=?
+           GROUP BY strategy_id,event""",
+        (cutoff,),
+    ).fetchall()
+    funnel_keys = {
+        "ENTRY_ATTEMPT": "entry_attempts",
+        "OPEN": "entries_opened",
+        "CLOSE": "positions_closed",
+    }
+    for row in funnel_rows:
+        item = summary.get(row["strategy_id"])
+        if item is not None:
+            item[funnel_keys[row["event"]]] = int(row["total"])
+    trade_rows = conn.execute(
+        """SELECT strategy_id,COUNT(*) AS closed_trades,
+                  COALESCE(SUM(pnl),0) AS realized_pnl_after_fees,
+                  COALESCE(SUM(fees),0) AS fees_paid
+           FROM shadow_trades WHERE closed_at>=? GROUP BY strategy_id""",
+        (cutoff,),
+    ).fetchall()
+    for row in trade_rows:
+        item = summary.get(row["strategy_id"])
+        if item is not None:
+            item["closed_trades"] = int(row["closed_trades"])
+            item["realized_pnl_after_fees"] = round(float(row["realized_pnl_after_fees"]), 6)
+            item["fees_paid"] = round(float(row["fees_paid"]), 6)
+    error_rows = conn.execute(
+        """SELECT strategy_id,created_at,details FROM shadow_events
+           WHERE event='ERROR' AND created_at>=?
+           ORDER BY created_at""",
+        (cutoff,),
+    ).fetchall()
+    for row in error_rows:
+        item = summary.get(row["strategy_id"])
+        if item is None:
+            continue
+        item["strategy_errors"] += 1
+        item["latest_strategy_error_at"] = row["created_at"]
+        error_type = str(row["details"]).split(":", 1)[0].strip() or "UNKNOWN"
+        counts = item["strategy_error_type_counts"]
+        counts[error_type] = counts.get(error_type, 0) + 1
+
+    gate_rows = conn.execute(
+        """SELECT strategy_id,event,details FROM shadow_events
+           WHERE event IN ('ENTRY_BLOCKED','ENTRY_REJECTED') AND created_at>=?
+           ORDER BY created_at""",
+        (cutoff,),
+    ).fetchall()
+    for row in gate_rows:
+        item = summary.get(row["strategy_id"])
+        if item is None:
+            continue
+        if row["event"] == "ENTRY_BLOCKED":
+            item["entry_blocked"] += 1
+        else:
+            item["entry_rejected"] += 1
+        for part in str(row["details"]).split("; "):
+            if part.startswith("blockers="):
+                for name in part.split("=", 1)[1].split(","):
+                    if name:
+                        counts = item["entry_gate_blocker_counts"]
+                        counts[name] = counts.get(name, 0) + 1
+    coverage_row = conn.execute(
+        """SELECT MIN(created_at) FROM shadow_events
+           WHERE event='CHECK' AND details LIKE '%raw_entry_signal=%'
+             AND created_at>=?""",
+        (cutoff,),
+    ).fetchone()
+    coverage_started_at = coverage_row[0] if coverage_row else None
+    coverage_hours = 0.0
+    if coverage_started_at:
+        coverage_start = datetime.fromisoformat(str(coverage_started_at).replace("Z", "+00:00"))
+        coverage_hours = min(
+            float(window_hours),
+            max(0.0, (datetime.now(timezone.utc) - coverage_start).total_seconds() / 3600),
+        )
+    return {
+        "window_hours": int(window_hours),
+        "telemetry_coverage": {
+            "started_at": coverage_started_at,
+            "hours": round(coverage_hours, 2),
+            "window_hours": int(window_hours),
+            "complete": coverage_hours >= float(window_hours),
+        },
+        "by_strategy": summary,
+    }
 
 
 def export_status(conn, worker_errors=0, successful_strategies=None):
@@ -798,6 +984,7 @@ def export_status(conn, worker_errors=0, successful_strategies=None):
     ).fetchone()[0]
     baseline_id = conn.execute("SELECT value FROM ashur_meta WHERE key='paper_baseline_id'").fetchone()
     baseline_at = conn.execute("SELECT value FROM ashur_meta WHERE key='paper_baseline_at'").fetchone()
+    signal_diagnostics_24h = signal_diagnostics_summary(conn, 24)
     output = {"updated_at": now(), "mode": "PAPER_ONLY",
               "experiment": {
                   "baseline_id": baseline_id["value"] if baseline_id else None,
@@ -817,7 +1004,14 @@ def export_status(conn, worker_errors=0, successful_strategies=None):
               "news_intelligence": {**news.collection_stats(conn, 24),
                                     "news_vetoes_24h": int(news_vetoes_24h),
                                     "veto_outcomes": news.veto_outcome_stats(conn)},
-              "signal_diagnostics": signal_diagnostics_summary(conn, 24),
+              "signal_diagnostics": {
+                  **signal_diagnostics_24h,
+                  "windows": {
+                      "24h": signal_diagnostics_24h,
+                      "7d": signal_diagnostics_summary(conn, 24 * 7),
+                      "30d": signal_diagnostics_summary(conn, 24 * 30),
+                  },
+              },
               "accounts": []}
     for a in accounts:
         pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?", (a["strategy_id"],)).fetchone()
@@ -917,7 +1111,15 @@ def run():
             # Re-checking the same closed-candle signal each cycle allows execution after candle
             # close without letting a still-forming candle rewrite the strategy rules.
             entry_signal, exit_signal = signals(row, s["id"])
+            signal_candidate = bool(entry_signal)
+            if signal_candidate:
+                # Persist raw signal independently of the legacy once-per-candle CHECK marker.
+                # This survives worker upgrades/restarts in the middle of an already-seen candle.
+                log_entry_gate_event_once(
+                    conn, s["id"], "RAW_ENTRY_SIGNAL", candle_id, ["RAW_SIGNAL"],
+                )
             news_veto = None
+            news_gate_outcome = "NOT_EVALUATED"
             conn.execute("INSERT OR REPLACE INTO shadow_marks VALUES(?,?,?)",(s["id"],price,now()))
             pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?",(s["id"],)).fetchone()
             closed_this_cycle = False
@@ -996,15 +1198,64 @@ def run():
             cooldown_active = bool(guard and guard["last_closed_candle"] == candle_id)
             pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?",(s["id"],)).fetchone()
             entry_protection_ok = probe_intrabar_recovery(conn, s) if not pos else True
+            entry_gate_blockers = []
+            if pos:
+                entry_gate_blockers.append("POSITION_ALREADY_OPEN")
+            if closed_this_cycle:
+                entry_gate_blockers.append("POSITION_CLOSED_THIS_CYCLE")
+            if cooldown_active:
+                entry_gate_blockers.append("SAME_CANDLE_REENTRY_GUARD")
+            if not entry_protection_ok:
+                entry_gate_blockers.append("INTRABAR_PROTECTION_BLOCK")
+            entry_attempted = False
             if not pos and entry_signal and not closed_this_cycle and not cooldown_active and entry_protection_ok:
                 news_veto = news.high_risk_news(conn, s["symbol"])
                 if news_veto:
+                    news_gate_outcome = "VETO"
                     news.record_veto(conn, s["id"], s["symbol"], news_veto, price)
                     entry_signal = False
+                    entry_gate_blockers.append("NEWS_VETO")
                     log_news_veto_once(conn, s["id"], candle_id, news_veto)
+                    log_entry_gate_event_once(
+                        conn, s["id"], "NEWS_GATE_VETO", candle_id, ["NEWS_VETO"],
+                    )
+                else:
+                    news_gate_outcome = "PASS"
+                    log_entry_gate_event_once(
+                        conn, s["id"], "NEWS_GATE_PASS", candle_id, ["NEWS_CLEAR"],
+                    )
                 if entry_signal:
-                    open_position(conn,s,price,float(row.atr))
+                    entry_attempted = True
+                    log_entry_gate_event_once(
+                        conn, s["id"], "ENTRY_ATTEMPT", candle_id, ["GATES_PASSED"],
+                    )
+                    open_result = open_position(conn,s,price,float(row.atr))
                     pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?",(s["id"],)).fetchone()
+                    if not pos:
+                        entry_gate_blockers.append(entry_rejection_blocker(open_result))
+            if signal_candidate:
+                if entry_attempted and not pos:
+                    rejection_reasons = [
+                        blocker for blocker in entry_gate_blockers
+                        if blocker in {
+                            "DAILY_LOSS_LIMIT", "ZERO_POSITION_SIZE",
+                            "INSUFFICIENT_CASH", "ENTRY_OPEN_FAILED",
+                        }
+                    ] or ["ENTRY_OPEN_FAILED"]
+                    log_entry_gate_event_once(
+                        conn, s["id"], "ENTRY_REJECTED", candle_id,
+                        rejection_reasons,
+                    )
+                else:
+                    execution_blockers = [
+                        blocker for blocker in entry_gate_blockers
+                        if blocker != "NEWS_VETO"
+                    ]
+                    if execution_blockers:
+                        log_entry_gate_event_once(
+                            conn, s["id"], "ENTRY_BLOCKED", candle_id,
+                            execution_blockers,
+                        )
             previous = conn.execute("SELECT last_candle FROM shadow_state WHERE strategy_id=?",(s["id"],)).fetchone()
             if not previous or previous["last_candle"] != candle_id:
                 conn.execute("INSERT OR REPLACE INTO shadow_state VALUES(?,?)",(s["id"],candle_id))
@@ -1022,7 +1273,9 @@ def run():
                     entry_detail = "{}"
                 event(conn, s["id"], "CHECK",
                       f"candle={candle_id}; candle_close={float(row.close):.6f}; live={price:.6f}; "
-                      f"entry={entry_signal}; exit={exit_signal}; cooldown={cooldown_active}; "
+                      f"entry={entry_signal}; raw_entry_signal={signal_candidate}; "
+                      f"news_gate_outcome={news_gate_outcome}; entry_after_news={entry_signal if news_gate_outcome == 'PASS' else False if news_gate_outcome == 'VETO' else 'NOT_EVALUATED'}; "
+                      f"exit={exit_signal}; cooldown={cooldown_active}; "
                       f"entry_blockers={entry_blockers}; exit_triggers={exit_triggers}; "
                       f"entry_gates={entry_gates}; entry_detail={entry_detail}")
             conn.commit()

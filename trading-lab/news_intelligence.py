@@ -83,6 +83,16 @@ def init_db(conn):
         price_24h REAL, return_24h REAL,
         UNIQUE(strategy_id, news_id))""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_news_veto_pending ON news_veto_outcomes(symbol, vetoed_at)")
+    # Additive measurement ledger: preserves the actual observation time instead of
+    # pretending a delayed worker poll was an exact 1h/4h/24h price.
+    conn.execute("""CREATE TABLE IF NOT EXISTS news_veto_observations(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, veto_id INTEGER NOT NULL,
+        strategy_id TEXT NOT NULL, symbol TEXT NOT NULL, horizon_hours INTEGER NOT NULL,
+        target_at TEXT NOT NULL, observed_at TEXT, delay_seconds INTEGER,
+        reference_price REAL NOT NULL, observed_price REAL, net_return REAL,
+        measurement_kind TEXT NOT NULL,
+        UNIQUE(veto_id, horizon_hours))""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_news_veto_observations_symbol ON news_veto_observations(symbol, horizon_hours)")
     conn.execute("""CREATE TABLE IF NOT EXISTS news_collection_runs(
         id INTEGER PRIMARY KEY AUTOINCREMENT, started_at TEXT NOT NULL, finished_at TEXT NOT NULL,
         source_count INTEGER NOT NULL, fetched_count INTEGER NOT NULL, inserted_count INTEGER NOT NULL,
@@ -173,6 +183,62 @@ def record_veto(conn, strategy_id, symbol, headline, price):
     conn.commit()
     return cursor.rowcount == 1
 
+def _record_veto_observations(conn, symbol, price, at):
+    """Record first post-horizon price with its real delay, or mark the horizon censored."""
+    horizons = ((1, 6), (4, 12), (24, 48))  # maximum lateness in hours
+    rows = conn.execute(
+        "SELECT id,strategy_id,vetoed_at,entry_reference FROM news_veto_outcomes WHERE symbol=?",
+        (symbol,),
+    ).fetchall()
+    inserted = 0
+    for row in rows:
+        try:
+            vetoed_at = datetime.fromisoformat(row[2])
+            if vetoed_at.tzinfo is None:
+                vetoed_at = vetoed_at.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            continue
+        elapsed = (at - vetoed_at).total_seconds()
+        for horizon_hours, max_late_hours in horizons:
+            exists = conn.execute(
+                "SELECT 1 FROM news_veto_observations WHERE veto_id=? AND horizon_hours=?",
+                (row[0], horizon_hours),
+            ).fetchone()
+            if exists:
+                continue
+            target_seconds = horizon_hours * 3600
+            if elapsed < target_seconds:
+                continue
+            target_at = vetoed_at + timedelta(seconds=target_seconds)
+            delay_seconds = max(0, int(elapsed - target_seconds))
+            if delay_seconds <= max_late_hours * 3600:
+                entry = float(row[3])
+                net_return = (
+                    (price * (1 - 0.0005) * (1 - 0.001)) /
+                    (entry * (1 + 0.0005) * (1 + 0.001))
+                ) - 1
+                kind = "near_target" if delay_seconds <= 900 else "late"
+                conn.execute(
+                    """INSERT OR IGNORE INTO news_veto_observations
+                    (veto_id,strategy_id,symbol,horizon_hours,target_at,observed_at,
+                     delay_seconds,reference_price,observed_price,net_return,measurement_kind)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                    (row[0], row[1], symbol, horizon_hours, target_at.isoformat(),
+                     at.isoformat(), delay_seconds, float(row[3]), price, net_return, kind),
+                )
+            else:
+                conn.execute(
+                    """INSERT OR IGNORE INTO news_veto_observations
+                    (veto_id,strategy_id,symbol,horizon_hours,target_at,observed_at,
+                     delay_seconds,reference_price,observed_price,net_return,measurement_kind)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                    (row[0], row[1], symbol, horizon_hours, target_at.isoformat(),
+                     None, delay_seconds, float(row[3]), None, None, "censored"),
+                )
+            inserted += 1
+    return inserted
+
+
 def update_veto_outcomes(conn, symbol, price, at=None):
     price = float(price)
     if price <= 0:
@@ -182,6 +248,7 @@ def update_veto_outcomes(conn, symbol, price, at=None):
         at = datetime.fromisoformat(at)
     if at.tzinfo is None:
         at = at.replace(tzinfo=timezone.utc)
+    _record_veto_observations(conn, symbol, price, at)
     updated = 0
     rows = conn.execute("""SELECT id,vetoed_at,entry_reference,price_1h,price_4h,price_24h
         FROM news_veto_outcomes WHERE symbol=? AND price_24h IS NULL""", (symbol,)).fetchall()
@@ -217,14 +284,31 @@ def veto_outcome_stats(conn):
         SUM(return_24h IS NOT NULL), AVG(return_1h), AVG(return_4h), AVG(return_24h),
         SUM(return_1h < 0), SUM(return_1h > 0), SUM(return_4h < 0), SUM(return_4h > 0),
         SUM(return_24h < 0), SUM(return_24h > 0) FROM news_veto_outcomes""").fetchone()
-    return {"tracked_vetoes": int(rows[0] or 0), "measured_1h": int(rows[1] or 0),
-            "measured_4h": int(rows[2] or 0), "measured_24h": int(rows[3] or 0),
-            "avg_net_return_1h_pct": round(float(rows[4] or 0) * 100, 4),
-            "avg_net_return_4h_pct": round(float(rows[5] or 0) * 100, 4),
-            "avg_net_return_24h_pct": round(float(rows[6] or 0) * 100, 4),
-            "avoided_loss_1h": int(rows[7] or 0), "missed_gain_1h": int(rows[8] or 0),
-            "avoided_loss_4h": int(rows[9] or 0), "missed_gain_4h": int(rows[10] or 0),
-            "avoided_loss_24h": int(rows[11] or 0), "missed_gain_24h": int(rows[12] or 0)}
+    result = {"tracked_vetoes": int(rows[0] or 0), "measured_1h": int(rows[1] or 0),
+              "measured_4h": int(rows[2] or 0), "measured_24h": int(rows[3] or 0),
+              "avg_net_return_1h_pct": round(float(rows[4] or 0) * 100, 4),
+              "avg_net_return_4h_pct": round(float(rows[5] or 0) * 100, 4),
+              "avg_net_return_24h_pct": round(float(rows[6] or 0) * 100, 4),
+              "avoided_loss_1h": int(rows[7] or 0), "missed_gain_1h": int(rows[8] or 0),
+              "avoided_loss_4h": int(rows[9] or 0), "missed_gain_4h": int(rows[10] or 0),
+              "avoided_loss_24h": int(rows[11] or 0), "missed_gain_24h": int(rows[12] or 0)}
+    coverage = {}
+    for horizon in (1, 4, 24):
+        counts = conn.execute(
+            """SELECT COUNT(*), SUM(measurement_kind='near_target'),
+               SUM(measurement_kind='late'), SUM(measurement_kind='censored'),
+               AVG(CASE WHEN measurement_kind!='censored' THEN delay_seconds END) FROM news_veto_observations WHERE horizon_hours=?""",
+            (horizon,),
+        ).fetchone()
+        coverage[f"{horizon}h"] = {
+            "observations": int(counts[0] or 0),
+            "near_target": int(counts[1] or 0),
+            "late": int(counts[2] or 0),
+            "censored": int(counts[3] or 0),
+            "avg_delay_seconds": round(float(counts[4] or 0), 1),
+        }
+    result["measurement_coverage"] = coverage
+    return result
 
 def high_risk_news(conn, symbol, hours=6):
     cutoff = utc_now() - timedelta(hours=hours)
