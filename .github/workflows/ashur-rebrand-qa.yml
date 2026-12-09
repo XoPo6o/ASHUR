@@ -2,7 +2,7 @@ name: ASHUR 2.0 Rebrand QA
 
 on:
   push:
-    branches: [ashur-rebrand-audit-2026-12-06]
+    branches: [ashur-rebrand-audit-2026-12-06, ashur-wall-telemetry]
     paths:
       - 'wall.html'
       - 'index.html'
@@ -10,6 +10,9 @@ on:
       - 'wall-history.json'
       - '.github/workflows/ashur-rebrand-qa.yml'
       - 'docs/ASHUR_2_AUDIT_AND_REBRAND.md'
+      - 'trading-lab/publish_wall_snapshot.py'
+      - 'trading-lab/test_publish_wall_snapshot.py'
+      - '.github/workflows/ashur-wall-data-publish.yml'
 
 permissions:
   contents: read
