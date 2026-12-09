@@ -1,15 +1,8 @@
 name: ASHUR checks and Silly Development deploy
 
 on:
-  push:
-    branches: [ashur-live-shadow]
-    paths:
-      - "ashur_sillydev_start.py"
-      - "trading-lab/**"
-      - "requirements.txt"
-      - "sillydev.conf"
-      - ".github/workflows/ashur-sillydev-deploy.yml"
-      - ".github/workflows/ashur-sillydev-deploy-monitor.yml"
+  # Deploy only after an explicit workflow_dispatch action.
+  # A merge/push to the Paper branch must never deploy implicitly.
   workflow_dispatch:
 
 permissions:
