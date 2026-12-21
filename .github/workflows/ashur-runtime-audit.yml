@@ -166,7 +166,8 @@ jobs:
 
           if not db_bytes or not db_bytes.startswith(b"SQLite format 3\x00"):
               print("DB_AUDIT_RESULT=UNAVAILABLE response_bytes="+str(len(raw)))
-              raise SystemExit(0)
+              print("DB_AUDIT_STATUS=INCOMPLETE")
+              raise SystemExit(1)
 
           path="/tmp/ashur_shadow_readonly.db"
           Path(path).write_bytes(db_bytes)
@@ -299,5 +300,11 @@ jobs:
           print("DB_AUDIT_RESULT=PASS")
           PY
           else
-            echo "DB_AUDIT_RESULT=UNAVAILABLE file API did not return SQLite content"
+            echo "::error::DB_AUDIT_RESULT=UNAVAILABLE file API did not return SQLite content"
+            echo "DB_AUDIT_STATUS=INCOMPLETE"
+            if [[ -s /tmp/shadow-db-response ]]; then
+              echo "DB_API_RESPONSE_BYTES=$(wc -c < /tmp/shadow-db-response)"
+              head -c 1000 /tmp/shadow-db-response || true
+            fi
+            exit 1
           fi
