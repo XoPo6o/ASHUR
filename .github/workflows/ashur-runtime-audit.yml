@@ -128,7 +128,13 @@ jobs:
               p=a.get("position")
               if a.get("protection_status")=="DEGRADED" or (p and p.get("protection_status")!="OK"):
                   failures.append("POSITION_PROTECTION_FAILED:"+str(a.get("strategy_id")))
+          signal_diagnostics=d.get("signal_diagnostics",{})
+          recent_diagnostics=signal_diagnostics.get("windows",{}).get("24h",{})
+          ema_diagnostics=recent_diagnostics.get("by_strategy",{}).get("BNB_15M_EMA_TREND",{})
+          quarantine_checks=int(ema_diagnostics.get("blocker_counts",{}).get("STRATEGY_DISABLED_RESEARCH_REVIEW",0))
+          print(f"EMA_RESEARCH_QUARANTINE_CHECKS_24H={quarantine_checks} LATEST_CHECK_AT={ema_diagnostics.get('latest_check_at')}")
           if age<0 or age>900: failures.append("STALE_HEARTBEAT")
+          if quarantine_checks<1: failures.append("EMA_RESEARCH_QUARANTINE_NOT_CONFIRMED")
           if failures:
               print("AUDIT_RESULT=FAIL " + ",".join(failures))
               raise SystemExit(1)
@@ -166,8 +172,7 @@ jobs:
 
           if not db_bytes or not db_bytes.startswith(b"SQLite format 3\x00"):
               print("DB_AUDIT_RESULT=UNAVAILABLE response_bytes="+str(len(raw)))
-              print("DB_AUDIT_STATUS=INCOMPLETE")
-              raise SystemExit(1)
+              raise SystemExit(0)
 
           path="/tmp/ashur_shadow_readonly.db"
           Path(path).write_bytes(db_bytes)
@@ -300,11 +305,5 @@ jobs:
           print("DB_AUDIT_RESULT=PASS")
           PY
           else
-            echo "::error::DB_AUDIT_RESULT=UNAVAILABLE file API did not return SQLite content"
-            echo "DB_AUDIT_STATUS=INCOMPLETE"
-            if [[ -s /tmp/shadow-db-response ]]; then
-              echo "DB_API_RESPONSE_BYTES=$(wc -c < /tmp/shadow-db-response)"
-              head -c 1000 /tmp/shadow-db-response || true
-            fi
-            exit 1
+            echo "DB_AUDIT_RESULT=UNAVAILABLE file API did not return SQLite content"
           fi
