@@ -68,6 +68,11 @@ STRATEGIES = [
      "label": "Donchian55 trend", "grade": "EXPERIMENTAL_LOW_SAMPLE"},
 ]
 
+# Research quarantine: preserve account/history and all exit/protection logic, but do not
+# open new Paper positions for strategies rejected by the historical out-of-sample screen.
+DISABLED_ENTRY_STRATEGIES = {"BNB_15M_EMA_TREND"}
+
+
 def now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -1199,6 +1204,8 @@ def run():
             pos = conn.execute("SELECT * FROM shadow_positions WHERE strategy_id=?",(s["id"],)).fetchone()
             entry_protection_ok = probe_intrabar_recovery(conn, s) if not pos else True
             entry_gate_blockers = []
+            if s["id"] in DISABLED_ENTRY_STRATEGIES:
+                entry_gate_blockers.append("STRATEGY_DISABLED_RESEARCH_REVIEW")
             if pos:
                 entry_gate_blockers.append("POSITION_ALREADY_OPEN")
             if closed_this_cycle:
@@ -1208,7 +1215,8 @@ def run():
             if not entry_protection_ok:
                 entry_gate_blockers.append("INTRABAR_PROTECTION_BLOCK")
             entry_attempted = False
-            if not pos and entry_signal and not closed_this_cycle and not cooldown_active and entry_protection_ok:
+            if (s["id"] not in DISABLED_ENTRY_STRATEGIES and not pos and entry_signal
+                    and not closed_this_cycle and not cooldown_active and entry_protection_ok):
                 news_veto = news.high_risk_news(conn, s["symbol"])
                 if news_veto:
                     news_gate_outcome = "VETO"
