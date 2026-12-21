@@ -145,6 +145,13 @@ jobs:
               raise SystemExit(1)
           if h.get("all_protections_ok") is not True or h.get("protection_degraded_positions")!=0 or h.get("protection_degraded_strategies")!=0:
               raise SystemExit(1)
+          diagnostics=d.get("signal_diagnostics",{})
+          recent=diagnostics.get("windows",{}).get("24h",{})
+          ema=recent.get("by_strategy",{}).get("BNB_15M_EMA_TREND",{})
+          disabled_checks=ema.get("blocker_counts",{}).get("STRATEGY_DISABLED_RESEARCH_REVIEW",0)
+          if int(disabled_checks)<1:
+              raise SystemExit("EMA research quarantine not confirmed in live CHECK diagnostics")
+          print("EMA_RESEARCH_QUARANTINE_CHECKS="+str(disabled_checks)+" LATEST_CHECK_AT="+str(ema.get("latest_check_at")))
           for account in d.get("accounts",[]):
               if account.get("protection_status")=="DEGRADED":
                   raise SystemExit(1)
