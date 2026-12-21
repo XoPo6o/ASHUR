@@ -22,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      - name: Checkout watchdog classifier
+        uses: actions/checkout@v4
       - name: Check server and start only when offline
         env:
           SILLYDEV_API_KEY: ${{ secrets.SILLYDEV_API_KEY }}
@@ -38,6 +40,8 @@ jobs:
           API="https://sillydev.co.uk/panel/api/client"
           AUTH=(-H "Authorization: Bearer $SILLYDEV_API_KEY" -H "Accept: application/json")
 
+          source scripts/sillydev_watchdog_state.sh
+
           curl --fail-with-body --silent --show-error \
             "$API/servers/$SILLYDEV_SERVER_ID/resources" \
             "${AUTH[@]}" > /tmp/resources.json
@@ -53,7 +57,10 @@ jobs:
           STATE=$(python -c 'import json; print(json.load(open("/tmp/resources.json"))["attributes"].get("current_state","unknown"))')
           BOOTING=$(python -c 'import json; print(str(json.load(open("/tmp/resources.json"))["attributes"].get("is_booting",False)).lower())')
 
-          if [[ "$STATE" == "offline" && "$BOOTING" != "true" ]]; then
+          STATE_CLASS=$(classify_server_state "$STATE" "$BOOTING")
+          echo "SERVER_STATE_CLASS=$STATE_CLASS"
+
+          if [[ "$STATE_CLASS" == "OFFLINE" ]]; then
             echo "Server is offline. Sending one start signal."
             CODE=$(curl --silent --show-error --output /tmp/power.json --write-out "%{http_code}" \
               -X POST "$API/servers/$SILLYDEV_SERVER_ID/power" \
@@ -68,7 +75,7 @@ jobs:
             exit 0
           fi
 
-          if [[ "$STATE" == "running" ]]; then
+          if [[ "$STATE_CLASS" == "RUNNING" ]]; then
             echo "Server is already running. No power action taken."
             CODE=$(curl --silent --show-error --output /tmp/status.json --write-out "%{http_code}" --get \
               --data-urlencode "file=/.local/share/ashur/ashur_shadow_status.json" \
@@ -107,8 +114,14 @@ jobs:
             exit 0
           fi
 
-          if [[ "$BOOTING" == "true" || "$STATE" == "starting" ]]; then
-            echo "Server is already booting. No duplicate start signal sent."
+          if [[ "$STATE_CLASS" == "STUCK_STARTING" ]]; then
+            echo "::error::SERVER_STARTING_STUCK is_booting=false. The provider reports 'starting' without an active boot."
+            echo "::error::No automatic power action was sent; preserve the PAPER worker and investigate provider/runtime logs."
+            exit 1
+          fi
+
+          if [[ "$STATE_CLASS" == "BOOTING" ]]; then
+            echo "Provider confirms an active boot. No duplicate start signal sent."
             exit 0
           fi
 
