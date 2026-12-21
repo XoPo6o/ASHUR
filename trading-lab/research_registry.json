@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "registry_id": "ASHUR-PROFIT-ENGINEERING-2026-12-01",
+  "status": "FROZEN_RESEARCH_REGISTRY",
+  "created_at_utc": "2026-12-01T09:10:44Z",
+  "purpose": "Record the currently reproducible 48 cross-asset candidates and six exact-live PAPER strategies before interpreting multiple-testing diagnostics.",
+  "known_trial_count": 54,
+  "trial_count_semantics": "Documented minimum for this registered batch, not an exhaustive count of every historical experiment. Earlier unregistered experiments may increase the true trial count.",
+  "common_protocol": {
+    "market": "Spot crypto",
+    "symbols_cross_asset": ["BTC/USDT", "ETH/USDT", "BNB/USDT", "SOL/USDT"],
+    "timeframes_cross_asset": ["15m", "1h"],
+    "lookback_days": 1095,
+    "chronological_splits": {
+      "train": 0.6,
+      "validation": 0.2,
+      "held_out_test": 0.2
+    },
+    "initial_equity_usdt": 10000,
+    "risk_per_trade_fraction": 0.005,
+    "max_notional_fraction": 0.95,
+    "atr_stop_multiple": 3.0,
+    "reward_risk_multiple": 4.0,
+    "fee_rate_each_side": 0.001,
+    "slippage_rate_each_side": 0.0005,
+    "signal_timing": "Signal is evaluated on a fully closed candle; earliest entry is next candle open.",
+    "intrabar_assumption": "If stop and target are both touched within one OHLC candle, stop is assumed first.",
+    "data_source": "Binance public market-data mirror; no private API credentials.",
+    "live_worker_enabled": false,
+    "leverage": false
+  },
+  "cross_asset_hypotheses": [
+    {
+      "hypothesis_id": "H01",
+      "name": "EMA20_RECLAIM_TREND",
+      "entry": "EMA50 > EMA200 AND EMA20 > EMA50 AND previous_close <= previous_EMA20 AND close > EMA20 AND ADX14 > 15",
+      "exit": "close < EMA50 OR EMA20 < EMA50",
+      "parameters": {"ema_periods": [20, 50, 200], "adx_period": 14, "adx_min": 15}
+    },
+    {
+      "hypothesis_id": "H02",
+      "name": "EMA_PULLBACK_RSI40",
+      "entry": "EMA50 > EMA200 AND previous_RSI14 < 40 AND RSI14 >= 40 AND close > EMA50",
+      "exit": "RSI14 < 40 OR close < EMA50",
+      "parameters": {"ema_periods": [50, 200], "rsi_period": 14, "rsi_reclaim": 40}
+    },
+    {
+      "hypothesis_id": "H03",
+      "name": "TRIPLE_HORIZON_MOMENTUM",
+      "entry": "return20 > 0 AND return60 > 0 AND return120 > 0 AND close > EMA200 AND ADX14 > 15",
+      "exit": "return20 < 0 OR close < EMA200",
+      "parameters": {"return_periods": [20, 60, 120], "ema_period": 200, "adx_period": 14, "adx_min": 15}
+    },
+    {
+      "hypothesis_id": "H04",
+      "name": "DONCHIAN20_ADX_VOLUME",
+      "entry": "close > prior_20_bar_high AND close > EMA200 AND ADX14 > 20 AND volume > 1.2 * SMA20(volume)",
+      "exit": "close < prior_10_bar_low OR close < EMA200",
+      "parameters": {"donchian_entry": 20, "donchian_exit": 10, "ema_period": 200, "adx_period": 14, "adx_min": 20, "volume_sma": 20, "volume_multiple": 1.2}
+    },
+    {
+      "hypothesis_id": "H05",
+      "name": "KELTNER_BREAKOUT_ADX",
+      "entry": "close > EMA20 + 2 * ATR14 AND EMA50 > EMA200 AND ADX14 > 15",
+      "exit": "close < EMA20 OR EMA50 < EMA200",
+      "parameters": {"ema_periods": [20, 50, 200], "atr_period": 14, "channel_atr_multiple": 2, "adx_period": 14, "adx_min": 15}
+    },
+    {
+      "hypothesis_id": "H06",
+      "name": "SUPERTREND_10_3",
+      "entry": "Supertrend direction flips from non-positive to positive",
+      "exit": "Supertrend direction becomes negative",
+      "parameters": {"atr_period": 14, "atr_multiple": 3, "implementation_note": "Existing code label is SUPERTREND_10_3; the current research implementation calculates ATR with Wilder alpha 1/14. Preserve this exact code behavior; do not silently reinterpret the name."}
+    }
+  ],
+  "cross_asset_trial_count": 48,
+  "live_paper_strategies": [
+    {"strategy_id": "BNB_4H_KELTNER_ADX", "symbol": "BNB/USDT", "timeframe": "4h", "signal": "keltner_breakout_adx"},
+    {"strategy_id": "BNB_4H_ADX_TREND", "symbol": "BNB/USDT", "timeframe": "4h", "signal": "adx_trend_filter"},
+    {"strategy_id": "BNB_1H_DONCHIAN_ADX25", "symbol": "BNB/USDT", "timeframe": "1h", "signal": "donchian_ensemble_adx25"},
+    {"strategy_id": "BNB_15M_EMA_TREND", "symbol": "BNB/USDT", "timeframe": "15m", "signal": "live_ema20_50_adx12"},
+    {"strategy_id": "SOL_4H_DONCHIAN_VOL", "symbol": "SOL/USDT", "timeframe": "4h", "signal": "donchian_volatility_regime"},
+    {"strategy_id": "BNB_1D_DONCHIAN55", "symbol": "BNB/USDT", "timeframe": "1d", "signal": "donchian_55_trend"}
+  ],
+  "interpretation_rules": [
+    "The registry is frozen for this analysis batch; changes to a signal formula, parameter, symbol, timeframe, cost, or split create a new trial/version.",
+    "All candidates remain research-only unless independently qualified after walk-forward, cost stress, execution, risk, and forward PAPER validation.",
+    "The held-out historical test has already been inspected in prior work; treat it as contaminated for final selection and reserve a fresh forward period.",
+    "Do not infer statistical significance from a positive return or profit factor alone.",
+    "The six exact-live strategies and 48 cross-asset candidates are not necessarily the complete historical experiment universe."
+  ]
+}
